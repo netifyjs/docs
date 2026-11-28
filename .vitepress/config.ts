@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { transformerTwoslash } from '@shikijs/vitepress-twoslash'
 import ts from 'typescript'
 import { defineConfig, type HeadConfig, type PageData } from 'vitepress'
+import llmstxt from 'vitepress-plugin-llms'
 
 import { NAV, SIDEBAR } from './navigation/index.ts'
 import { THEME_DARK, THEME_LIGHT } from './shiki/index.ts'
@@ -23,15 +24,34 @@ const IMAGE = `${SITE}/og.png`
  */
 const STRUCTURED = JSON.stringify({
   '@context': 'https://schema.org',
-  '@type': 'SoftwareSourceCode',
-  name: 'Netify',
-  description:
-    'A Netty-inspired networking framework for Bun, for TCP, UDP, reliable UDP and WebSocket servers.',
-  url: SITE,
-  codeRepository: 'https://github.com/netifyjs/netify',
-  programmingLanguage: 'TypeScript',
-  runtimePlatform: 'Bun',
-  license: 'https://opensource.org/licenses/MIT',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': `${SITE}/#website`,
+      name: 'NetifyJS',
+      alternateName: ['Netify', 'netify.js'],
+      url: `${SITE}/`,
+    },
+    {
+      '@type': 'SoftwareSourceCode',
+      '@id': `${SITE}/#software`,
+      name: 'NetifyJS',
+      alternateName: ['Netify', 'netify.js', '@netifyjs/netify'],
+      description:
+        'A Netty-inspired networking framework for Bun, for TCP, UDP, reliable UDP and WebSocket servers.',
+      keywords:
+        'Bun, TypeScript, Netty, networking, game server, multiplayer, TCP, UDP, WebSocket, Socket.IO alternative',
+      url: SITE,
+      codeRepository: 'https://github.com/netifyjs/netify',
+      sameAs: [
+        'https://github.com/netifyjs/netify',
+        'https://www.npmjs.com/package/@netifyjs/netify',
+      ],
+      programmingLanguage: 'TypeScript',
+      runtimePlatform: 'Bun',
+      license: 'https://opensource.org/licenses/MIT',
+    },
+  ],
 })
 
 /**
@@ -56,8 +76,8 @@ const headOf = (page: PageData): HeadConfig[] => {
   const url = urlOf(page)
   const title =
     page.relativePath === 'index.md'
-      ? 'Netify | Netty-inspired networking for Bun'
-      : `${page.title} | Netify`
+      ? 'NetifyJS | Netty-inspired networking for Bun'
+      : `${page.title} | NetifyJS`
   const description = page.description
 
   return [
@@ -77,7 +97,11 @@ export default defineConfig({
   /**
    * The site title
    */
-  title: 'Netify',
+  title: 'NetifyJS',
+  /**
+   * Every page title ends with the site name
+   */
+  titleTemplate: ':title | NetifyJS',
   /**
    * The page language
    */
@@ -93,7 +117,7 @@ export default defineConfig({
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
     ['meta', { name: 'theme-color', content: '#000000' }],
-    ['meta', { property: 'og:site_name', content: 'Netify' }],
+    ['meta', { property: 'og:site_name', content: 'NetifyJS' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:locale', content: 'en_GB' }],
     ['meta', { property: 'og:image', content: IMAGE }],
@@ -128,6 +152,40 @@ export default defineConfig({
      * Where the site lives
      */
     hostname: SITE,
+  },
+  /**
+   * Writes llms.txt and a Markdown copy of every page for AI tools
+   */
+  vite: {
+    /**
+     * Build plugins
+     */
+    plugins: [
+      llmstxt({
+        /**
+         * Where links point
+         */
+        domain: SITE,
+        /**
+         * Heading of llms.txt
+         */
+        title: 'NetifyJS',
+        /**
+         * Line under the heading
+         */
+        description:
+          'A Netty-inspired networking framework for Bun. TCP, UDP, reliable UDP and WebSocket servers with one handler model, built for game servers.',
+        /**
+         * Short pitch before the page list
+         */
+        details:
+          "Install it with `bun add @netifyjs/netify`. It ports Netty's channels, pipelines, handlers and codecs to TypeScript on Bun, and adds clustering, sharding with player handoff, and gateways for multiplayer games.",
+        /**
+         * The landing page is all components
+         */
+        excludeIndexPage: true,
+      }),
+    ],
   },
   /**
    * The colour scheme

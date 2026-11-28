@@ -1,5 +1,5 @@
 ---
-title: API reference
+title: Netify API reference
 description: 'Every export of @netifyjs/netify grouped by area, with the main classes listed member by member.'
 ---
 
