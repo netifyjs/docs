@@ -117,6 +117,10 @@ export default defineConfig({
   transformHead: (context: { pageData: PageData }): HeadConfig[] =>
     headOf(context.pageData),
   /**
+   * Markdown that isn't a page
+   */
+  srcExclude: ['README.md'],
+  /**
    * The sitemap, written on build
    */
   sitemap: {
