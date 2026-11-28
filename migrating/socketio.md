@@ -1,13 +1,13 @@
 ---
 title: Socket.IO alternative for Bun
-description: 'Move a Socket.IO server to Netify on Bun. Events, rooms, middleware and broadcasts mapped to native WebSocket handlers and topics.'
+description: 'A Socket.IO alternative for Bun. Move events, rooms, middleware and broadcasts over to native WebSocket handlers and topics, with code for both.'
 ---
 
-# From Socket.IO
+# Socket.IO alternative for Bun
 
 Socket.IO gives you named events, rooms and a client library with fallbacks. Netify's [`WebSocketBootstrap`](/transports/websocket) runs on Bun's native WebSocket server and gives you handlers, rooms and an upgrade hook. The event names and message format are yours to pick.
 
-In the [framework benchmark](/scaling/performance#websocket), Netify echoed about 5 times as many messages as Socket.IO on Bun, and delivered about 20 times as many room broadcasts.
+In the [framework benchmark](/scaling/performance#websocket), Netify echoed about 5 times as many messages as Socket.IO on Bun, and delivered about 18 times as many room broadcasts.
 
 ## What maps to what
 
