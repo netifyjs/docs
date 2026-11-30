@@ -443,7 +443,7 @@ Cluster.ready()
 
 A player can be on several topics at once, for example their grid cell plus the eight around it. Everything a gateway gets for one player in a tick goes out in a single write.
 
-Start it with a `Cluster`. Worker 0 runs the world and doesn't listen on anything. The others share port 7000, so a zone's players get scattered across all the gateways. `publish` goes to every gateway anyway. It copies the frame, and you can reuse your buffer right after. Call `unsubscribe` when a player leaves a zone. Closed channels drop out by themselves. Each link can have one gateway.
+Start it with a `Cluster`. Worker 0 runs the world and doesn't listen on anything. The others share port 7000, so a zone's players get scattered across all the gateways. `publish` goes to every gateway anyway. It copies the frame, and you can reuse your buffer right after. Call `unsubscribe` when a player leaves a zone. Closed channels drop out by themselves. Each link can have one gateway. `gateway.stats` counts topics, channels, publishes and deliveries.
 
 Like `broadcastSync`, snapshots skip the pipelines. Add the length prefix yourself. Leave the bytes alone after publishing, because they only go out to the other shards at the end of the tick.
 

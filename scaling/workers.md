@@ -69,6 +69,8 @@ new WorkerService<Route, number[]>((route: Route): number[] => [
 
 Jobs and results cross between threads by structured clone. To hand over a buffer you're done with without copying it, pass it in the second argument: `pool.run(input, [input.buffer])`. If the task throws, `run` rejects with the same message. If the input or output can't be cloned, it rejects with `Input is invalid` or `Output is invalid`. A thread that dies fails its jobs with `Worker failed`, and the pool starts a new one. It waits longer between tries if they keep dying. Once `maxQueued` jobs are in flight (1024 by default), the pool rejects with `Pool is full`. The other options are under [`WorkerPoolOptions`](/reference/options#workerpooloptions).
 
+`pool.stats` counts jobs running, completed and failed, and threads replaced.
+
 ## OffloadHandler
 
 In a server you'll rarely call `run` yourself. `OffloadHandler` sits in the pipeline and sends each message that passes its `accepts` guard to the pool. The result carries on down the pipeline in place of the message.
@@ -240,6 +242,8 @@ await new ServerBootstrap()
 Inside a thread, `WorkerGroup.shared()` resolves with the buffer once the parent sends it. Only call it if the group was given `shared`, or the promise never settles. Anything more than one thread writes to needs `Atomics`. `Cluster.workerId` and `Cluster.workerCount` work in threads too.
 
 When a thread dies, the group logs it and starts a new one with the same id and shared memory. If it keeps dying within ten seconds of starting, the group waits between tries, from 250 ms up to 10 s. Pass `restart: false` to turn that off, or a `logger` to send the reports somewhere other than the console.
+
+`group.stats` has the threads alive and the restarts so far.
 
 `group.stop()` terminates threads straight away. If a thread needs to clean up first, register a callback with `WorkerGroup.onStop`. It gets `stopTimeout` (10 seconds by default) before it's terminated.
 

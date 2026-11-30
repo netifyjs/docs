@@ -269,6 +269,61 @@ If you can't change a handler, `FlushConsolidationHandler` batches its flushes f
 
 `write` and `writeAndFlush` create a promise for every message. If nothing's going to await it, use `writeSync`, `writeAndFlushSync` or `writeAndFlushEncodedSync`. Errors still reach `exceptionCaught`.
 
+## Forwarding frames unchanged
+
+Most servers read a message, do something with it and send back a different one. Skip this section if that's you.
+
+Some servers only pass messages along. A proxy in front of your game servers is the usual case. It takes bytes from a player and sends the same bytes to a backend. It doesn't care what's inside a message, but it does care where one ends and the next begins. That's what lets it move a player to another backend between two messages and never halfway through one.
+
+A server like that doesn't need to copy anything. Leave the length field on with `initialBytesToStrip: 0` and hand each frame to `channel.writeEncodedSync`. Frames that sit next to each other in the read are joined and go to the socket in one write, straight from the buffer they arrived in.
+
+```ts twoslash
+import {
+  InboundHandlerAdapter,
+  type ByteBuf,
+  type HandlerContext,
+} from '@netifyjs/netify'
+
+/**
+ * Passes each frame on as it came in
+ * @class
+ */
+class RelayHandler extends InboundHandlerAdapter<ByteBuf> {
+  /**
+   * Queues the frame untouched
+   * @param context the connection
+   * @param frame one whole frame, length field included
+   */
+  public override channelRead(context: HandlerContext, frame: ByteBuf): void {
+    context.channel.writeEncodedSync(frame)
+  }
+
+  /**
+   * Sends the lot in one write
+   * @param context the connection
+   */
+  public override channelReadComplete(context: HandlerContext): void {
+    context.channel.flushEncoded()
+  }
+}
+```
+
+If you don't need the frames one at a time, add `joinFrames: true` to the decoder. Your handler then gets one buffer per read holding every whole frame that arrived, with a half finished frame held back for the next read. The handler above works unchanged.
+
+```ts twoslash
+import { LengthFieldBasedFrameDecoder } from '@netifyjs/netify'
+// ---cut---
+const decoder = new LengthFieldBasedFrameDecoder({
+  maxFrameLength: 64 * 1024,
+  lengthFieldLength: 4,
+  joinFrames: true,
+})
+```
+
+On the framed echo benchmark, copying and re-framing each message runs at about 86% of a bare `Bun.listen` server on one core and 83% on four. Forwarding frame by frame is about 90%. With `joinFrames` it's level with bare Bun on both.
+
+The bytes are queued by reference and skip your outbound handlers, so don't use this for anything that changes the message. `joinFrames` also needs the length field left on. That's how whoever reads the bytes next tells the frames apart.
+
 ### Stay synchronous
 
 When a handler returns without awaiting, Netify passes the message on without creating a promise. An `async` method creates one on every call, even if it never awaits anything. Return `void` where you can. Save `async` for handlers that do real I/O.

@@ -62,21 +62,12 @@ Connections, pipelines and the pieces under them. See [How it works](/guide/how-
 | `ChannelGroup`       | Class | Set of channels for broadcasting                   |
 | `AttributeKey`       | Class | Typed key for per channel state                    |
 | `AttributeMap`       | Class | Per channel state store                            |
-| `EventQueue`         | Class | Runs a channel's inbound events in order           |
-| `OutboundBuffer`     | Class | Queued writes and writability tracking             |
-| `WriteTracker`       | Class | Keeps flushes behind writes still in progress      |
-| `HeadHandler`        | Class | First handler, hands bytes to the transport        |
-| `TailHandler`        | Class | Last handler, logs anything left unhandled         |
-| `SocketTransport`    | Class | `Transport` over a Bun TCP socket                  |
 | `ChannelOptions`     | Type  | Logger and write limits for a channel              |
 | `ChannelSetup`       | Type  | Function that builds a channel's pipeline          |
 | `ChannelMatcher`     | Type  | Picks channels in a `ChannelGroup`                 |
 | `GroupResult`        | Type  | Channels that succeeded and failed in a group call |
 | `GroupFailure`       | Type  | One failed channel and its error                   |
-| `OutboundOptions`    | Type  | Settings for an `OutboundBuffer`                   |
-| `QueueEvents`        | Type  | Busy and idle callbacks for an `EventQueue`        |
 | `ServerAddress`      | Type  | Host and port, or Unix path, of a server           |
-| `Sink`               | Type  | Where a `HeadHandler` sends bytes                  |
 | `Transport`          | Type  | The socket under a channel                         |
 
 ### Handlers
@@ -113,7 +104,6 @@ Timeouts, batching, rate limits, metrics, logging and offloading. See [Safety](/
 | `ChannelTrafficShapingHandler` | Class | Limits one channel's bytes a second         |
 | `GlobalTrafficShapingHandler`  | Class | Limits bytes a second across channels       |
 | `TrafficShapingHandler`        | Class | Base of both traffic shaping handlers       |
-| `TokenBucket`                  | Class | The rate a shaping handler spends against   |
 | `OffloadHandler`               | Class | Sends messages to a `WorkerPool`            |
 | `IdleState`                    | Type  | `'reader' \| 'writer' \| 'all'`             |
 | `IdleOptions`                  | Type  | Timeouts for `IdleStateHandler`             |
@@ -159,34 +149,36 @@ Framing and encoding. See [Codecs](/guide/codecs).
 
 HTTP/1.1 codecs and messages. See [HTTP](/transports/http).
 
-| Export                 | Kind  | What it is                                       |
-| ---------------------- | ----- | ------------------------------------------------ |
-| `HttpServerCodec`      | Class | Request decoder and response encoder together    |
-| `HttpClientCodec`      | Class | Request encoder and response decoder together    |
-| `HttpRequestDecoder`   | Class | Bytes to requests and content                    |
-| `HttpResponseDecoder`  | Class | Bytes to responses and content                   |
-| `HttpObjectDecoder`    | Class | Base for both decoders                           |
-| `HttpRequestEncoder`   | Class | Requests and content to bytes                    |
-| `HttpResponseEncoder`  | Class | Responses and content to bytes                   |
-| `HttpObjectEncoder`    | Class | Base for both encoders                           |
-| `HttpObjectAggregator` | Class | Joins a message and its content into one         |
-| `HttpMessage`          | Class | Base for requests and responses                  |
-| `HttpRequest`          | Class | Request line and headers                         |
-| `HttpResponse`         | Class | Status line and headers                          |
-| `FullHttpRequest`      | Class | Request with its whole body                      |
-| `FullHttpResponse`     | Class | Response with its whole body                     |
-| `HttpContent`          | Class | A piece of a body                                |
-| `LastHttpContent`      | Class | The last piece of a body, with trailers          |
-| `HttpHeaders`          | Class | Case insensitive header list                     |
-| `HttpMethod`           | Class | Request method, with constants like `GET`        |
-| `HttpResponseStatus`   | Class | Status code and phrase, with constants like `OK` |
-| `HttpVersion`          | Class | `HTTP_1_0` or `HTTP_1_1`                         |
-| `HttpDecoderOptions`   | Type  | Line, header and chunk limits                    |
-| `HttpObject`           | Type  | `HttpMessage \| HttpContent`                     |
-| `FullHttpMessage`      | Type  | `FullHttpRequest \| FullHttpResponse`            |
-| `ContentSource`        | Type  | `ByteBuf \| Uint8Array \| string`                |
-| `HeaderEntry`          | Type  | A name and value pair                            |
-| `HeaderValue`          | Type  | `string \| number`                               |
+| Export                   | Kind  | What it is                                       |
+| ------------------------ | ----- | ------------------------------------------------ |
+| `HttpServerCodec`        | Class | Request decoder and response encoder together    |
+| `HttpDecoderError`       | Class | A refused request, with the `status` to answer   |
+| `HttpClientCodec`        | Class | Request encoder and response decoder together    |
+| `HttpRequestDecoder`     | Class | Bytes to requests and content                    |
+| `HttpResponseDecoder`    | Class | Bytes to responses and content                   |
+| `HttpObjectDecoder`      | Class | Base for both decoders                           |
+| `HttpRequestEncoder`     | Class | Requests and content to bytes                    |
+| `HttpResponseEncoder`    | Class | Responses and content to bytes                   |
+| `HttpObjectEncoder`      | Class | Base for both encoders                           |
+| `HttpObjectAggregator`   | Class | Joins a message and its content into one         |
+| `HttpMessage`            | Class | Base for requests and responses                  |
+| `HttpRequest`            | Class | Request line and headers                         |
+| `HttpResponse`           | Class | Status line and headers                          |
+| `FullHttpRequest`        | Class | Request with its whole body                      |
+| `FullHttpResponse`       | Class | Response with its whole body                     |
+| `HttpContent`            | Class | A piece of a body                                |
+| `LastHttpContent`        | Class | The last piece of a body, with trailers          |
+| `HttpHeaders`            | Class | Case insensitive header list                     |
+| `HttpMethod`             | Class | Request method, with constants like `GET`        |
+| `HttpResponseStatus`     | Class | Status code and phrase, with constants like `OK` |
+| `HttpVersion`            | Class | `HTTP_1_0` or `HTTP_1_1`                         |
+| `HttpDecoderOptions`     | Type  | Line, header and chunk limits                    |
+| `HttpServerCodecOptions` | Type  | Decoder limits plus `answerBadRequests`          |
+| `HttpObject`             | Type  | `HttpMessage \| HttpContent`                     |
+| `FullHttpMessage`        | Type  | `FullHttpRequest \| FullHttpResponse`            |
+| `ContentSource`          | Type  | `ByteBuf \| Uint8Array \| string`                |
+| `HeaderEntry`            | Type  | A name and value pair                            |
+| `HeaderValue`            | Type  | `string \| number`                               |
 
 ### WebSocket codecs
 
@@ -229,68 +221,51 @@ UDP channels. See [UDP](/transports/udp).
 | `DatagramBootstrap`      | Class | Builds and binds a UDP channel        |
 | `DatagramChannel`        | Class | Channel over a UDP socket             |
 | `DatagramPacket`         | Class | Payload with sender and recipient     |
-| `DatagramTransport`      | Class | `Transport` over a Bun UDP socket     |
 | `DatagramBindOptions`    | Type  | Local host and port                   |
 | `DatagramConnectOptions` | Type  | Remote host and port, plus local ones |
 | `PacketAddress`          | Type  | Host and port of a packet             |
-| `UdpHandle`              | Type  | A bound or connected Bun UDP socket   |
 
 ### Reliable UDP
 
 Reliable UDP with lanes, acks and optional encryption. See [Reliable UDP](/transports/reliable).
 
-| Export              | Kind     | What it is                                                                             |
-| ------------------- | -------- | -------------------------------------------------------------------------------------- |
-| `ReliableBootstrap` | Class    | Binds a reliable server or connects a client                                           |
-| `ReliableHandler`   | Class    | Pipeline handler that runs the protocol                                                |
-| `ReliablePeer`      | Class    | One connected peer                                                                     |
-| `ReliableMessage`   | Class    | A message from a peer on a lane                                                        |
-| `PeerConnected`     | Class    | User event when a peer connects                                                        |
-| `PeerDisconnected`  | Class    | User event when a peer leaves                                                          |
-| `PeerRegistry`      | Class    | Peers by address                                                                       |
-| `Lane`              | Class    | Send and receive state for one lane                                                    |
-| `PacketCipher`      | Class    | Seals and opens packets                                                                |
-| `CookieJar`         | Class    | Issues and checks handshake cookies                                                    |
-| `PacketKind`        | Constant | Packet type bytes by name                                                              |
-| `connectPacket`     | Function | Builds a connect packet                                                                |
-| `ReliableOptions`   | Type     | Every setting for `ReliableHandler`                                                    |
-| `ReliableSettings`  | Type     | `ReliableOptions` without `role` and `server`                                          |
-| `ReliableRole`      | Type     | `'server' \| 'client'`                                                                 |
-| `ReliableServer`    | Type     | Channel and handler from `bind`                                                        |
-| `ReliableClient`    | Type     | Channel, handler and peer from `connect`                                               |
-| `LaneOptions`       | Type     | Delivery mode for a lane                                                               |
-| `LaneLimits`        | Type     | Window and size limits for a `Lane`                                                    |
-| `Delivery`          | Type     | `'reliable-ordered' \| 'reliable-unordered' \| 'unreliable-sequenced' \| 'unreliable'` |
-| `Deliver`           | Type     | Callback that receives a whole message                                                 |
-| `Outgoing`          | Type     | A queued message fragment                                                              |
-| `EncryptionOptions` | Type     | Key pair and expected server key                                                       |
-| `KeyPair`           | Type     | X25519 public and private key                                                          |
-| `SimulateOptions`   | Type     | Fake loss, latency, jitter and duplicates                                              |
-| `DisconnectReason`  | Type     | `'closed' \| 'timeout' \| 'resends' \| 'local'`                                        |
-| `PeerOptions`       | Type     | Settings a `ReliablePeer` is built with                                                |
-| `PeerState`         | Type     | `'connecting' \| 'connected' \| 'closed'`                                              |
-| `PeerStats`         | Type     | Packet and resend counters                                                             |
+| Export              | Kind  | What it is                                                                             |
+| ------------------- | ----- | -------------------------------------------------------------------------------------- |
+| `ReliableBootstrap` | Class | Binds a reliable server or connects a client                                           |
+| `ReliableHandler`   | Class | Pipeline handler that runs the protocol                                                |
+| `ReliablePeer`      | Class | One connected peer                                                                     |
+| `ReliableMessage`   | Class | A message from a peer on a lane                                                        |
+| `PeerConnected`     | Class | User event when a peer connects                                                        |
+| `PeerDisconnected`  | Class | User event when a peer leaves                                                          |
+| `ReliableOptions`   | Type  | Every setting for `ReliableHandler`                                                    |
+| `ReliableSettings`  | Type  | `ReliableOptions` without `role` and `server`                                          |
+| `ReliableRole`      | Type  | `'server' \| 'client'`                                                                 |
+| `ReliableServer`    | Type  | Channel and handler from `bind`                                                        |
+| `ReliableClient`    | Type  | Channel, handler and peer from `connect`                                               |
+| `LaneOptions`       | Type  | Delivery mode for a lane                                                               |
+| `Delivery`          | Type  | `'reliable-ordered' \| 'reliable-unordered' \| 'unreliable-sequenced' \| 'unreliable'` |
+| `EncryptionOptions` | Type  | Key pair and expected server key                                                       |
+| `KeyPair`           | Type  | X25519 public and private key                                                          |
+| `SimulateOptions`   | Type  | Fake loss, latency, jitter and duplicates                                              |
+| `DisconnectReason`  | Type  | `'closed' \| 'timeout' \| 'resends' \| 'local'`                                        |
+| `PeerState`         | Type  | `'connecting' \| 'connected' \| 'closed'`                                              |
+| `PeerStats`         | Type  | Packet and resend counters                                                             |
+| `PeerSnapshot`      | Type  | Counts from `peer.snapshot()`                                                          |
+| `HandlerSnapshot`   | Type  | Totals from `handler.snapshot()`                                                       |
 
 ### WebSocket server
 
 WebSocket servers on `Bun.serve`. See [WebSocket](/transports/websocket).
 
-| Export                      | Kind  | What it is                                  |
-| --------------------------- | ----- | ------------------------------------------- |
-| `WebSocketBootstrap`        | Class | Builds and binds a WebSocket server         |
-| `WebSocketServer`           | Class | A running server and its channels           |
-| `WebSocketChannel`          | Class | Channel over a Bun `ServerWebSocket`        |
-| `WebSocketFrameWriter`      | Class | Outbound handler that sends frames natively |
-| `WebSocketOutbox`           | Class | Queue for sends Bun can't take yet          |
-| `WebSocketTransport`        | Class | `Transport` over a `ServerWebSocket`        |
-| `WebSocketBootstrapOptions` | Type  | Path, TLS, limits and upgrade hook          |
-| `WebSocketBindOptions`      | Type  | Host and port to listen on                  |
-| `UpgradeHandler`            | Type  | Decides whether to accept an upgrade        |
-| `UpgradeVerdict`            | Type  | Accept with data, or refuse with a status   |
-| `WebSocketState`            | Type  | Data kept on each Bun socket                |
-| `OutgoingMessage`           | Type  | A binary, text, ping, pong or close send    |
-| `SendResult`                | Type  | `'sent' \| 'queued' \| 'full' \| 'closed'`  |
-| `OutboxEvents`              | Type  | Blocked and cleared callbacks               |
+| Export                      | Kind  | What it is                                |
+| --------------------------- | ----- | ----------------------------------------- |
+| `WebSocketBootstrap`        | Class | Builds and binds a WebSocket server       |
+| `WebSocketServer`           | Class | A running server and its channels         |
+| `WebSocketChannel`          | Class | Channel over a Bun `ServerWebSocket`      |
+| `WebSocketBootstrapOptions` | Type  | Path, TLS, limits and upgrade hook        |
+| `WebSocketBindOptions`      | Type  | Host and port to listen on                |
+| `UpgradeHandler`            | Type  | Decides whether to accept an upgrade      |
+| `UpgradeVerdict`            | Type  | Accept with data, or refuse with a status |
 
 ### Workers
 
@@ -302,7 +277,9 @@ Worker threads. See [Workers](/scaling/workers).
 | `WorkerService`      | Class | Answers pool jobs inside a thread         |
 | `WorkerGroup`        | Class | Starts the same script on several threads |
 | `WorkerPoolOptions`  | Type  | Script, thread count and queue limit      |
+| `WorkerPoolStats`    | Type  | Counts from `pool.stats`                  |
 | `WorkerGroupOptions` | Type  | Script, thread count and shared memory    |
+| `WorkerGroupStats`   | Type  | Counts from `group.stats`                 |
 | `WorkerTask`         | Type  | Function a `WorkerService` runs           |
 | `WorkerRequest`      | Type  | Job sent to a thread                      |
 | `WorkerReply`        | Type  | Answer from a thread                      |
@@ -315,6 +292,7 @@ Processes sharing a port. See [Clustering](/scaling/clustering).
 | ---------------- | ----- | ------------------------------------------- |
 | `Cluster`        | Class | Starts, stops and reloads worker processes  |
 | `ClusterOptions` | Type  | Script, worker count, restarts and timeouts |
+| `ClusterStats`   | Type  | Counts from `cluster.stats`                 |
 | `ReloadOrder`    | Type  | `'start-first' \| 'stop-first'`             |
 
 ### Sharding
@@ -327,10 +305,12 @@ Zones split over processes. See [Sharding](/scaling/sharding).
 | `ShardMapOptions`  | Type  | Shard count and first port                |
 | `ShardLink`        | Class | Messages, requests, handoffs and recalls  |
 | `ShardLinkOptions` | Type  | Id, peers, timeouts and message size      |
+| `ShardLinkStats`   | Type  | Counts from `link.stats`                  |
 | `ShardPeer`        | Type  | Where a shard listens, TCP or Unix socket |
 | `ShardListener`    | Type  | Gets a message from another shard         |
 | `ShardResponder`   | Type  | Answers a request from another shard      |
 | `Gateway`          | Class | Topics with subscribers on any shard      |
+| `GatewayStats`     | Type  | Counts from `gateway.stats`               |
 
 ### Logging
 

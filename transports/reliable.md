@@ -225,6 +225,12 @@ Most games set `lanes` and leave the rest alone.
 
 Turn on `congestion` for clients on home or mobile connections. Peers then start with 64 messages in flight instead of the full `window` of 1024. The window grows on every ack and halves on loss. If you know roughly what clients can take, `maxSendRate` caps bytes per second per peer.
 
+Big sends are paced. A peer starts with a small amount of reliable data in flight and grows it as acks come back, which stops a burst overrunning the other end's receive buffer. A 12 MB transfer over loopback went from about 27,000 resends to about 170. On a link with heavy random loss, pacing reads the loss as congestion and bulk transfers run slower. Set `pacing: false` to turn it off.
+
+The two ends agree their limits in the handshake. Each side sends its `window`, `mtu` and `maxMessageSize`, and both use the smaller of each. Lanes have to match. If they don't, `connect` rejects with `Lanes do not match` and the server gets the same error in `exceptionCaught`. A client on an older protocol version gets `Protocol version does not match`.
+
+`peer.snapshot()` returns counts for one peer: resends, packets and bytes each way, messages queued and in flight, round trip time and the current window. `handler.snapshot()` has the totals: peers, handshakes refused, and packets dropped as malformed, replayed or stale.
+
 Leave `mtu` at 1200 unless you control the network, like a LAN or a data centre. It fits inside the IPv6 minimum of 1280 with room for tunnel headers. Bun's UDP sockets can't set the don't fragment bit, which rules out path MTU discovery. If you lower `mtu`, lower `maxMessageSize` with it. A message can have at most 255 fragments, and going over throws `Message size needs too many fragments`.
 
 All the settings and defaults are in [`ReliableOptions`](/reference/options#reliableoptions). To run the protocol on your own `DatagramBootstrap`, add `new ReliableHandler({ role, server })` to its pipeline. See the [API](/reference/api#reliablehandler).
