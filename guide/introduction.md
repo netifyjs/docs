@@ -39,7 +39,7 @@ const server = await new ServerBootstrap()
 
 Each connection has a pipeline of small handler classes, and every read, write and state change goes through it. This one has a single handler that echoes. A real server puts codecs in front to turn bytes into lines, frames or objects. [Your first server](./first-server) builds this up step by step.
 
-It's TypeScript on Bun's own sockets, with no runtime dependencies. It's at `1.0.0-alpha.6` and the API may still change before 1.0.
+It's TypeScript on Bun's own sockets, with no runtime dependencies. It's at `1.0.0-alpha.7` and the API may still change before 1.0.
 
 ## What's in it
 
