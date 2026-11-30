@@ -209,4 +209,8 @@ Both codecs take these limits. The defaults are in [`HttpDecoderOptions`](/refer
 
 The decoder rejects requests that could be read two ways. That means an empty or non-numeric `Content-Length`, a broken `Transfer-Encoding`, either header folded onto a second line, or control characters in the target. If a request has both `Transfer-Encoding: chunked` and `Content-Length`, it's read as chunked and gets `Connection: close`. After the aggregator sends a 413, nothing more from that connection reaches your handlers.
 
+`HttpServerCodec` answers a request it can't parse and closes the connection. You get 400 for a malformed request, 414 for a first line over `maxInitialLineLength`, 431 for headers over `maxHeaderSize`, 501 for a `Transfer-Encoding` it doesn't support and 505 for anything that isn't HTTP/1.x. The error still reaches `exceptionCaught`, where you can log it. If a response is already half written, the codec closes without sending the status.
+
+Pass `answerBadRequests: false` to answer these yourself. The `HttpDecoderError` you catch carries the `status` to send. A standalone `HttpRequestDecoder` never answers.
+
 The decoders also reject a `Content-Length` that isn't a number or shows up twice with different values. On a request, they reject any `Transfer-Encoding` other than chunked. Request smuggling happens when a server and a proxy read an ambiguous length differently. For limits on the rest of the stack, see [Safety limits](/scaling/safety).

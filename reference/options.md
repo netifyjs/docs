@@ -120,14 +120,15 @@ Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder
 
 `LengthFieldBasedFrameDecoder`, plus everything in `DecoderOptions`.
 
-| Option                | Type                | Default  | What it does                                 |
-| --------------------- | ------------------- | -------- | -------------------------------------------- |
-| `maxFrameLength`      | `number`            | Required | Largest frame                                |
-| `lengthFieldOffset`   | `number`            | `0`      | Where the length field starts                |
-| `lengthFieldLength`   | `LengthFieldLength` | Required | Length field size, `1`, `2`, `3`, `4` or `8` |
-| `lengthAdjustment`    | `number`            | `0`      | Added to the length field                    |
-| `initialBytesToStrip` | `number`            | `0`      | Bytes cut off the front of a frame           |
-| `endian`              | `Endian`            | `'big'`  | Byte order of the length field               |
+| Option                | Type                | Default  | What it does                                      |
+| --------------------- | ------------------- | -------- | ------------------------------------------------- |
+| `maxFrameLength`      | `number`            | Required | Largest frame                                     |
+| `lengthFieldOffset`   | `number`            | `0`      | Where the length field starts                     |
+| `lengthFieldLength`   | `LengthFieldLength` | Required | Length field size, `1`, `2`, `3`, `4` or `8`      |
+| `lengthAdjustment`    | `number`            | `0`      | Added to the length field                         |
+| `initialBytesToStrip` | `number`            | `0`      | Bytes cut off the front of a frame                |
+| `endian`              | `Endian`            | `'big'`  | Byte order of the length field                    |
+| `joinFrames`          | `boolean`           | `false`  | Hands on the whole frames in a read as one buffer |
 
 ### `PrependerOptions`
 
@@ -207,6 +208,8 @@ Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder
 
 `HttpRequestDecoder`, `HttpResponseDecoder`, `HttpServerCodec` and `HttpClientCodec`. See [HTTP](/transports/http).
 
+`HttpServerCodec` also takes `answerBadRequests`, on by default. Turn it off to answer refused requests yourself.
+
 | Option                 | Type     | Default | What it does                  |
 | ---------------------- | -------- | ------- | ----------------------------- |
 | `maxInitialLineLength` | `number` | `4096`  | Longest first line in bytes   |
@@ -225,10 +228,11 @@ Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder
 
 `WebSocketFrameDecoder`. See [WebSocket](/transports/websocket).
 
-| Option                  | Type      | Default          | What it does                    |
-| ----------------------- | --------- | ---------------- | ------------------------------- |
-| `expectMaskedFrames`    | `boolean` | Required         | `true` on servers               |
-| `maxFramePayloadLength` | `number`  | `65536` (64 KiB) | Largest payload, at least `125` |
+| Option                  | Type      | Default          | What it does                                      |
+| ----------------------- | --------- | ---------------- | ------------------------------------------------- |
+| `expectMaskedFrames`    | `boolean` | Required         | `true` on servers                                 |
+| `maxFramePayloadLength` | `number`  | `65536` (64 KiB) | Largest payload, at least `125`                   |
+| `inPlace`               | `boolean` | `false`          | Decodes frames in the read buffer without copying |
 
 ### `WebSocketEncoderOptions`
 
@@ -242,22 +246,24 @@ Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder
 
 `WebSocketServerProtocolHandler`. A string on its own is taken as `path`.
 
-| Option                  | Type                | Default          | What it does              |
-| ----------------------- | ------------------- | ---------------- | ------------------------- |
-| `path`                  | `string`            | Required         | Path to upgrade on        |
-| `subprotocols`          | `readonly string[]` | `[]`             | Subprotocols it agrees to |
-| `maxFramePayloadLength` | `number`            | `65536` (64 KiB) | Largest inbound payload   |
+| Option                  | Type                | Default          | What it does                                      |
+| ----------------------- | ------------------- | ---------------- | ------------------------------------------------- |
+| `path`                  | `string`            | Required         | Path to upgrade on                                |
+| `subprotocols`          | `readonly string[]` | `[]`             | Subprotocols it agrees to                         |
+| `maxFramePayloadLength` | `number`            | `65536` (64 KiB) | Largest inbound payload                           |
+| `inPlace`               | `boolean`           | `false`          | Decodes frames in the read buffer without copying |
 
 ### `WebSocketClientOptions`
 
 `WebSocketClientProtocolHandler`. A string on its own is taken as `uri`.
 
-| Option                  | Type                | Default          | What it does                               |
-| ----------------------- | ------------------- | ---------------- | ------------------------------------------ |
-| `uri`                   | `string`            | Required         | Server URL, `ws`, `wss`, `http` or `https` |
-| `subprotocols`          | `readonly string[]` | `[]`             | Subprotocols to ask for, in order          |
-| `headers`               | `HttpHeaders`       | Empty            | Extra headers on the upgrade request       |
-| `maxFramePayloadLength` | `number`            | `65536` (64 KiB) | Largest inbound payload                    |
+| Option                  | Type                | Default          | What it does                                      |
+| ----------------------- | ------------------- | ---------------- | ------------------------------------------------- |
+| `uri`                   | `string`            | Required         | Server URL, `ws`, `wss`, `http` or `https`        |
+| `subprotocols`          | `readonly string[]` | `[]`             | Subprotocols to ask for, in order                 |
+| `headers`               | `HttpHeaders`       | Empty            | Extra headers on the upgrade request              |
+| `maxFramePayloadLength` | `number`            | `65536` (64 KiB) | Largest inbound payload                           |
+| `inPlace`               | `boolean`           | `false`          | Decodes frames in the read buffer without copying |
 
 ## Handlers
 
@@ -380,6 +386,8 @@ Each worker gets `NETIFY_WORKER`, `NETIFY_WORKERS` and `NETIFY_CLUSTER`, read ba
 | `timeout`        | `number`               | `5000`                       | Time a request waits for its reply, in ms           |
 | `handoffTimeout` | `number`               | `30000`                      | Time a handed off player waits to be claimed, in ms |
 | `maxMessageSize` | `number`               | `16777216`                   | Biggest frame of messages in bytes                  |
+| `secret`         | `string \| Uint8Array` | The cluster's, or none       | Shared secret other shards must prove they hold     |
+| `insecure`       | `boolean`              | `false`                      | Lets links to other machines run without a secret   |
 
 ## Reliable UDP
 
@@ -406,6 +414,7 @@ See [Reliable UDP](/transports/reliable). Bad values throw a `RangeError` when t
 | `window`         | `number`                       | `1024`                         | Reliable messages in flight per lane, `1` to `16384` |
 | `congestion`     | `boolean`                      | `false`                        | Halves the window on loss                            |
 | `maxSendRate`    | `number`                       | `0`                            | Bytes a second per peer, `0` for no limit            |
+| `pacing`         | `boolean`                      | `true`                         | Grows the data in flight as acks arrive              |
 | `encryption`     | `boolean \| EncryptionOptions` | `false`                        | Encrypts data packets on both ends                   |
 | `simulate`       | `SimulateOptions`              | Off                            | Fakes loss and lag                                   |
 
@@ -506,38 +515,3 @@ See [ByteBuf](/guide/bytebuf) and [Games](/scaling/games).
 | ------------- | -------- | ------------------- | ------------------- |
 | `capacity`    | `number` | `256`               | Starting size       |
 | `maxCapacity` | `number` | `67108864` (64 MiB) | Size it can grow to |
-
-## Internal
-
-These are exported but built by the framework. Every field is required.
-
-### `OutboundOptions`
-
-`OutboundBuffer`, built by `Channel`.
-
-| Option                 | Type                          | Default  | What it does                           |
-| ---------------------- | ----------------------------- | -------- | -------------------------------------- |
-| `highWaterMark`        | `number`                      | Required | Queued bytes that turn writability off |
-| `lowWaterMark`         | `number`                      | Required | Queued bytes that turn it back on      |
-| `maxPendingBytes`      | `number`                      | Required | Queued bytes past which writes fail    |
-| `onWritabilityChanged` | `(writable: boolean) => void` | Required | Called on each change                  |
-| `onSyncRefused`        | `(error: Error) => void`      | None     | Called when a sync write fails         |
-
-### `PeerOptions`
-
-`ReliablePeer`, built by `ReliableHandler` from the resolved `ReliableOptions`.
-
-| Option           | Type                     | Default  | What it does                         |
-| ---------------- | ------------------------ | -------- | ------------------------------------ |
-| `address`        | `PacketAddress`          | Required | Where its packets go                 |
-| `session`        | `number`                 | Required | Session id                           |
-| `salt`           | `number`                 | Required | Handshake salt                       |
-| `lanes`          | `readonly LaneOptions[]` | Required | Lane settings                        |
-| `mtu`            | `number`                 | Required | Largest packet                       |
-| `window`         | `number`                 | Required | Reliable messages in flight per lane |
-| `keepalive`      | `number`                 | Required | Idle time before an empty packet     |
-| `maxMessageSize` | `number`                 | Required | Largest message                      |
-| `maxQueuedBytes` | `number`                 | Required | Bytes queued before `send` throws    |
-| `maxResends`     | `number`                 | Required | Sends before giving up               |
-| `congestion`     | `boolean`                | Required | Congestion control                   |
-| `maxSendRate`    | `number`                 | Required | Bytes a second, `0` for no limit     |

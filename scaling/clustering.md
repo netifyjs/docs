@@ -76,7 +76,7 @@ A worker can read its index from `Cluster.workerId` and the total from `Cluster.
 
 If a worker dies, the cluster starts a new one with the same index, whatever the exit code. `stop` switches that off first, which is why nothing comes back afterwards.
 
-The first crash brings the worker back straight away. If it keeps dying within ten seconds of starting, like when its port is taken, the cluster waits between tries. It starts at 250 ms and doubles up to 10 s, and resets after a worker has stayed up for ten seconds. `Cluster.ready()` has no say in this.
+The first crash brings the worker back straight away. If it keeps dying before it gets going, like when its port is taken, the cluster waits between tries. It starts at 250 ms and doubles up to 10 s. The wait resets once a worker has stayed up for a second after calling `Cluster.ready()`, or for ten seconds if it never calls it. A worker that calls `ready` and crashes straight after still gets the wait.
 
 While you're developing, `restart: false` shows you the first error without the repeats.
 
@@ -146,7 +146,7 @@ If a new worker crashes, or doesn't call `Cluster.ready()` within `readyTimeout`
 
 Calling `reload` while one's running rejects with `Cluster is reloading`. Calling `stop` mid-reload makes it reject with `Cluster is not running`.
 
-`cluster.whenReady()` waits for every worker the same way, which is handy in a start script.
+`cluster.whenReady()` waits for every worker the same way, which is handy in a start script. `cluster.stats` tells you how many workers are alive and how many restarts there have been.
 
 ## Workers share nothing
 

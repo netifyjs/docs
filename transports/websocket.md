@@ -267,6 +267,12 @@ Other paths carry on down the pipeline as plain HTTP, which lets one port serve 
 
 Fragmented messages aren't joined for you. If a client splits one, the first frame has `finalFragment` false, followed by `ContinuationWebSocketFrame`s until one has it set.
 
+### Decoding without a copy
+
+Set `inPlace: true` on `WebSocketServerProtocolHandler`, `WebSocketClientProtocolHandler` or `WebSocketFrameDecoder` to skip the copy per frame. The decoder unmasks in the read buffer and hands out slices of it. Frames decode the same either way. It's about 15% faster per frame at 64 bytes and 35 to 45% faster from 1 KiB up.
+
+A frame you keep holds its whole read in memory, and its content can't grow. Copy the bytes out if you keep frames for long or want to append to them. It's off by default.
+
 ### A client
 
 `WebSocketClientProtocolHandler` sends the upgrade request as soon as the TCP channel is active.

@@ -54,7 +54,7 @@ Set `maxFrameLength` to the largest message you actually send. Anything bigger r
 
 Frames come from a pool and go back when your `channelRead` finishes. Reading one and returning is always safe. To keep one for later, call `retain()` first, as [Pooled frames](/guide/bytebuf#pooled-frames) explains.
 
-For text, split on line endings with `LineBasedFrameDecoder`, or on bytes of your choice with `DelimiterBasedFrameDecoder`. `FixedLengthFrameDecoder` handles the rare protocol where every message is the same size. All the options are in the [options reference](/reference/options#codecs).
+For text, split on line endings with `LineBasedFrameDecoder`, or on bytes of your choice with `DelimiterBasedFrameDecoder`. It throws if one delimiter turns up inside another, like `abc` and `b`. Which one matched would come down to how the bytes happened to arrive. `FixedLengthFrameDecoder` handles the rare protocol where every message is the same size. All the options are in the [options reference](/reference/options#codecs).
 
 ## Strings
 
