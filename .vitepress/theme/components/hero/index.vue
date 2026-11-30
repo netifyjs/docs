@@ -4,6 +4,7 @@ import { withBase } from 'vitepress'
 import { ref } from 'vue'
 
 import Dither from '#theme/components/dither/index.vue'
+import { data as release } from '#theme/release/index.data'
 
 /**
  * The install command
@@ -35,7 +36,10 @@ const copy = async (): Promise<void> => {
     </div>
 
     <div class="copy">
-      <span class="release">alpha · fast already, not done yet</span>
+      <span class="release"
+        >{{ release.version === null ? 'alpha' : `v${release.version}` }} · fast
+        already, not done yet</span
+      >
       <h1 class="title">
         Netty's design<br class="break" />
         at Bun's speed
