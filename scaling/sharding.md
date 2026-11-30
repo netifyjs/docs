@@ -201,7 +201,9 @@ const link = await ShardLink.open({
 
 `send`, `request` and `handoff` work as they do on one machine. Requests to a shard that can't be reached fail with `Shard is down`, and the next message tries to connect again.
 
-Give every shard the same `secret`. A link has to prove it holds the secret before any of its messages get through, and frames between machines are encrypted and checked with AES-256-GCM. A shard with the wrong secret, or none, gets `Shard is down`. A frame that's been tampered with closes the connection. If another machine can reach a shard's address, `open` throws `Secret is missing` until you set one. Pass `insecure: true` to run plain links anyway, and keep those on a private network. Loopback addresses don't need a secret.
+Give every shard the same `secret`. A link has to prove it holds the secret before any of its messages get through, and frames between machines are encrypted and checked with AES-256-GCM. A shard with the wrong secret, or none, gets `Secret does not match`. A frame that's been tampered with closes the connection. If another machine can reach a shard's address, `open` throws `Secret is missing` until you set one. Pass `insecure: true` to run plain links anyway, and keep those on a private network. Loopback addresses don't need a secret.
+
+Every link also says which version of the link protocol it speaks when it connects. Two shards on different versions can't talk, and requests between them fail with `Link version does not match`. Upgrade a cluster's shards together, or drain the old ones first.
 
 Inside one `Cluster` you don't need to set it. The cluster makes a secret when it starts and its workers pick it up. Those links run over Unix sockets and aren't encrypted, since they never leave the machine.
 

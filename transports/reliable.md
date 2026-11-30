@@ -199,7 +199,7 @@ peer.send(0, 'secret')
 
 :::
 
-A server with encryption on ignores plain connects, and the client gets `Connection failed` when `timeout` runs out. You'll see the same if the server's key doesn't match the pinned one. Packets grow by 24 bytes, and Netify takes that off the MTU when it packs messages.
+If one end has encryption on and the other doesn't, `connect` rejects straight away with `Encryption does not match`. If the server's key isn't the one you pinned, it rejects with `Server key does not match`. Packets grow by 24 bytes, and Netify takes that off the MTU when it packs messages.
 
 ## Testing with bad networks
 
@@ -225,9 +225,13 @@ Most games set `lanes` and leave the rest alone.
 
 Turn on `congestion` for clients on home or mobile connections. Peers then start with 64 messages in flight instead of the full `window` of 1024. The window grows on every ack and halves on loss. If you know roughly what clients can take, `maxSendRate` caps bytes per second per peer.
 
-Big sends are paced. A peer starts with a small amount of reliable data in flight and grows it as acks come back, which stops a burst overrunning the other end's receive buffer. A 12 MB transfer over loopback went from about 27,000 resends to about 170. On a link with heavy random loss, pacing reads the loss as congestion and bulk transfers run slower. Set `pacing: false` to turn it off.
+Big sends are paced. A peer starts with a small amount of reliable data in flight and grows it as acks come back, which stops a burst overrunning the other end's receive buffer. A 12 MB transfer over loopback went from about 27,000 resends to a few hundred.
+
+Pacing holds reliable sends to what the path delivers. It grows the amount in flight while each increase gets more through, then holds there and tries a little more every few round trips. It only tries less when packets are being lost. Heavy loss, or loss with a rising round trip, halves it. Random loss by itself doesn't. Packets that arrive far out of order are acked one by one, so heavy reordering doesn't get mistaken for loss. The first burst on a connection, or after an idle spell, is at most 32 packets. Set `pacing: false` to turn pacing off.
 
 The two ends agree their limits in the handshake. Each side sends its `window`, `mtu` and `maxMessageSize`, and both use the smaller of each. Lanes have to match. If they don't, `connect` rejects with `Lanes do not match` and the server gets the same error in `exceptionCaught`. A client on an older protocol version gets `Protocol version does not match`.
+
+A server that turns a client away says why. `connect` rejects at once with `Server is full`, `Encryption does not match`, `Lanes do not match`, `Protocol version does not match`, `Key was refused` or `Connection was refused`.
 
 `peer.snapshot()` returns counts for one peer: resends, packets and bytes each way, messages queued and in flight, round trip time and the current window. `handler.snapshot()` has the totals: peers, handshakes refused, and packets dropped as malformed, replayed or stale.
 

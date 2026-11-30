@@ -181,6 +181,7 @@ They live in [netifyjs/benchmarks](https://github.com/netifyjs/benchmarks). Ever
 | `bun run echo`           | TCP echo: raw Bun, Netify, then Netify framed                     |
 | `bun run micro`          | Micro benchmarks for buffers, codecs and the pipeline             |
 | `bun run cluster`        | The TCP server on several processes or threads                    |
+| `bun run fanout`         | Ticks sent to 1000 clients over TCP and WebSocket                 |
 | `bun run mmo`            | The game tick benchmark                                           |
 | `bun run mmo:gateway`    | The same game with one world and gateway processes                |
 | `bun run reliable`       | Reliable UDP in one process, with and without loss                |

@@ -53,6 +53,7 @@ export const SIDEBAR: DefaultTheme.Sidebar = [
       { text: 'Safety limits', link: '/scaling/safety' },
       { text: 'Metrics', link: '/scaling/metrics' },
       { text: 'Performance', link: '/scaling/performance' },
+      { text: 'Making a server fast', link: '/scaling/tuning' },
     ],
   },
   {
