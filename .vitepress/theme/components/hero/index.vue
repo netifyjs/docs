@@ -5,11 +5,17 @@ import { ref } from 'vue'
 
 import Dither from '#theme/components/dither/index.vue'
 import { data as release } from '#theme/release/index.data'
+import { LatestRelease } from '#theme/utils/release/index'
 
 /**
  * The install command
  */
 const COMMAND = 'bun add @netifyjs/netify'
+
+/**
+ * Latest version on npm, or null
+ */
+const version = LatestRelease.use(release.version)
 
 /**
  * Whether the command was just copied
@@ -37,7 +43,7 @@ const copy = async (): Promise<void> => {
 
     <div class="copy">
       <a class="release" href="https://github.com/netifyjs/netify/releases"
-        >{{ release.version === null ? 'alpha' : `v${release.version}`
+        >{{ version === null ? 'alpha' : `v${version}`
         }}<span class="tag"> · fast already, not done yet</span></a
       >
       <h1 class="title">

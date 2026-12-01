@@ -1,7 +1,8 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { data as release } from '#theme/release/index.data'
+import { LatestRelease } from '#theme/utils/release/index'
 
 /**
  * One line of the session
@@ -36,13 +37,18 @@ type Shown = {
 }
 
 /**
+ * Latest version on npm, or null
+ */
+const version = LatestRelease.use(release.version)
+
+/**
  * The session that plays on a loop
  */
-const STEPS: readonly Step[] = [
+const steps = computed<readonly Step[]>(() => [
   { kind: 'command', text: 'bun add @netifyjs/netify', wait: 600 },
   {
     kind: 'output',
-    text: `installed @netifyjs/netify@${release.version ?? 'alpha'}`,
+    text: `installed @netifyjs/netify@${version.value ?? 'alpha'}`,
     wait: 500,
   },
   { kind: 'command', text: 'bun server.ts &', wait: 900 },
@@ -51,7 +57,7 @@ const STEPS: readonly Step[] = [
   { kind: 'output', text: 'hello', wait: 220 },
   { kind: 'input', text: 'anyone there?', wait: 900 },
   { kind: 'output', text: 'anyone there?', wait: 220 },
-]
+])
 
 /**
  * Time between typed keys, in ms
@@ -131,10 +137,20 @@ const sleep = (ms: number): Promise<void> =>
   })
 
 /**
+ * Set while the whole session shows at once
+ */
+const still = ref<boolean>(false)
+
+watch<string | null>(version, (): void => {
+  if (still.value) settle()
+})
+
+/**
  * Shows the whole session at once
  */
 const settle = (): void => {
-  lines.value = STEPS.map(
+  still.value = true
+  lines.value = steps.value.map(
     (step: Step): Shown => ({ kind: step.kind, text: step.text }),
   )
 }
@@ -146,7 +162,7 @@ const play = async (): Promise<void> => {
   for (;;) {
     lines.value = []
 
-    for (const step of STEPS) {
+    for (const step of steps.value) {
       await sleep(step.wait)
 
       if (step.kind === 'output') {
