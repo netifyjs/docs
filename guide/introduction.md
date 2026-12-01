@@ -5,6 +5,9 @@ description: 'Netify is a networking framework for Bun modelled on Netty. Build 
 
 <script setup>
 import { data as release } from '../.vitepress/theme/release/index.data.ts'
+import { LatestRelease } from '../.vitepress/theme/utils/release/index.ts'
+
+const version = LatestRelease.use(release.version)
 </script>
 
 # Introduction
@@ -43,7 +46,7 @@ const server = await new ServerBootstrap()
 
 Each connection has a pipeline of small handler classes, and every read, write and state change goes through it. This one has a single handler that echoes. A real server puts codecs in front to turn bytes into lines, frames or objects. [Your first server](./first-server) builds this up step by step.
 
-It's TypeScript on Bun's own sockets, with no runtime dependencies. It's at <code>{{ release.version ?? 'alpha' }}</code> and the API may still change before 1.0.
+It's TypeScript on Bun's own sockets, with no runtime dependencies. It's at <code>{{ version ?? 'alpha' }}</code> and the API may still change before 1.0.
 
 ## What's in it
 
