@@ -287,15 +287,6 @@ See [Handlers](/guide/handlers) and [Safety](/scaling/safety).
 | --------- | -------- | -------- | -------------------------------------------------- |
 | `timeout` | `number` | Required | Quiet reads, or time for one write, before closing |
 
-### `FlushConsolidationOptions`
-
-`FlushConsolidationHandler`.
-
-| Option                            | Type      | Default | What it does                                       |
-| --------------------------------- | --------- | ------- | -------------------------------------------------- |
-| `explicitFlushAfterFlushes`       | `number`  | `256`   | Flushes held during a read before one goes through |
-| `consolidateWhenNoReadInProgress` | `boolean` | `false` | Also batches flushes outside reads                 |
-
 ### `TrafficShapingOptions`
 
 `ChannelTrafficShapingHandler` and `GlobalTrafficShapingHandler`. See [Safety](/scaling/safety#rate-limits).

@@ -16,7 +16,7 @@ import {
 
 /**
  * Adds two byte length framing
- * @param channel The channel
+ * @param channel the new connection
  */
 export function useFrames(channel: Channel): void {
   channel.pipeline
@@ -70,7 +70,7 @@ import {
 
 /**
  * Adds a text line protocol
- * @param channel The channel
+ * @param channel the new connection
  */
 export function useLines(channel: Channel): void {
   channel.pipeline
@@ -118,7 +118,7 @@ export type Move = {
 
 /**
  * Checks for a move
- * @param message The message
+ * @param message what came in
  */
 export function isMove(message: unknown): message is Move {
   return typeof message === 'object' && message !== null && 'id' in message
@@ -130,7 +130,7 @@ export function isMove(message: unknown): message is Move {
 export const codec: BinaryCodec<Move> = new BinaryCodec<Move>({
   /**
    * Writes the move
-   * @param move The move
+   * @param move what the player did
    */
   encode: (move: Move): Uint8Array =>
     ByteBuf.allocate(12)
@@ -140,7 +140,7 @@ export const codec: BinaryCodec<Move> = new BinaryCodec<Move>({
       .toUint8Array(),
   /**
    * Reads the move
-   * @param bytes The frame
+   * @param bytes one whole frame
    */
   decode: (bytes: Uint8Array): Move => {
     const input = ByteBuf.wrap(bytes)
@@ -159,7 +159,7 @@ export const codec: BinaryCodec<Move> = new BinaryCodec<Move>({
 
 /**
  * Adds framing and the move codec
- * @param channel The channel
+ * @param channel the new connection
  */
 export function useMoves(channel: Channel): void {
   channel.pipeline
@@ -208,7 +208,7 @@ export type Chat = {
 
 /**
  * Checks for a chat message
- * @param message The message
+ * @param message what came in
  */
 export function isChat(message: unknown): message is Chat {
   return typeof message === 'object' && message !== null && 'text' in message
@@ -216,7 +216,7 @@ export function isChat(message: unknown): message is Chat {
 
 /**
  * Adds MessagePack after the framer
- * @param channel The channel
+ * @param channel the new connection
  */
 export function usePack(channel: Channel): void {
   channel.pipeline.addLast<MessagePackCodec<Chat>>(
@@ -275,9 +275,9 @@ export class PacketDecoder extends ByteToMessageDecoder<Packet> {
 
   /**
    * Reads every whole packet
-   * @param context The handler context
-   * @param input The bytes so far
-   * @param out The packets
+   * @param context where this handler sits
+   * @param input bytes read so far
+   * @param out gets each packet
    */
   protected decode(
     context: HandlerContext,
@@ -334,7 +334,7 @@ export type Chat = {
 export class ChatEncoder extends MessageToByteEncoder<Chat> {
   /**
    * Takes chat messages
-   * @param message The message
+   * @param message what came in
    */
   protected accepts(message: unknown): message is Chat {
     return typeof message === 'object' && message !== null && 'text' in message
@@ -342,8 +342,8 @@ export class ChatEncoder extends MessageToByteEncoder<Chat> {
 
   /**
    * Writes the sender and the text
-   * @param context The handler context
-   * @param message The message
+   * @param context where this handler sits
+   * @param message what came in
    */
   protected encode(context: HandlerContext, message: Chat): ByteBuf {
     const out = ByteBuf.allocate().writeVarUint(message.from)

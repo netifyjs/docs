@@ -122,8 +122,8 @@ export class Batcher extends InboundHandlerAdapter<unknown> {
 
   /**
    * Keeps the frame
-   * @param context The handler context
-   * @param message The message
+   * @param context where this handler sits
+   * @param message what came in
    */
   public override channelRead(context: HandlerContext, message: unknown): void {
     if (!(message instanceof ByteBuf)) return
@@ -133,7 +133,7 @@ export class Batcher extends InboundHandlerAdapter<unknown> {
 
   /**
    * Writes the frames back and lets them go
-   * @param context The handler context
+   * @param context where this handler sits
    */
   public override channelReadComplete(context: HandlerContext): void {
     for (const frame of this.frames) {
@@ -221,8 +221,8 @@ export class PlayerCodec {
 
   /**
    * Writes a player
-   * @param out The buffer
-   * @param player The player
+   * @param out where it's written
+   * @param player who to write
    */
   public encode(out: ByteBuf, player: Player): void {
     out.writeVarUint(player.id)
@@ -239,7 +239,7 @@ export class PlayerCodec {
 
   /**
    * Reads a player
-   * @param input The buffer
+   * @param input where it's read from
    */
   public decode(input: ByteBuf): Player {
     const id = input.readVarUint()

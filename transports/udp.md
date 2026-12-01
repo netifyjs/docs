@@ -78,7 +78,7 @@ The address fields for `bind` and `connect` are in [Datagrams](/reference/option
 
 ## Sending to many players
 
-A flush hands all the queued packets to Bun in one `sendMany` call, up to 1024 at a time. On a game server, write each player's packet for the tick and flush once at the end.
+Packets you flush in the same turn of the event loop go to Bun together in one `sendMany` call, up to 1024 at a time. That holds whether you flush once at the end of a tick or after every packet. On the fan-out benchmark, 8 packets to each of 1000 sockets per tick ran at about 225,000 deliveries a second either way. Before flushes were grouped like that, a flush per packet ran at about 150,000.
 
 ```ts twoslash
 import {

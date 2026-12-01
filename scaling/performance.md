@@ -264,7 +264,7 @@ class EchoHandler extends InboundHandlerAdapter<unknown> {
 }
 ```
 
-If you can't change a handler, `FlushConsolidationHandler` batches its flushes for you.
+Flushes made during one read go out in a single write anyway. A handler that flushes per message isn't far behind.
 
 ### Use sync writes
 

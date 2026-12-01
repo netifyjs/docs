@@ -25,8 +25,8 @@ import {
 export class ChatHandler extends InboundHandlerAdapter<string> {
   /**
    * Sends the line back
-   * @param context The handler context
-   * @param line The line
+   * @param context where this handler sits
+   * @param line one line of text
    */
   public override channelRead(
     context: HandlerContext,
@@ -78,8 +78,8 @@ import { InboundHandlerAdapter, type HandlerContext } from '@netifyjs/netify'
 export class GameHandler extends InboundHandlerAdapter<string> {
   /**
    * Answers a command
-   * @param context The handler context
-   * @param line The command
+   * @param context where this handler sits
+   * @param line what they typed
    */
   public override channelRead(
     context: HandlerContext,
@@ -96,8 +96,8 @@ export class GameHandler extends InboundHandlerAdapter<string> {
 export class AuthHandler extends InboundHandlerAdapter<string> {
   /**
    * Swaps itself for the game handler on the right password
-   * @param context The handler context
-   * @param line The password
+   * @param context where this handler sits
+   * @param line what they typed
    */
   public override async channelRead(
     context: HandlerContext,
@@ -129,7 +129,7 @@ import { type Channel } from '@netifyjs/netify'
 
 /**
  * Sends a tick every 50 ms
- * @param channel The channel
+ * @param channel the new connection
  */
 export function tick(channel: Channel): void {
   const timer = setInterval((): void => {
@@ -179,8 +179,8 @@ export const SESSION: AttributeKey<Session> = new AttributeKey<Session>(
 export class LoginHandler extends InboundHandlerAdapter<string> {
   /**
    * Keeps the session, or replies to a known player
-   * @param context The handler context
-   * @param line The line
+   * @param context where this handler sits
+   * @param line one line of text
    */
   public override channelRead(
     context: HandlerContext,
@@ -219,7 +219,7 @@ import {
 export class StreamHandler extends InboundHandlerAdapter<unknown> {
   /**
    * Sends more once the channel can take it
-   * @param context The handler context
+   * @param context where this handler sits
    */
   public override channelWritabilityChanged(context: HandlerContext): void {
     if (context.channel.isWritable) this.sendMore(context.channel)
@@ -227,7 +227,7 @@ export class StreamHandler extends InboundHandlerAdapter<unknown> {
 
   /**
    * Writes until the channel is full
-   * @param channel The channel
+   * @param channel the new connection
    */
   private sendMore(channel: Channel): void {
     while (channel.isWritable) channel.writeAndFlushSync(new Uint8Array(1024))
@@ -273,7 +273,7 @@ export class RoomHandler extends InboundHandlerAdapter<string> {
 
   /**
    * Creates the handler
-   * @param room The room
+   * @param room where they're playing
    */
   public constructor(room: ChannelGroup) {
     super()
@@ -283,7 +283,7 @@ export class RoomHandler extends InboundHandlerAdapter<string> {
 
   /**
    * Joins the room
-   * @param context The handler context
+   * @param context where this handler sits
    */
   public override channelActive(context: HandlerContext): Promise<void> {
     this.room.add(context.channel)
@@ -293,8 +293,8 @@ export class RoomHandler extends InboundHandlerAdapter<string> {
 
   /**
    * Sends the line to everyone else
-   * @param context The handler context
-   * @param line The line
+   * @param context where this handler sits
+   * @param line one line of text
    */
   public override async channelRead(
     context: HandlerContext,
@@ -320,8 +320,8 @@ import { ByteBuf, ChannelGroup, type Channel } from '@netifyjs/netify'
 
 /**
  * Sends the tick number to players who can keep up
- * @param match The players
- * @param tick The tick number
+ * @param match everyone in the match
+ * @param tick which tick this is
  */
 export function sendTick(match: ChannelGroup, tick: number): number {
   const frame = ByteBuf.allocate(6).writeUint16(4).writeUint32(tick)

@@ -3,6 +3,10 @@ title: Introduction
 description: 'Netify is a networking framework for Bun modelled on Netty. Build TCP, UDP and WebSocket servers out of channels, pipelines and handlers.'
 ---
 
+<script setup>
+import { data as release } from '../.vitepress/theme/release/index.data.ts'
+</script>
+
 # Introduction
 
 Netify is a networking framework for Bun, modelled on Netty. Here's a complete TCP echo server:
@@ -22,11 +26,11 @@ import {
 class EchoHandler extends InboundHandlerAdapter<unknown> {
   /**
    * Writes the bytes straight back
-   * @param context The handler context
-   * @param message The bytes
+   * @param context where this handler sits
+   * @param message bytes that came in
    */
   public override channelRead(context: HandlerContext, message: unknown): void {
-    void context.writeAndFlush(message)
+    context.writeAndFlushSync(message)
   }
 }
 
@@ -39,7 +43,7 @@ const server = await new ServerBootstrap()
 
 Each connection has a pipeline of small handler classes, and every read, write and state change goes through it. This one has a single handler that echoes. A real server puts codecs in front to turn bytes into lines, frames or objects. [Your first server](./first-server) builds this up step by step.
 
-It's TypeScript on Bun's own sockets, with no runtime dependencies. It's at `1.0.0-alpha.7` and the API may still change before 1.0.
+It's TypeScript on Bun's own sockets, with no runtime dependencies. It's at <code>{{ release.version ?? 'alpha' }}</code> and the API may still change before 1.0.
 
 ## What's in it
 

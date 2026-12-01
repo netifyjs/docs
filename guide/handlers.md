@@ -23,8 +23,8 @@ import {
 export class EchoHandler extends InboundHandlerAdapter<ByteBuf> {
   /**
    * Writes the message back
-   * @param context The handler context
-   * @param message The message
+   * @param context where this handler sits
+   * @param message what came in
    */
   public override channelRead(
     context: HandlerContext,
@@ -83,7 +83,7 @@ export class PingHandler extends InboundHandlerAdapter<unknown> {
 
   /**
    * Starts the timer
-   * @param context The handler context
+   * @param context where this handler sits
    */
   public handlerAdded(context: HandlerContext): void {
     this.timer = setInterval((): void => {
@@ -115,8 +115,8 @@ import { InboundHandlerAdapter, type HandlerContext } from '@netifyjs/netify'
 export class TrimHandler extends InboundHandlerAdapter<string> {
   /**
    * Passes on the trimmed line
-   * @param context The handler context
-   * @param line The line
+   * @param context where this handler sits
+   * @param line one line of text
    */
   public override channelRead(
     context: HandlerContext,
@@ -146,7 +146,7 @@ import { SimpleInboundHandler, type HandlerContext } from '@netifyjs/netify'
 export class ChatHandler extends SimpleInboundHandler<string> {
   /**
    * Takes strings
-   * @param message The message
+   * @param message what came in
    */
   protected accepts(message: unknown): message is string {
     return typeof message === 'string'
@@ -154,8 +154,8 @@ export class ChatHandler extends SimpleInboundHandler<string> {
 
   /**
    * Sends the line back in capitals
-   * @param context The handler context
-   * @param line The line
+   * @param context where this handler sits
+   * @param line one line of text
    */
   protected messageReceived(
     context: HandlerContext,
@@ -182,8 +182,8 @@ import { InboundHandlerAdapter, type HandlerContext } from '@netifyjs/netify'
 export class LookupHandler extends InboundHandlerAdapter<string> {
   /**
    * Finds the player and sends the name back
-   * @param context The handler context
-   * @param id The player id
+   * @param context where this handler sits
+   * @param id whose it is
    */
   public override async channelRead(
     context: HandlerContext,
@@ -234,8 +234,8 @@ export class ByteCounter extends OutboundHandlerAdapter<unknown> {
 
   /**
    * Counts the bytes and passes the write on
-   * @param context The handler context
-   * @param message The message
+   * @param context where this handler sits
+   * @param message what came in
    */
   public override write(
     context: HandlerContext,
@@ -266,8 +266,8 @@ import {
 export class ErrorHandler extends InboundHandlerAdapter<unknown> {
   /**
    * Closes the channel on a decoding error
-   * @param context The handler context
-   * @param error The error
+   * @param context where this handler sits
+   * @param error what went wrong
    */
   public override async exceptionCaught(
     context: HandlerContext,
@@ -302,8 +302,8 @@ import {
 export class ReaperHandler extends InboundHandlerAdapter<unknown> {
   /**
    * Closes the channel on reader idle
-   * @param context The handler context
-   * @param event The event
+   * @param context where this handler sits
+   * @param event whatever was fired
    */
   public override async userEventTriggered(
     context: HandlerContext,
@@ -363,8 +363,8 @@ export class CountHandler extends InboundHandlerAdapter<unknown> {
 
   /**
    * Counts the message and passes it on
-   * @param context The handler context
-   * @param message The message
+   * @param context where this handler sits
+   * @param message what came in
    */
   public override channelRead(
     context: HandlerContext,
@@ -389,4 +389,4 @@ Pass `childHandler` a handler object instead of a function and that one instance
 
 On a public server, add `IdleStateHandler` or `ReadTimeoutHandler` with `addFirst` to drop dead connections. If you only want to close, `ReadTimeoutHandler` is shorter. It raises a `ReadTimeoutError` and closes with no handler of your own. `IdleStateHandler` lets you send a ping first or decide for yourself. Idle time starts after the last read finishes, and a slow handler doesn't count as silence. Make a new one for each connection.
 
-`LoggingHandler` logs every event that passes it at debug level. Put one each side of a codec to see what goes in and what comes out. `FlushConsolidationHandler` merges the flushes from one read into a single syscall, which helps protocols that flush after every message. Add it with `addFirst` so it sits closer to the socket than the handlers that flush. If a read handler awaits something, its flushes go out straight away. `OffloadHandler` moves CPU-heavy messages to worker threads, covered in [Worker threads](/scaling/workers). Settings for all of them are in the [options reference](/reference/options#handlers).
+`LoggingHandler` logs every event that passes it at debug level. Put one each side of a codec to see what goes in and what comes out. `OffloadHandler` moves CPU-heavy messages to worker threads, covered in [Worker threads](/scaling/workers). Settings for all of them are in the [options reference](/reference/options#handlers).

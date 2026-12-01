@@ -15,11 +15,11 @@ A framed TCP server that reads a message and sends one back. Each core serves 12
 
 | Step                                   | Messages a second | Against the start |
 | -------------------------------------- | ----------------- | ----------------- |
-| Await a write and a flush per message  | 163,000           | 1x                |
-| Stop awaiting                          | 192,000           | 1.2x              |
-| Flush once per read                    | 2,900,000         | 18x               |
-| Run on four cores                      | 8,600,000         | 53x               |
-| Forward without copying, on four cores | 11,100,000        | 68x               |
+| Await a write and a flush per message  | 160,000           | 1x                |
+| Stop awaiting                          | 2,500,000         | 16x               |
+| Flush once per read                    | 3,000,000         | 19x               |
+| Run on four cores                      | 8,500,000         | 53x               |
+| Forward without copying, on four cores | 11,000,000        | 69x               |
 
 The last row only applies to servers that pass messages on unchanged. For everyone else the fourth row is the one to aim for.
 
@@ -38,7 +38,7 @@ class EchoHandler extends InboundHandlerAdapter {
 }
 ```
 
-Each message makes a promise, and the next message on that connection waits for the socket to take this one. Nothing reads that promise, so drop it.
+Each message makes a promise, and the next message on that connection waits for the socket to take this one. That costs a system call per message. Nothing reads that promise. `writeAndFlushSync` skips it.
 
 ```ts
 class EchoHandler extends InboundHandlerAdapter {
@@ -48,13 +48,11 @@ class EchoHandler extends InboundHandlerAdapter {
 }
 ```
 
-That's worth about 20%. A write that fails still reaches `exceptionCaught`.
+Now Netify can group the flushes. Everything a handler flushes while one read is being handled goes to the socket in a single write at the end of it. Across runs that measured between 2.1 and 2.9 million messages a second, up from 160,000. A write that fails still reaches `exceptionCaught`.
 
 ## Step 2: flush once per read
 
-A flush is a system call. The server above makes one for every message, even though a single read from the socket often carries dozens of them.
-
-Queue each reply with `writeSync` and flush in `channelReadComplete`, which runs once after everything from a read has been handled.
+The server above still asks for a flush on every message, and each one costs a little bookkeeping. To skip it, queue each reply with `writeSync` and flush in `channelReadComplete`, which runs once after everything from a read has been handled.
 
 ```ts
 class EchoHandler extends InboundHandlerAdapter {
@@ -68,9 +66,7 @@ class EchoHandler extends InboundHandlerAdapter {
 }
 ```
 
-That took the server from 192,000 to about 2.9 million messages a second on the same core. It's the biggest gain on this page.
-
-If you can't change where a handler flushes, put a `FlushConsolidationHandler` in front of it. See [Handlers](/guide/handlers).
+That ran at about 3 million messages a second on the same core. The gap to step 1 is small, and on four cores it closes. Treat this one as a tidy-up.
 
 ## Step 3: use every core
 
@@ -98,21 +94,17 @@ These servers send 8 updates of 64 bytes to each of 1000 clients, tick after tic
 
 | How the tick is sent                           | Deliveries a second |
 | ---------------------------------------------- | ------------------- |
-| TCP, a flush after every update                | 160,000             |
-| TCP, one flush per client per tick             | 460,000             |
-| WebSocket, a write per client for every update | 158,000             |
-| WebSocket, published to a topic                | 630,000             |
+| TCP, a flush after every update                | 440,000             |
+| TCP, one flush per client per tick             | 450,000             |
+| WebSocket, a write per client for every update | 700,000             |
+| WebSocket, published to a topic                | 700,000             |
+| UDP, a flush per packet or one per tick        | 225,000             |
 
-On TCP, queue everything a client gets this tick and flush once.
+Netify groups these for you on all three. Everything you write to a client in one turn of the event loop goes out together at the end of it, even if you flush after each update. On TCP and WebSocket that's one write per client. On UDP the turn's packets go to the kernel in one batch.
 
-```ts
-for (const channel of group) {
-  for (const update of updates) channel.writeSync(update)
-  void channel.flush()
-}
-```
+Before that was added, a flush after every update ran at about 157,000 deliveries a second on TCP and WebSocket.
 
-On the native WebSocket server, subscribe clients to a topic and publish to it. Bun groups what each client is sent in one turn of the event loop.
+When everyone on a WebSocket server gets the same bytes, subscribe them to a topic and publish to it. It's about as fast, and you don't have to loop.
 
 ```ts
 for (const update of updates) server.publish('room', update)

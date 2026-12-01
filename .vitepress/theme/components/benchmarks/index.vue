@@ -146,16 +146,13 @@ const versus = (
     return null
   }
 
-  return { times: `${String(Math.floor(ours.value / theirs.value))}x`, text }
+  const ratio = ours.value / theirs.value
+  const times =
+    ratio < 10
+      ? (Math.floor(ratio * 10) / 10).toFixed(1)
+      : String(Math.floor(ratio))
+  return { times: `${times}x`, text }
 }
-
-/**
- * The headline multipliers
- */
-const STATS: readonly Stat[] = [
-  versus(data.tcp?.echo, 'NestJS', 'faster than NestJS over TCP'),
-  versus(data.websocket?.broadcast, 'Colyseus', 'the broadcasts of Colyseus'),
-].filter((stat: Stat | null): stat is Stat => stat !== null)
 
 /**
  * Height that fits the test with the most rows, so switching doesn't move the page
@@ -182,6 +179,18 @@ const test = computed<Test | undefined>(() => TESTS[active.value])
  * Whether the multi-core results are showing
  */
 const multi = ref<boolean>(false)
+
+/**
+ * Headline multipliers for the core count on show
+ */
+const stats = computed<readonly Stat[]>(() =>
+  [
+    multi.value
+      ? versus(data.tcpcores?.echo, 'Netty', "Netty's TCP echo on 4 cores")
+      : versus(data.tcp?.echo, 'Netty', "Netty's TCP echo on 1 core"),
+    versus(data.websocket?.broadcast, 'Colyseus', 'the broadcasts of Colyseus'),
+  ].filter((stat: Stat | null): stat is Stat => stat !== null),
+)
 
 /**
  * Whether the open test has multi-core results
@@ -266,10 +275,13 @@ onBeforeUnmount((): void => {
 
 <template>
   <section class="benchmarks">
-    <p class="label">Benchmarks</p>
+    <div class="intro">
+      <p class="label">Benchmarks</p>
+      <h2 class="title">How it<br />measures up</h2>
+    </div>
 
     <div class="stats">
-      <div v-for="stat in STATS" :key="stat.text" class="stat">
+      <div v-for="stat in stats" :key="stat.text" class="stat">
         <span class="times">{{ stat.times }}</span>
         <span class="text">{{ stat.text }}</span>
       </div>
@@ -336,8 +348,8 @@ onBeforeUnmount((): void => {
       </ol>
 
       <p class="note">
-        {{ multi && hasCores ? test?.coreDetail : test?.detail }} · median of 3
-        runs ·
+        {{ multi && hasCores ? test?.coreDetail : test?.detail }}. Each figure
+        is the median of three runs.
         <a :href="withBase('/scaling/performance#running-it')"
           >Run it yourself</a
         >
@@ -356,25 +368,26 @@ onBeforeUnmount((): void => {
   padding: 48px 0;
 }
 
-.benchmarks::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0 -60px;
-  background-image:
-    linear-gradient(var(--nf-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--nf-line) 1px, transparent 1px);
-  background-position: center;
-  background-size: 60px 60px;
-  content: '';
-  mask-image: radial-gradient(ellipse at center, black 40%, transparent 85%);
+.intro {
+  grid-column: 1 / -1;
 }
 
 .label {
-  grid-column: 1 / -1;
   margin: 0;
   color: var(--nf-muted);
   font-size: 20px;
   font-weight: 500;
+}
+
+.title {
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  color: var(--nf-fg);
+  font-size: clamp(44px, 5vw, 64px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.045em;
 }
 
 .stats {

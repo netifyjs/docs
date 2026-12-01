@@ -34,7 +34,7 @@
   --vp-c-text-2: #52525b;
   --vp-c-text-3: var(--nf-faint);
 
-  --vp-code-block-bg: var(--nf-sunken);
+  --vp-code-block-bg: transparent;
   --vp-code-tab-divider: var(--nf-line-strong);
   --vp-code-copy-code-bg: var(--nf-surface);
   --vp-code-copy-code-border-color: var(--nf-line-strong);
@@ -45,11 +45,11 @@
   --vp-button-brand-text: #fff;
   --vp-button-brand-hover-bg: #27272a;
 
-  --vp-custom-block-tip-bg: var(--nf-sunken);
+  --vp-custom-block-tip-bg: transparent;
   --vp-custom-block-tip-border: var(--nf-line-strong);
   --vp-custom-block-tip-text: var(--nf-fg-soft);
   --vp-custom-block-tip-code-bg: var(--nf-sunken-strong);
-  --vp-custom-block-info-bg: var(--nf-sunken);
+  --vp-custom-block-info-bg: transparent;
   --vp-custom-block-info-border: var(--nf-line-strong);
   --vp-custom-block-warning-bg: #fffbeb;
   --vp-custom-block-warning-border: #fde68a;
@@ -75,10 +75,10 @@
   --vp-c-text-2: #a3a3a3;
   --vp-c-bg-alt: #000000;
   --vp-nav-bg-color: rgb(0 0 0 / 0.8);
-  --vp-code-block-bg: #0a0a0a;
+  --vp-code-block-bg: transparent;
   --vp-button-brand-text: #000000;
   --vp-button-brand-hover-bg: #e5e5e5;
-  --vp-custom-block-warning-bg: #0a0a0a;
+  --vp-custom-block-warning-bg: transparent;
   --vp-custom-block-warning-border: #3a2f12;
   --vp-custom-block-warning-text: #e5e5e5;
 }
@@ -88,11 +88,8 @@ body {
   font-feature-settings: 'ss01';
 }
 
-.VPNav {
-  backdrop-filter: saturate(1.4) blur(12px);
-}
-
 .VPNavBar {
+  backdrop-filter: saturate(1.4) blur(12px);
   border-bottom: 1px solid var(--nf-line);
   transition:
     background-color 0.2s,
@@ -307,7 +304,7 @@ body {
 
 .vp-doc div[class*='language-'],
 .vp-doc .vp-code-group .tabs {
-  border: 1px solid var(--nf-line);
+  border: 1px solid var(--nf-line-strong);
   border-radius: 10px;
 }
 
@@ -316,9 +313,13 @@ body {
 }
 
 .vp-doc .vp-code-group .tabs {
-  border-bottom: 0;
+  border-bottom: 1px solid var(--nf-line);
   border-radius: 10px 10px 0 0;
-  background: var(--nf-sunken);
+  background: transparent;
+}
+
+.vp-doc .vp-code-group div[class*='language-'] {
+  border-top: 0;
 }
 
 .vp-doc .vp-code-group div[class*='language-'] {
@@ -344,7 +345,7 @@ body {
   overflow: hidden;
   border-collapse: separate;
   border-spacing: 0;
-  border: 1px solid var(--nf-line);
+  border: 1px solid var(--nf-line-strong);
   border-radius: 10px;
   font-size: 14px;
 }
@@ -366,7 +367,7 @@ body {
 }
 
 .vp-doc th {
-  background: var(--nf-sunken);
+  background: transparent;
   color: var(--nf-muted);
   font-size: 13px;
   font-weight: 500;
@@ -400,4 +401,8 @@ body {
 
 .VPFooter {
   border-top: 1px solid var(--nf-line) !important;
+}
+
+.VPLocalNav:has(~ .VPContent .landing) {
+  display: none;
 }
