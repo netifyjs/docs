@@ -24,8 +24,8 @@ import {
 class EchoServerHandler extends InboundHandlerAdapter<unknown> {
   /**
    * Queues the bytes to go back
-   * @param context The handler context
-   * @param message The bytes
+   * @param context where this handler sits
+   * @param message bytes that came in
    */
   public override channelRead(context: HandlerContext, message: unknown): void {
     void context.write(message)
@@ -33,7 +33,7 @@ class EchoServerHandler extends InboundHandlerAdapter<unknown> {
 
   /**
    * Sends everything queued so far
-   * @param context The handler context
+   * @param context where this handler sits
    */
   public override channelReadComplete(context: HandlerContext): Promise<void> {
     return context.flush()
@@ -41,8 +41,8 @@ class EchoServerHandler extends InboundHandlerAdapter<unknown> {
 
   /**
    * Logs the error and hangs up
-   * @param context The handler context
-   * @param error The error
+   * @param context where this handler sits
+   * @param error what went wrong
    */
   public override exceptionCaught(
     context: HandlerContext,
@@ -123,16 +123,16 @@ class EchoClientHandler extends InboundHandlerAdapter<unknown> {
 
   /**
    * Sends the greeting
-   * @param context The handler context
+   * @param context where this handler sits
    */
   public override channelActive(context: HandlerContext): void {
-    void context.writeAndFlush(ByteBuf.fromString('Hello, netify'))
+    context.writeAndFlushSync(ByteBuf.fromString('Hello, netify'))
   }
 
   /**
    * Takes the first reply
-   * @param context The handler context
-   * @param message The bytes
+   * @param context where this handler sits
+   * @param message bytes that came in
    */
   public override channelRead(context: HandlerContext, message: unknown): void {
     if (message instanceof ByteBuf) this.replying.resolve(message.toString())
@@ -152,7 +152,7 @@ await channel.close()
 
 :::
 
-`channelActive` fires once the connection is up and the pipeline is built, which makes it a good spot for a greeting or handshake. `writeAndFlush` is `write` plus `flush`, handy for a one-off message like this.
+`channelActive` fires once the connection is up and the pipeline is built, which makes it a good spot for a greeting or handshake. `writeAndFlushSync` is `write` plus `flush` for a one-off message like this, with no promise to deal with.
 
 If nothing's listening, `connect` rejects with the socket error in `cause`.
 
@@ -201,7 +201,7 @@ import {
 class ShoutHandler extends SimpleInboundHandler<string> {
   /**
    * Takes strings
-   * @param message The message
+   * @param message what came in
    */
   protected override accepts(message: unknown): message is string {
     return typeof message === 'string'
@@ -209,14 +209,14 @@ class ShoutHandler extends SimpleInboundHandler<string> {
 
   /**
    * Sends the line back in capitals
-   * @param context The handler context
-   * @param line The line
+   * @param context where this handler sits
+   * @param line one line of text
    */
   protected override messageReceived(
     context: HandlerContext,
     line: string,
   ): void {
-    void context.writeAndFlush(`${line.toUpperCase()}\n`)
+    context.writeAndFlushSync(`${line.toUpperCase()}\n`)
   }
 }
 
@@ -271,7 +271,7 @@ export class ChatHandler extends SimpleInboundHandler<string> {
 
   /**
    * Creates the handler
-   * @param room The room
+   * @param room where they're playing
    */
   public constructor(room: ChannelGroup) {
     super()
@@ -281,7 +281,7 @@ export class ChatHandler extends SimpleInboundHandler<string> {
 
   /**
    * Adds the newcomer to the room
-   * @param context The handler context
+   * @param context where this handler sits
    */
   public override channelActive(context: HandlerContext): void {
     this.room.add(context.channel)
@@ -289,7 +289,7 @@ export class ChatHandler extends SimpleInboundHandler<string> {
 
   /**
    * Takes strings
-   * @param message The message
+   * @param message what came in
    */
   protected override accepts(message: unknown): message is string {
     return typeof message === 'string'
@@ -297,8 +297,8 @@ export class ChatHandler extends SimpleInboundHandler<string> {
 
   /**
    * Sends the line to everyone but the sender
-   * @param context The handler context
-   * @param line The line
+   * @param context where this handler sits
+   * @param line one line of text
    */
   protected override messageReceived(
     context: HandlerContext,

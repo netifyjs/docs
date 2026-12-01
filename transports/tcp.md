@@ -53,7 +53,7 @@ console.log(`Listening on ${server.hostname}:${String(server.port)}`)
 
 The `childHandler` function runs for each accepted connection and builds its pipeline. `options` sets up the listening socket and `childOptions` sets up each connection. `bind` gives you a `ServerChannel`, and `server.close()` stops listening and waits for open connections to close.
 
-The handler queues reads with `writeSync` and flushes once per read batch. That saves a system call per message. `writeSync` returns no promise. Use `write` or `writeAndFlush` when you need to know the bytes went out.
+The handler queues reads with `writeSync` and flushes once per read batch. Flushes made during one read go out in a single write either way, and flushing once skips the bookkeeping. `writeSync` returns no promise. Use `write` or `writeAndFlush` when you need to know the bytes went out.
 
 If the server faces the internet, set `maxConnections` and `maxConnectionsPerAddress`. Connections over either limit are dropped before a channel exists, and your handlers never see them. You'll usually want an `idleTimeout` too. `noDelay` is on by default. Bun counts idle time in whole seconds and Netify rounds up. For finer timing, use `IdleStateHandler` from [Handlers](/guide/handlers).
 

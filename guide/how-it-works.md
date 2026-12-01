@@ -44,7 +44,7 @@ import { SimpleInboundHandler, type HandlerContext } from '@netifyjs/netify'
 export type Players = {
   /**
    * Finds a player
-   * @param name The name
+   * @param name the player's name
    */
   readonly find: (name: string) => Promise<string | null>
 }
@@ -61,7 +61,7 @@ export class LoginHandler extends SimpleInboundHandler<string> {
 
   /**
    * Creates the handler
-   * @param players The players
+   * @param players everyone to send to
    */
   public constructor(players: Players) {
     super()
@@ -71,7 +71,7 @@ export class LoginHandler extends SimpleInboundHandler<string> {
 
   /**
    * Takes strings
-   * @param message The message
+   * @param message what came in
    */
   protected override accepts(message: unknown): message is string {
     return typeof message === 'string'
@@ -79,8 +79,8 @@ export class LoginHandler extends SimpleInboundHandler<string> {
 
   /**
    * Finds the player and says hello
-   * @param context The handler context
-   * @param name The name
+   * @param context where this handler sits
+   * @param name the player's name
    */
   protected override async messageReceived(
     context: HandlerContext,
@@ -130,8 +130,8 @@ import { InboundHandlerAdapter, type HandlerContext } from '@netifyjs/netify'
 export class BatchedHandler extends InboundHandlerAdapter<unknown> {
   /**
    * Queues the reply
-   * @param context The handler context
-   * @param message The message
+   * @param context where this handler sits
+   * @param message what came in
    */
   public override channelRead(context: HandlerContext, message: unknown): void {
     context.writeSync(message)
@@ -139,7 +139,7 @@ export class BatchedHandler extends InboundHandlerAdapter<unknown> {
 
   /**
    * Sends the batch
-   * @param context The handler context
+   * @param context where this handler sits
    */
   public override channelReadComplete(context: HandlerContext): Promise<void> {
     return context.flush()
@@ -149,7 +149,7 @@ export class BatchedHandler extends InboundHandlerAdapter<unknown> {
 
 A write goes through the outbound handlers into the channel's outbound buffer. A flush hands the whole queue to the socket at once, copying small writes into one buffer. If a socket chunk holds fifty messages, this handler sees fifty `channelRead` calls and one `channelReadComplete`, and the fifty replies leave in one system call.
 
-Use this pattern for request and reply protocols, and `writeAndFlush` for a one-off message outside a read. If you can't control where handlers flush, `FlushConsolidationHandler` batches flushes for you (see [Handlers](/guide/handlers)).
+Use this pattern for request and reply protocols, and `writeAndFlush` for a one-off message outside a read.
 
 A write's promise settles when its bytes reach the socket, which only happens on a flush. An unflushed `write` stays pending forever.
 

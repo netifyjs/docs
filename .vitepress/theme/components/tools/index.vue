@@ -110,10 +110,10 @@ const GROUPS: readonly Group[] = [
       },
       {
         title: 'Flush batching',
-        entry: 'FlushConsolidationHandler',
-        text: 'Merges the flushes made during one read into a single write.',
+        entry: 'channel.flush',
+        text: 'Flushes made during one read, or one turn of the event loop, go out in a single write.',
         figure: null,
-        link: '/guide/handlers#built-in-handlers',
+        link: '/scaling/tuning',
       },
       {
         title: 'Rate limits',

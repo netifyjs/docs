@@ -36,9 +36,9 @@ const copy = async (): Promise<void> => {
     </div>
 
     <div class="copy">
-      <span class="release"
-        >{{ release.version === null ? 'alpha' : `v${release.version}` }} · fast
-        already, not done yet</span
+      <a class="release" href="https://github.com/netifyjs/netify/releases"
+        >{{ release.version === null ? 'alpha' : `v${release.version}`
+        }}<span class="tag"> · fast already, not done yet</span></a
       >
       <h1 class="title">
         Netty's design<br class="break" />
@@ -58,6 +58,12 @@ const copy = async (): Promise<void> => {
           <Copy v-else :size="14" />
         </button>
       </div>
+      <p class="facts">
+        <span>MIT licence</span>
+        <span>TypeScript</span>
+        <span>No runtime dependencies</span>
+        <span>Bun 1.2 or later</span>
+      </p>
     </div>
   </section>
 </template>
@@ -106,6 +112,39 @@ const copy = async (): Promise<void> => {
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
   letter-spacing: 0.02em;
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.release:hover {
+  border-color: var(--nf-faint);
+  color: var(--nf-fg);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 28px 0 0;
+  color: var(--nf-faint);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+}
+
+.facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.facts span::before {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--nf-faint);
+  content: '';
 }
 
 .title {
@@ -118,7 +157,8 @@ const copy = async (): Promise<void> => {
 }
 
 @media (max-width: 640px) {
-  .break {
+  .break,
+  .tag {
     display: none;
   }
 }

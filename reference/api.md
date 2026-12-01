@@ -98,7 +98,6 @@ Timeouts, batching, rate limits, metrics, logging and offloading. See [Safety](/
 | `ReadTimeoutError`             | Class | Raised by `ReadTimeoutHandler`              |
 | `WriteTimeoutHandler`          | Class | Closes a channel whose write takes too long |
 | `WriteTimeoutError`            | Class | Raised by `WriteTimeoutHandler`             |
-| `FlushConsolidationHandler`    | Class | Batches flushes to cut syscalls             |
 | `LoggingHandler`               | Class | Logs every event that passes                |
 | `MetricsHandler`               | Class | Counts connections, bytes and messages      |
 | `ChannelTrafficShapingHandler` | Class | Limits one channel's bytes a second         |
@@ -107,7 +106,6 @@ Timeouts, batching, rate limits, metrics, logging and offloading. See [Safety](/
 | `OffloadHandler`               | Class | Sends messages to a `WorkerPool`            |
 | `IdleState`                    | Type  | `'reader' \| 'writer' \| 'all'`             |
 | `IdleOptions`                  | Type  | Timeouts for `IdleStateHandler`             |
-| `FlushConsolidationOptions`    | Type  | Settings for `FlushConsolidationHandler`    |
 | `OffloadOptions`               | Type  | Pool and limits for `OffloadHandler`        |
 | `MetricsOptions`               | Type  | Settings for `MetricsHandler`               |
 | `MetricsSnapshot`              | Type  | What `MetricsHandler.snapshot` returns      |

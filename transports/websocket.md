@@ -183,9 +183,17 @@ setInterval((): void => {
 
 `channel.publish` skips the sender. `server.publish` reaches everyone. Published messages skip the pipelines on both sides, so your encoders won't run on them. Publish a string or bytes you've already encoded. Closed channels leave their topics on their own.
 
+### Sending outside a message
+
+Writes you make while handling a client's message go straight to the socket. Writes you make any other time, like from a game tick, are collected and sent together at the end of that turn of the event loop. Eight updates to one client cost one system call that way. On the fan-out benchmark it took per client writes from about 150,000 to about 700,000 deliveries a second.
+
+The bytes are copied as you write, so you can reuse a buffer straight away. A publish sends anything held first, and a client gets your writes and publishes in the order you made them.
+
 ### Slow clients
 
 If a client reads slowly, Bun's queue for that socket grows past `backpressureLimit`. Netify then queues further sends itself, in order, and hands them to Bun as the socket drains. While that's happening `channel.isWritable` is false and `channelWritabilityChanged` fires, as on [TCP](/transports/tcp). A handler can hold off sending until it clears.
+
+Publishes to a slow client join the same queue, behind the writes already waiting. They count towards `maxPendingBytes` like any other send, and one that doesn't fit is dropped for that client. Once the client catches up it goes back to Bun's native fan-out.
 
 `channel.close()` and `server.close()` send what's queued, then close with code 1000. `server.close()` waits up to 10 seconds for slow clients, or whatever timeout you give it. After `channel.close()`, a client that isn't reading gets `closeTimeout` (10 seconds by default) before the socket is cut.
 

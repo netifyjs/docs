@@ -1,3 +1,7 @@
+<script lang="ts" setup>
+import Terminal from '#theme/components/terminal/index.vue'
+</script>
+
 <template>
   <section id="why" class="why">
     <div class="principle">
@@ -5,27 +9,30 @@
         <p class="label">Why Netify</p>
         <h2 class="title">Less code between<br />the socket and your game</h2>
       </div>
-      <div class="copy">
-        <div class="point">
-          <span class="index">01</span>
-          <h3>The plumbing's done</h3>
-          <p>
-            Most network code is the same in every server. Split the byte stream
-            into messages, encode the replies, keep track of connections, deal
-            with clients that read too slowly. Netify gives you those parts, and
-            your code only sees whole messages.
-          </p>
+      <div class="body">
+        <div class="copy">
+          <div class="point">
+            <span class="index">01</span>
+            <h3>Framing and codecs built in</h3>
+            <p>
+              There are decoders for length-prefixed, line and delimited
+              messages, and encoders for your replies. Slow readers get cut off
+              before they eat your memory. Your handler only gets whole
+              messages.
+            </p>
+          </div>
+          <div class="point">
+            <span class="index">02</span>
+            <h3>Same handler on every transport</h3>
+            <p>
+              A handler is a class with a <code>channelRead</code> method. It
+              runs over TCP, UDP and WebSocket without changes, so desktop and
+              browser players can share one server. The class names come from
+              Netty.
+            </p>
+          </div>
         </div>
-        <div class="point">
-          <span class="index">02</span>
-          <h3>One handler, any transport</h3>
-          <p>
-            Handlers are plain classes, and the same one runs over TCP, UDP or
-            WebSocket. Moving a game from desktop to the browser doesn't mean
-            rewriting the server. If you've used Netty, the names will be
-            familiar.
-          </p>
-        </div>
+        <Terminal />
       </div>
     </div>
   </section>
@@ -56,9 +63,16 @@
   letter-spacing: -0.045em;
 }
 
-.copy {
+.body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 14px;
+}
+
+.copy {
+  display: flex;
+  flex-direction: column;
   gap: 14px;
 }
 
@@ -100,10 +114,15 @@
   text-wrap: pretty;
 }
 
+.copy p code {
+  color: var(--nf-fg);
+  font-family: var(--vp-font-family-mono);
+  font-size: 0.88em;
+}
+
 @media (max-width: 960px) {
-  .copy {
+  .body {
     grid-template-columns: minmax(0, 1fr);
-    gap: 22px;
   }
 }
 </style>

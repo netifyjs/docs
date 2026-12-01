@@ -5,6 +5,7 @@ description: 'A Netty-inspired networking framework for Bun. TCP, UDP, reliable 
 layout: page
 sidebar: false
 aside: false
+outline: false
 ---
 
 <script setup>
