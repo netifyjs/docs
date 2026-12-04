@@ -64,7 +64,7 @@ const GROUPS: readonly Group[] = [
         title: 'Clustering',
         entry: 'Cluster',
         text: 'Runs the same server in several processes that share one port, with graceful stops and rolling reloads.',
-        figure: '7.2M msg/s TCP echo on 4 cores',
+        figure: '14.2M msg/s TCP echo on 4 cores',
         link: '/scaling/clustering',
       },
       {
@@ -179,27 +179,30 @@ const GROUPS: readonly Group[] = [
 <style scoped>
 .label {
   margin: 0;
-  color: var(--nf-muted);
-  font-size: 20px;
-  font-weight: 500;
+  color: var(--nf-faint);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .title {
-  margin: 8px 0 0;
+  margin: 14px 0 0;
   padding: 0;
   border: 0;
   color: var(--nf-fg);
-  font-size: clamp(44px, 5vw, 64px);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.045em;
+  font-size: clamp(28px, 2.8vw, 38px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
 }
 
 .group {
   display: grid;
   grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr);
   gap: 48px;
-  margin-top: 64px;
+  margin-top: 56px;
   padding-top: 40px;
   border-top: 1px solid var(--nf-line-strong);
 }
@@ -207,7 +210,7 @@ const GROUPS: readonly Group[] = [
 .side h3 {
   margin: 0 0 10px;
   color: var(--nf-fg);
-  font-size: 22px;
+  font-size: 19px;
   font-weight: 500;
   letter-spacing: -0.02em;
 }
@@ -223,27 +226,15 @@ const GROUPS: readonly Group[] = [
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 40px 48px;
 }
 
 .tool {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 22px 22px 20px;
-  border: 1px solid var(--nf-line-strong);
-  border-radius: 16px;
+  gap: 8px;
   text-decoration: none;
-  transition:
-    border-color 0.2s,
-    transform 0.2s,
-    box-shadow 0.2s;
-}
-
-.tool:hover {
-  border-color: var(--nf-faint);
-  transform: translateY(-2px);
 }
 
 .head {
@@ -255,9 +246,9 @@ const GROUPS: readonly Group[] = [
 
 .name {
   color: var(--nf-fg);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 500;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
 }
 
 .arrow {
@@ -274,11 +265,7 @@ const GROUPS: readonly Group[] = [
 
 .entry {
   align-self: flex-start;
-  padding: 2px 8px;
-  border: 1px solid var(--nf-line-strong);
-  border-radius: 6px;
-  background: var(--nf-sunken);
-  color: var(--nf-muted);
+  color: var(--nf-faint);
   font-family: var(--vp-font-family-mono);
   font-size: 11.5px;
 }
@@ -294,21 +281,16 @@ const GROUPS: readonly Group[] = [
   align-self: flex-start;
   align-items: center;
   gap: 8px;
-  margin-top: auto;
-  padding: 5px 11px 5px 9px;
-  border-radius: 999px;
-  background: var(--nf-sunken-strong);
-  color: var(--nf-fg);
+  margin-top: 4px;
+  color: var(--nf-fg-soft);
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
 }
 
 .figure::before {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+  width: 5px;
+  height: 5px;
   background: var(--nf-fg);
-  box-shadow: 0 0 10px var(--nf-fg);
   content: '';
 }
 

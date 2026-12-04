@@ -126,7 +126,6 @@ const active = ref<string>('tcp')
 
       <div class="card">
         <div class="bar" aria-hidden="true">
-          <span class="dots"><i /><i /><i /></span>
           <span class="file">server.ts</span>
         </div>
         <div
@@ -145,20 +144,23 @@ const active = ref<string>('tcp')
 <style scoped>
 .label {
   margin: 0;
-  color: var(--nf-muted);
-  font-size: 20px;
-  font-weight: 500;
+  color: var(--nf-faint);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .title {
-  margin: 8px 0 24px;
+  margin: 14px 0 18px;
   padding: 0;
   border: 0;
   color: var(--nf-fg);
-  font-size: clamp(44px, 5vw, 64px);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.045em;
+  font-size: clamp(28px, 2.8vw, 38px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
 }
 
 .lead {
@@ -189,7 +191,7 @@ const active = ref<string>('tcp')
 
 .row {
   border: 1px solid transparent;
-  border-radius: 14px;
+  border-radius: 0;
   transition:
     border-color 0.2s,
     background-color 0.2s,
@@ -209,7 +211,7 @@ const active = ref<string>('tcp')
   width: 100%;
   flex-direction: column;
   gap: 8px;
-  padding: 20px 4px 20px 20px;
+  padding: 20px;
   text-align: left;
 }
 
@@ -235,7 +237,7 @@ const active = ref<string>('tcp')
 .entry {
   padding: 1px 7px;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 6px;
+  border-radius: 0;
   color: var(--nf-faint);
   font-family: var(--vp-font-family-mono);
   font-size: 11.5px;
@@ -269,7 +271,7 @@ const active = ref<string>('tcp')
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 18px;
+  border-radius: 0;
 }
 
 .bar {
@@ -278,18 +280,6 @@ const active = ref<string>('tcp')
   gap: 14px;
   padding: 12px 18px;
   border-bottom: 1px solid var(--nf-line);
-}
-
-.dots {
-  display: flex;
-  gap: 6px;
-}
-
-.dots i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--nf-line-strong);
 }
 
 .file {

@@ -80,6 +80,8 @@ Handler types and the base classes to extend. See [Handlers](/guide/handlers).
 | `OutboundHandlerAdapter` | Class | Base for outbound handlers, forwards every call |
 | `DuplexHandlerAdapter`   | Class | Base for handlers that do both                  |
 | `SimpleInboundHandler`   | Class | Inbound base that only takes one message type   |
+| `pending`                | Const | Null if a handler's result is already done      |
+| `resolved`               | Const | The settled promise sync work hands back        |
 | `ChannelHandler`         | Type  | `InboundHandler \| OutboundHandler`             |
 | `InboundHandler`         | Type  | Callbacks for inbound events                    |
 | `OutboundHandler`        | Type  | Callbacks for write, flush and close            |
@@ -297,18 +299,19 @@ Processes sharing a port. See [Clustering](/scaling/clustering).
 
 Zones split over processes. See [Sharding](/scaling/sharding).
 
-| Export             | Kind  | What it is                                |
-| ------------------ | ----- | ----------------------------------------- |
-| `ShardMap`         | Class | Maps zones to shards and ports            |
-| `ShardMapOptions`  | Type  | Shard count and first port                |
-| `ShardLink`        | Class | Messages, requests, handoffs and recalls  |
-| `ShardLinkOptions` | Type  | Id, peers, timeouts and message size      |
-| `ShardLinkStats`   | Type  | Counts from `link.stats`                  |
-| `ShardPeer`        | Type  | Where a shard listens, TCP or Unix socket |
-| `ShardListener`    | Type  | Gets a message from another shard         |
-| `ShardResponder`   | Type  | Answers a request from another shard      |
-| `Gateway`          | Class | Topics with subscribers on any shard      |
-| `GatewayStats`     | Type  | Counts from `gateway.stats`               |
+| Export               | Kind  | What it is                                |
+| -------------------- | ----- | ----------------------------------------- |
+| `ShardMap`           | Class | Maps zones to shards and ports            |
+| `ShardMapOptions`    | Type  | Shard count and first port                |
+| `ShardLink`          | Class | Messages, requests, handoffs and recalls  |
+| `ShardLinkOptions`   | Type  | Id, peers, timeouts and message size      |
+| `ShardLinkStats`     | Type  | Counts from `link.stats`                  |
+| `ShardPeer`          | Type  | Where a shard listens, TCP or Unix socket |
+| `ShardListener`      | Type  | Gets a message from another shard         |
+| `ShardBytesListener` | Type  | Gets raw bytes from another shard         |
+| `ShardResponder`     | Type  | Answers a request from another shard      |
+| `Gateway`            | Class | Topics with subscribers on any shard      |
+| `GatewayStats`       | Type  | Counts from `gateway.stats`               |
 
 ### Logging
 
@@ -346,6 +349,9 @@ Signatures leave out `public`. `get` marks a getter and `static` a static member
 | `writeAndFlushEncoded`           | `(bytes: Uint8Array \| ByteBuf): Promise<void>`      | `writeEncoded` plus a flush             |
 | `writeAndFlushEncodedSync`       | `(bytes: Uint8Array \| ByteBuf): void`               | Same with no promise                    |
 | `writeEncodedSync`               | `(bytes: Uint8Array \| ByteBuf): void`               | Queues encoded bytes, no flush          |
+| `reserve`                        | `(size: number): number`                             | Makes room in the outbound buffer, or -1|
+| `stagingBuffer`                  | `Uint8Array`                                         | Where `reserve` hands out room          |
+| `commitStaged`                   | `(unused?: number): void`                            | Finishes a reserved write               |
 | `close`                          | `(): Promise<void>`                                  | Closes through the outbound handlers    |
 | `execute`                        | `(task: () => void \| Promise<void>): Promise<void>` | Runs a task in line with inbound events |
 | `activate`                       | `(setup?: ChannelSetup \| null): Promise<void>`      | Runs setup and fires `channelActive`    |
@@ -684,11 +690,11 @@ Extends `Channel`. Writes take frames, strings, `Uint8Array` or `ByteBuf`.
 
 ### Gateway
 
-| Member            | Signature                                               | What it does                                  |
-| ----------------- | ------------------------------------------------------- | --------------------------------------------- |
-| `constructor`     | `(link: ShardLink)`                                     | Listens for publishes from other shards       |
-| `subscribe`       | `(channel: Channel, topic: string): void`               | Puts a local channel on a topic               |
-| `unsubscribe`     | `(channel: Channel, topic: string): boolean`            | Takes it off again                            |
-| `isSubscribed`    | `(channel: Channel, topic: string): boolean`            | Checks a local channel                        |
-| `subscriberCount` | `(topic: string): number`                               | Local channels on a topic                     |
-| `publish`         | `(topic: string, bytes: Uint8Array \| ByteBuf): number` | Sends to every shard, returns the local count |
+| Member            | Signature                                               | What it does                                          |
+| ----------------- | ------------------------------------------------------- | ----------------------------------------------------- |
+| `constructor`     | `(link: ShardLink)`                                     | Listens for publishes from other shards               |
+| `subscribe`       | `(channel: Channel, topic: string): void`               | Puts a local channel on a topic                       |
+| `unsubscribe`     | `(channel: Channel, topic: string): boolean`            | Takes it off again                                    |
+| `isSubscribed`    | `(channel: Channel, topic: string): boolean`            | Checks a local channel                                |
+| `subscriberCount` | `(topic: string): number`                               | Local channels on a topic                             |
+| `publish`         | `(topic: string, bytes: Uint8Array \| ByteBuf): number` | Sends to shards on the topic, returns the local count |

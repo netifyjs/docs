@@ -374,20 +374,23 @@ onBeforeUnmount((): void => {
 
 .label {
   margin: 0;
-  color: var(--nf-muted);
-  font-size: 20px;
-  font-weight: 500;
+  color: var(--nf-faint);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .title {
-  margin: 8px 0 0;
+  margin: 14px 0 0;
   padding: 0;
   border: 0;
   color: var(--nf-fg);
-  font-size: clamp(44px, 5vw, 64px);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.045em;
+  font-size: clamp(28px, 2.8vw, 38px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
 }
 
 .stats {
@@ -404,14 +407,14 @@ onBeforeUnmount((): void => {
 
 .times {
   color: var(--nf-fg);
-  font-size: clamp(56px, 6vw, 88px);
-  font-weight: 700;
-  line-height: 0.95;
-  letter-spacing: -0.05em;
+  font-size: clamp(44px, 4.6vw, 64px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.04em;
 }
 
 .stat:last-child .times {
-  font-size: clamp(44px, 4.6vw, 68px);
+  font-size: clamp(36px, 3.6vw, 48px);
 }
 
 .text {
@@ -437,13 +440,13 @@ onBeforeUnmount((): void => {
   margin-bottom: 18px;
   padding: 3px;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--nf-surface);
 }
 
 .tab {
   padding: 5px 12px;
-  border-radius: 5px;
+  border-radius: 0;
   color: var(--nf-muted);
   font-size: 13px;
   font-weight: 500;
@@ -466,7 +469,7 @@ onBeforeUnmount((): void => {
   margin-left: auto;
   padding: 3px 10px;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 999px;
+  border-radius: 0;
   color: var(--nf-muted);
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
@@ -476,7 +479,7 @@ onBeforeUnmount((): void => {
   margin: 0;
   padding: 8px;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 16px;
+  border-radius: 0;
   list-style: none;
   box-sizing: content-box;
 }
@@ -488,7 +491,7 @@ onBeforeUnmount((): void => {
   gap: 18px;
   height: 52px;
   padding: 0 16px;
-  border-radius: 10px;
+  border-radius: 0;
 }
 
 .row.ours {
@@ -520,7 +523,7 @@ onBeforeUnmount((): void => {
 .track {
   position: relative;
   height: 10px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--nf-line);
 }
 

@@ -374,13 +374,13 @@ setInterval((): void => {
 }, 50)
 ```
 
-Each socket subscribes to its zone's topic and the tick publishes one snapshot per topic. Bun copies it to every subscriber in native code, with no call into JavaScript per socket. In the `websocket` benchmark that hit about 1.45M deliveries a second to a room of 1000. A `ChannelGroup` loop over the JavaScript codec managed 73k. Anything that fans out to browsers should use topics.
+Each socket subscribes to its zone's topic and the tick publishes one snapshot per topic. Bun copies it to every subscriber in native code, with no call into JavaScript per socket. In the `fanout` benchmark that hit about 1.8M deliveries a second to a room of 1000. Anything that fans out to browsers should use topics.
 
 `server.publish` reaches every subscriber. `channel.publish` skips the sender, which is usually what you want for chat. Bytes go out as binary messages and strings as text. There's more on topics in [Rooms](/transports/websocket#rooms).
 
 ## Sharding zones across cores
 
-Building snapshots is cheap. Sending them isn't. Every player costs a socket write per tick, and 5000 players at 20 Hz is 100,000 writes a second. Profiling the MMO benchmark on one shard put about 85% of the time in those writes. Faster JavaScript barely helps. More cores do. One shard took 43 to 50 ms of its 50 ms tick, and four shards brought the median down to 7 to 23 ms.
+Building snapshots is cheap. Sending them isn't. Every player costs a socket write per tick, and 5000 players at 20 Hz is 100,000 writes a second. On the MMO benchmark one shard got through its tick in about 0.7 ms, but it used a little over half a core, and more than half of that went on those writes. Faster JavaScript barely helps there. More cores do. With four shards each one used under 20% of a core.
 
 A zone has to live in one process, because its `ChannelGroup` only holds that process's channels. On a shared port, a zone's players would end up scattered across shards. Give each shard its own port instead. A `ShardMap` decides which shard owns each zone, and your login or lobby service sends each client to that shard's port.
 
@@ -443,7 +443,7 @@ Cluster.ready()
 
 A player can be on several topics at once, for example their grid cell plus the eight around it. Everything a gateway gets for one player in a tick goes out in a single write.
 
-Start it with a `Cluster`. Worker 0 runs the world and doesn't listen on anything. The others share port 7000, so a zone's players get scattered across all the gateways. `publish` goes to every gateway anyway. It copies the frame, and you can reuse your buffer right after. Call `unsubscribe` when a player leaves a zone. Closed channels drop out by themselves. Each link can have one gateway. `gateway.stats` counts topics, channels, publishes and deliveries.
+Start it with a `Cluster`. Worker 0 runs the world and doesn't listen on anything. The others share port 7000, so a zone's players get scattered across all the gateways. Gateways tell each other which topics they have subscribers on, and `publish` only goes to the ones that want it. It copies the frame, and you can reuse your buffer right after. Call `unsubscribe` when a player leaves a zone. Closed channels drop out by themselves. Each link can have one gateway. `gateway.stats` counts topics, channels, publishes and deliveries.
 
 Like `broadcastSync`, snapshots skip the pipelines. Add the length prefix yourself. Leave the bytes alone after publishing, because they only go out to the other shards at the end of the tick.
 
@@ -453,11 +453,11 @@ For inputs, have each gateway gather its players' moves and send the batch with 
 
 | Players | Layout               | Delivery, median | Delivery, p99 |
 | ------- | -------------------- | ---------------- | ------------- |
-| 5000    | One process          | 46 ms            | 86 ms         |
-| 5000    | World and 4 gateways | 8 ms             | 15 ms         |
-| 10000   | One process          | 80 ms            | 138 ms        |
-| 10000   | World and 4 gateways | 16 ms            | 31 ms         |
+| 5000    | One process          | 14 ms            | 30 ms         |
+| 5000    | World and 4 gateways | 5 ms             | 10 ms         |
+| 10000   | One process          | 36 ms            | 71 ms         |
+| 10000   | World and 4 gateways | 10 ms            | 21 ms         |
 
-On its own, one process can't get through its writes in 50 ms and starts skipping ticks. With gateways the world sat at 5 to 9% of a core. The load ran on the same machine, and it couldn't drive 20,000 players.
+One process kept up with its ticks at both sizes, but snapshots took three times as long to land. With gateways the world sat at 3 to 5% of a core. The load ran on the same machine.
 
 Stick to one `Gateway` per link. A second one replaces the first one's listener.

@@ -7,6 +7,7 @@ export const NAV: DefaultTheme.NavItem[] = [
   { text: 'Guide', link: '/guide/introduction' },
   { text: 'Transports', link: '/transports/tcp' },
   { text: 'Scaling', link: '/scaling/games' },
+  { text: 'Protocols', link: '/protocols/introduction' },
   { text: 'Reference', link: '/reference/api' },
 ]
 
@@ -54,6 +55,18 @@ export const SIDEBAR: DefaultTheme.Sidebar = [
       { text: 'Metrics', link: '/scaling/metrics' },
       { text: 'Performance', link: '/scaling/performance' },
       { text: 'Making a server fast', link: '/scaling/tuning' },
+    ],
+  },
+  {
+    text: 'Protocols',
+    items: [
+      { text: 'Introduction', link: '/protocols/introduction' },
+      { text: 'Your own protocol', link: '/protocols/custom' },
+      { text: 'SmartFoxServer Pro', link: '/protocols/smartfox-pro' },
+      { text: 'SmartFoxServer 2X', link: '/protocols/smartfox-2x' },
+      { text: 'Photon', link: '/protocols/photon' },
+      { text: 'Stores', link: '/protocols/stores' },
+      { text: 'Across cores', link: '/protocols/scaling' },
     ],
   },
   {

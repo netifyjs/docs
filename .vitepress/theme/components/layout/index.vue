@@ -33,7 +33,7 @@ const { Layout } = DefaultTheme
   align-items: center;
   margin-left: 16px;
   padding: 0 14px;
-  border-radius: 7px;
+  border-radius: 0;
   background: var(--nf-fg);
   color: var(--nf-surface);
   font-size: 13px;

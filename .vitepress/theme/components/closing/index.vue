@@ -23,9 +23,7 @@ import { withBase } from 'vitepress'
   overflow: hidden;
   flex-direction: column;
   align-items: center;
-  padding: 88px 24px 92px;
-  border: 1px solid var(--nf-line-strong);
-  border-radius: 24px;
+  padding: 24px 0;
   text-align: center;
 }
 
@@ -38,7 +36,7 @@ import { withBase } from 'vitepress'
   margin-bottom: 22px;
   padding: 5px 12px;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--nf-surface);
   color: var(--nf-fg-soft);
   font-family: var(--vp-font-family-mono);
@@ -52,10 +50,10 @@ import { withBase } from 'vitepress'
 h2 {
   margin: 0;
   color: var(--nf-fg);
-  font-size: clamp(30px, 4vw, 46px);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.035em;
+  font-size: clamp(28px, 2.8vw, 38px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
 }
 
 h2 span {
@@ -80,7 +78,7 @@ p {
   height: 38px;
   padding: 0 16px;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 6px;
+  border-radius: 0;
   color: var(--nf-fg);
   font-size: 14px;
   font-weight: 500;

@@ -67,9 +67,9 @@ new WorkerService<Route, number[]>((route: Route): number[] => [
 
 :::
 
-Jobs and results cross between threads by structured clone. To hand over a buffer you're done with without copying it, pass it in the second argument: `pool.run(input, [input.buffer])`. If the task throws, `run` rejects with the same message. If the input or output can't be cloned, it rejects with `Input is invalid` or `Output is invalid`. A thread that dies fails its jobs with `Worker failed`, and the pool starts a new one. It waits longer between tries if they keep dying. Once `maxQueued` jobs are in flight (1024 by default), the pool rejects with `Pool is full`. The other options are under [`WorkerPoolOptions`](/reference/options#workerpooloptions).
+Jobs and results cross between threads by structured clone. To hand over a buffer you're done with without copying it, pass it in the second argument: `pool.run(input, [input.buffer])`. If the task throws, `run` rejects with the same message. If the input or output can't be cloned, it rejects with `Input is invalid` or `Output is invalid`. A thread that dies fails its jobs with `Worker failed`, and the pool starts a new one. It waits longer between tries if they keep dying. Each thread is handed two jobs at a time and the rest wait in the pool. Once it holds `maxQueued` jobs (1024 by default), running or waiting, `run` rejects with `Pool is full`. `pool.isFull` tells you beforehand, and `await pool.room()` resolves when there's space again. The other options are under [`WorkerPoolOptions`](/reference/options#workerpooloptions).
 
-`pool.stats` counts jobs running, completed and failed, and threads replaced.
+`pool.stats` counts jobs running, queued, completed and failed, and threads replaced.
 
 ## OffloadHandler
 
@@ -171,9 +171,11 @@ Results come out in the order their messages went in, even if a later job finish
 
 Share one pool across the server, but give each channel its own `OffloadHandler`. The handler tracks order for one connection. A `ByteBuf` can't cross to another thread, which is why `BytesHandler` copies each frame into a `Uint8Array` first.
 
-Watch out for `maxQueued`. It counts jobs across the whole pool. `maxInFlight` counts them per connection and pauses reads when it's hit. With the defaults of 1024 and 16, 64 busy connections fill the pool and the next job fails with `Pool is full`. Set `maxQueued` to at least your connection count times `maxInFlight`, like the example does.
+`maxInFlight` counts jobs per connection and pauses reads when it's hit. `maxQueued` counts them across the whole pool. With the defaults of 1024 and 16, 64 busy connections fill the pool. The handler doesn't fail the next job. It stops reading from that connection and hands the job over once the pool has space. Set `maxQueued` to at least your connection count times `maxInFlight`, like the example does, if you don't want connections waiting on each other.
 
-Offloading pays off when each job is expensive. With 200 µs of work per message, 4 workers took the server from 5k to 18.3k messages a second, and 8 workers got it to 36.4k. For a job of a few microseconds, the copy there and back costs more than the work. Profile first.
+Each job's input is copied to the thread. If the handler is the last thing to use a buffer, `transfer` moves it over without the copy: `transfer: (bytes: Uint8Array) => [bytes.buffer]`.
+
+Offloading pays off when each job is expensive. With 200 µs of work per message, 4 workers took the server from 5k to 19.3k messages a second, and 8 workers got it to 38.1k. For a job of a few microseconds, the copy there and back costs more than the work. Profile first.
 
 ## WorkerGroup
 
@@ -245,6 +247,8 @@ When a thread dies, the group logs it and starts a new one with the same id and 
 
 `group.stats` has the threads alive and the restarts so far.
 
+The group gives its threads a link name and a secret, the way a cluster does for its workers. [`ShardLink.open()`](/scaling/sharding) works between threads with no extra setup.
+
 `group.stop()` terminates threads straight away. If a thread needs to clean up first, register a callback with `WorkerGroup.onStop`. It gets `stopTimeout` (10 seconds by default) before it's terminated.
 
 ```ts
@@ -255,4 +259,4 @@ Shared memory is raw bytes. It's good for counters, rate limits and lookup table
 
 ## Threads or processes
 
-On the framed TCP benchmark, 4 threads ran about 2% behind 4 processes. The bigger difference shows up when something breaks. A crashed process only takes itself down, and `Cluster` starts it again. `WorkerGroup` restarts a thread that throws, but a thread that takes the runtime down takes every other thread with it. Default to `Cluster`. Switch to `WorkerGroup` if you need the shared memory or want to deploy a single process. The benchmark commands are on [Performance](/scaling/performance#running-the-benchmarks).
+On the framed TCP benchmark, 4 threads ran level with 4 processes. The difference shows up when something breaks. A crashed process only takes itself down, and `Cluster` starts it again. `WorkerGroup` restarts a thread that throws, but a thread that takes the runtime down takes every other thread with it. Default to `Cluster`. Switch to `WorkerGroup` if you need the shared memory or want to deploy a single process. The benchmark commands are on [Performance](/scaling/performance#running-the-benchmarks).

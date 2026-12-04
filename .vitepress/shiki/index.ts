@@ -15,7 +15,7 @@ type Palette = {
   readonly comment: string
 
   /**
-   * Keywords, shown bold
+   * Keywords
    */
   readonly accent: string
 
@@ -46,7 +46,7 @@ type Palette = {
 }
 
 /**
- * Builds a black and white theme
+ * Builds a code theme
  * @param id the theme name
  * @param type light or dark
  * @param palette its colours
@@ -82,7 +82,7 @@ const themeOf = (
         'keyword.operator.new',
         'variable.language.this',
       ],
-      settings: { foreground: palette.accent, fontStyle: 'bold' },
+      settings: { foreground: palette.accent },
     },
     {
       scope: ['string', 'string.quoted'],
@@ -119,29 +119,29 @@ const themeOf = (
 })
 
 /**
- * Dark mode, grey code with white keywords and names
+ * Dark mode, soft colours on black
  */
 export const THEME_DARK: ThemeRegistration = themeOf('netify-dark', 'dark', {
-  text: '#9a9a9a',
-  comment: '#4d4d4d',
-  accent: '#ffffff',
-  soft: '#cfcfcf',
-  string: '#7d7d7d',
-  name: '#ffffff',
-  punctuation: '#555555',
+  text: '#e4e4e7',
+  comment: '#6b7280',
+  accent: '#f47ba0',
+  soft: '#6cb6ff',
+  string: '#7fd49a',
+  name: '#c8a2ff',
+  punctuation: '#8b8b93',
   background: '#0a0a0a',
 })
 
 /**
- * Light mode, greys with bold black keywords
+ * Light mode, the same colours darkened for white
  */
 export const THEME_LIGHT: ThemeRegistration = themeOf('netify-light', 'light', {
-  text: '#3f3f46',
-  comment: '#a1a1aa',
-  accent: '#000000',
-  soft: '#18181b',
-  string: '#71717a',
-  name: '#09090b',
-  punctuation: '#a1a1aa',
+  text: '#27272a',
+  comment: '#8b8b93',
+  accent: '#c81e5b',
+  soft: '#0b62c4',
+  string: '#157a45',
+  name: '#7a3fd1',
+  punctuation: '#71717a',
   background: '#ffffff',
 })

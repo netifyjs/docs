@@ -142,7 +142,7 @@ await channel.writeAndFlush('hello')
 await client.stop()
 ```
 
-Set the handler on the bootstrap before you pass it in. Without `maxAttempts` it retries forever. A successful connect resets the count.
+Set the handler on the bootstrap before you pass it in. Without `maxAttempts` it retries forever. The count resets once a connection has lasted a second. One that drops sooner counts as another failure, and the wait keeps growing.
 
 Don't hold on to the channel from `start`. Every reconnect makes a new one. Read `client.channel` when you need it, or await `client.waitForChannel()`. The backoff settings are in [`ReconnectOptions`](/reference/options#reconnectoptions).
 
