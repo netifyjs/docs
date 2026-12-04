@@ -125,20 +125,23 @@ const ROWS: readonly Row[] = [
 
 .label {
   margin: 0;
-  color: var(--nf-muted);
-  font-size: 20px;
-  font-weight: 500;
+  color: var(--nf-faint);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .title {
-  margin: 8px 0 0;
+  margin: 14px 0 0;
   padding: 0;
   border: 0;
   color: var(--nf-fg);
-  font-size: clamp(44px, 5vw, 64px);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.045em;
+  font-size: clamp(28px, 2.8vw, 38px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
 }
 
 .side p {
@@ -183,7 +186,7 @@ const ROWS: readonly Row[] = [
   width: calc((100% - 0px) * 1 / 2.62);
   overflow: hidden;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 18px;
+  border-radius: 0;
 }
 
 .line {
@@ -243,7 +246,7 @@ const ROWS: readonly Row[] = [
 .index {
   padding: 1px 6px;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 5px;
+  border-radius: 0;
   color: var(--nf-faint);
   font-family: var(--vp-font-family-mono);
   font-size: 11px;
@@ -298,7 +301,7 @@ const ROWS: readonly Row[] = [
   .cell {
     padding: 12px 16px;
     border: 1px solid var(--nf-line);
-    border-radius: 10px;
+    border-radius: 0;
   }
 
   .cell.ours {

@@ -190,7 +190,7 @@ const width = (value: number): string =>
   margin: 24px 0 32px;
   overflow: hidden;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 14px;
+  border-radius: 0;
   background: var(--nf-surface);
 }
 
@@ -222,7 +222,7 @@ const width = (value: number): string =>
   flex: none;
   padding: 2px 8px;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 999px;
+  border-radius: 0;
   color: var(--nf-muted);
   font-family: var(--vp-font-family-mono);
   font-size: 11.5px;
@@ -242,7 +242,7 @@ const width = (value: number): string =>
   height: 42px;
   margin: 0;
   padding: 0 12px;
-  border-radius: 9px;
+  border-radius: 0;
 }
 
 .row.ours {
@@ -268,7 +268,7 @@ const width = (value: number): string =>
 .track {
   position: relative;
   height: 10px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--nf-line);
 }
 
@@ -338,7 +338,7 @@ const width = (value: number): string =>
   display: inline-block;
   width: 18px;
   height: 8px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--nf-faint);
 }
 

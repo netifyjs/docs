@@ -158,3 +158,17 @@ For multicast, bind to the group's port and call `channel.joinGroup('239.1.2.3')
 Bun can't pause reads on a UDP socket. Packets keep coming however far behind your pipeline gets, and your handlers have to shed load themselves.
 
 Large payloads aren't split for you. Keep packets under about 1200 bytes to fit the path MTU on nearly every network.
+
+A server socket takes datagrams from every client into one kernel buffer. The system default is about 200 KB on Linux, which a few hundred busy clients can fill between two reads, and the kernel drops whatever doesn't fit. Ask for more when you bind:
+
+```ts twoslash
+import { DatagramBootstrap, type DatagramChannel } from '@netifyjs/netify'
+
+declare const setup: (channel: DatagramChannel) => void
+// ---cut---
+await new DatagramBootstrap()
+  .handler(setup)
+  .bind({ port: 9000, receiveBufferSize: 4 * 1024 * 1024 })
+```
+
+Linux won't go past `net.core.rmem_max`, so raise that on the host too. If the system grants less, the channel's logger gets `Socket buffer is smaller than asked`. `grep Udp: /proc/net/snmp` shows the drops as `RcvbufErrors`.

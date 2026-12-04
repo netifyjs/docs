@@ -1,7 +1,7 @@
 ---
 title: NetifyJS
 titleTemplate: Netty-inspired networking for Bun
-description: 'A Netty-inspired networking framework for Bun. TCP, UDP, reliable UDP and WebSocket servers with one handler model, built for game servers.'
+description: 'A Netty-inspired networking framework for Bun. TCP, UDP, reliable UDP and WebSocket servers with one handler model, built for game servers. SmartFoxServer and Photon protocols come ready-made.'
 layout: page
 sidebar: false
 aside: false

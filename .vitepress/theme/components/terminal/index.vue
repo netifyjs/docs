@@ -228,7 +228,6 @@ onBeforeUnmount((): void => {
 <template>
   <div ref="box" class="terminal" aria-label="A terminal session" role="img">
     <div class="bar" aria-hidden="true">
-      <span class="dots"><i /><i /><i /></span>
       <span class="file">zsh</span>
     </div>
     <pre class="screen"><code><span
@@ -257,7 +256,7 @@ onBeforeUnmount((): void => {
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 18px;
+  border-radius: 0;
 }
 
 .bar {
@@ -266,18 +265,6 @@ onBeforeUnmount((): void => {
   gap: 14px;
   padding: 12px 18px;
   border-bottom: 1px solid var(--nf-line);
-}
-
-.dots {
-  display: flex;
-  gap: 6px;
-}
-
-.dots i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--nf-line-strong);
 }
 
 .file {

@@ -176,4 +176,4 @@ Reliable UDP works the same. Restart these workers with `reload('stop-first')`.
 
 ## When to use it
 
-`Cluster` helps once one core can't keep up and your workers don't need to share memory. On the test machine, 4 processes gave about 2.9 times the length framed throughput of one. The full numbers are on [Performance](/scaling/performance#across-cores). If workers do need shared state, [`WorkerGroup`](/scaling/workers#workergroup) runs the same layout as threads in one process. It came in about 2% slower.
+`Cluster` helps once one core can't keep up and your workers don't need to share memory. On the test machine, 4 processes gave about 3.4 times the length framed throughput of one. The full numbers are on [Performance](/scaling/performance#across-cores). If workers do need shared state, [`WorkerGroup`](/scaling/workers#workergroup) runs the same layout as threads in one process. It came in level.

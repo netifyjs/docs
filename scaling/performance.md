@@ -12,12 +12,12 @@ Every number here comes from one machine. Run the benchmarks on your own hardwar
 | Part     | What                                    |
 | -------- | --------------------------------------- |
 | CPU      | AMD Ryzen 7 7800X3D                     |
-| OS       | Windows with WSL2                       |
-| Runtime  | Bun 1.4.x                               |
+| OS       | Fedora Linux 45, kernel 7.3             |
+| Runtime  | Bun 1.4.5                               |
 | Messages | 64 bytes unless it says otherwise       |
 | Load     | Bun load generators on the same machine |
 
-WSL2 loopback adds kernel cost, and the load generators eat cores the server could use. A dedicated Linux box would do better on both counts.
+It's a desktop running Linux natively, with no virtual machine in between. Everything goes over loopback, and the load generators eat cores the server could use. A dedicated server with the load on a second machine would do better.
 
 ## Against other frameworks
 
@@ -31,7 +31,7 @@ Striped bars are raw APIs like `Bun.listen` and `node:net`. They don't do framin
 
 <BenchChart group="tcp" title="TCP echo on one core" :baselines="['Bun.listen', 'node:net']" caption="64 clients with 32 length framed messages in flight" />
 
-Netify's side is a full pipeline: a length field decoder, a prepender and an echo handler. That comes to 88% of a hand-written `Bun.listen` server doing the same framing, about 17 times ZeroMQ and 23 times NestJS.
+Netify's side is a full pipeline: a length field decoder, a prepender and an echo handler. That comes to 78% of a hand-written `Bun.listen` server doing the same framing, about 21 times ZeroMQ and 30 times NestJS.
 
 On 4 cores, ten load processes drive 160 clients. Netify runs 4 processes sharing the port through [`Cluster`](/scaling/clustering). Netty runs 4 event loops in one JVM, and `node:net` and perfect-net use `node:cluster`.
 
@@ -41,7 +41,7 @@ On 4 cores, ten load processes drive 160 clients. Netify runs 4 processes sharin
 
 Netify copies Netty's design, so this is the comparison that matters most. The server is Netty 4.2.21 on Java 21 with native epoll, the same three handlers as Netify's server, and void promises for its writes. You can read it in [`Server.java`](https://github.com/netifyjs/benchmarks/blob/main/frameworks/servers/tcp/netty/Server.java). It gets 5 seconds of warm-up against 1 for everything else, so the JIT has settled before counting starts. The JVM runs with its default flags.
 
-On this machine Netify came out about 1.6 times ahead of Netty, on one core and on four. Read that carefully. The load generator is Bun on the same machine, and on WSL2 loopback the kernel is the biggest cost for every server. Netty has years of tuning for big Linux servers with real network cards, and on that kind of hardware the gap could shrink or flip. It's also one test of small messages. If Netty runs your stack today, measure your own workload before you switch.
+On this machine Netify came out about 1.7 times ahead of Netty on one core and 1.6 times on four. Read that carefully. The load generator is Bun on the same machine, and loopback leaves network cards out of the test. Netty has years of tuning for big Linux servers with real network cards, and on that kind of hardware the gap could shrink or flip. It's also one test of small messages. If Netty runs your stack today, measure your own workload before you switch.
 
 perfect-net is a networking library built on the Effect-style runtime from `@spilne/perfect-core`. Every message goes through its stream and effect machinery, and that shows on an echo of tiny messages. Its strengths are typed messages and testing against a simulated network.
 
@@ -91,12 +91,12 @@ Netify on 4 processes sharing one port with [`Cluster`](/scaling/clustering). Te
 
 | Test           | 1 core      | 4 cores     |
 | -------------- | ----------- | ----------- |
-| TCP echo       | 2.48M msg/s | 7.25M msg/s |
-| UDP echo       | 154k msg/s  | 746k msg/s  |
-| HTTP plaintext | 231k req/s  | 819k req/s  |
-| WebSocket echo | 1.22M msg/s | 1.70M msg/s |
+| TCP echo       | 4.17M msg/s | 14.2M msg/s |
+| UDP echo       | 246k msg/s  | 820k msg/s  |
+| HTTP plaintext | 481k req/s  | 1.47M req/s |
+| WebSocket echo | 1.34M msg/s | 1.63M msg/s |
 
-The load generators share the machine with the server, which is why 4 cores give about three times one core for TCP, and three and a half for HTTP. WebSocket gains less because its clients cost more to run, and on this machine they run out of steam first. UDP runs one port per worker, since Bun's UDP socket can't share a port between processes. The load spreads its sockets over the four ports.
+The load generators share the machine with the server, which is why 4 cores give a little over three times one core for TCP, UDP and HTTP. WebSocket gains less because its clients cost more to run, and on this machine they run out of steam first. UDP runs one port per worker, since Bun's UDP socket can't share a port between processes. The load spreads its sockets over the four ports.
 
 ## Between shards
 
@@ -104,20 +104,20 @@ Two shards on one machine, linked by [`ShardLink`](/scaling/sharding) over Unix 
 
 | Test                             | Result       |
 | -------------------------------- | ------------ |
-| Messages, one way                | About 3M/s   |
-| Requests with many in flight     | About 470k/s |
-| One request waiting on its reply | About 95 µs  |
+| Messages, one way                | About 3.3M/s |
+| Requests with 256 in flight      | About 740k/s |
+| One request waiting on its reply | About 15 µs  |
 
 Most of that throughput comes from batching. Messages sent in the same tick go out as one frame per shard.
 
 ## Threads and offloading
 
-| Setup                               | Result                      |
-| ----------------------------------- | --------------------------- |
-| 4 `WorkerGroup` threads, framed     | About 2% behind 4 processes |
-| 200 µs of work per message, inline  | 5.0k/s                      |
-| Same, `OffloadHandler` on 4 workers | 18.3k/s                     |
-| Same, on 8 workers                  | 36.4k/s                     |
+| Setup                               | Result                 |
+| ----------------------------------- | ---------------------- |
+| 4 `WorkerGroup` threads, framed     | Level with 4 processes |
+| 200 µs of work per message, inline  | 5.0k/s                 |
+| Same, `OffloadHandler` on 4 workers | 19.3k/s                |
+| Same, on 8 workers                  | 38.1k/s                |
 
 [Worker threads](/scaling/workers) explains both setups and when each one fits.
 
@@ -127,25 +127,25 @@ Netify's two WebSocket modes side by side, from the `websocket` benchmark. It dr
 
 | Server                                       | Echo          |
 | -------------------------------------------- | ------------- |
-| Netify `WebSocketBootstrap` (native)         | About 0.83M/s |
-| Netify JavaScript codec on `ServerBootstrap` | About 0.84M/s |
+| Netify `WebSocketBootstrap` (native)         | About 0.87M/s |
+| Netify JavaScript codec on `ServerBootstrap` | About 0.87M/s |
 
 Bare `Bun.serve` got the same on this load, which means the load generator is the limit here. The framework suite above pushes harder.
 
-Broadcasting to a room of 1000 sockets, native topics reached about 1.45M deliveries a second. A `ChannelGroup` loop over the JavaScript codec reached 73k. Anything that fans out to browsers should use topics.
+Broadcasting to a room of 1000 sockets, native topics reached about 1.8M deliveries a second in the `fanout` benchmark. The framework suite pushes harder and got 4.4M, against 230k for `ws` looping over its sockets in JavaScript. Anything that fans out to browsers should use topics.
 
 ## Reliable UDP
 
-| Test                                         | Result                         |
-| -------------------------------------------- | ------------------------------ |
-| One process, no loss                         | About 1.30M/s                  |
-| One process, 5% simulated loss               | About 380k/s                   |
-| Same, with congestion control                | About 686k/s                   |
-| Median round trip                            | 17 µs                          |
-| One process, encrypted                       | About 851k/s                   |
-| 4000 peers at 30 Hz, load in other processes | About 109k/s on about one core |
+| Test                                         | Result                        |
+| -------------------------------------------- | ----------------------------- |
+| One process, no loss                         | About 1.46M/s                 |
+| One process, 5% simulated loss               | About 1.37M/s                 |
+| Same, with congestion control                | About 1.37M/s                 |
+| Median round trip                            | 17 µs                         |
+| One process, encrypted                       | About 1.22M/s                 |
+| 4000 peers at 30 Hz, load in other processes | About 110k/s on 80% of a core |
 
-In the 4000 peer run, each echoed message cost 9.7 µs of CPU, about half of it in the kernel.
+In the 4000 peer run, each echoed message cost 7.3 µs of CPU, about 40% of it in the kernel.
 
 ## Game ticks
 
@@ -153,23 +153,23 @@ The `mmo` benchmark runs 5000 TCP players in zones of 50 at 20 Hz. Every tick bu
 
 | Shards | Median tick |
 | ------ | ----------- |
-| 1      | 37 ms       |
-| 4      | 13 to 16 ms |
+| 1      | 0.7 ms      |
+| 4      | 0.2 ms      |
 
-A 20 Hz tick gets 50 ms. With one shard, about 85% of the time goes on kernel writes, one per player per tick. Faster JavaScript won't fix that. You need more cores, whether that's shards or gateways.
+A 20 Hz tick gets 50 ms, and one shard has plenty left over. It still used a little over half a core, and more than half of that went on kernel writes, one per player per tick. Faster JavaScript won't shrink that part. With four shards each one used under 20% of a core.
 
 `mmo:gateway` keeps the world in one process and moves the sockets out to gateways. The clients time each snapshot from the start of the tick until it lands.
 
 | Players | Layout               | Delivery, median | Delivery, p99 |
 | ------- | -------------------- | ---------------- | ------------- |
-| 5000    | One process          | 46 ms            | 86 ms         |
-| 5000    | World and 4 gateways | 8 ms             | 15 ms         |
-| 10000   | One process          | 80 ms            | 138 ms        |
-| 10000   | World and 4 gateways | 16 ms            | 31 ms         |
+| 5000    | One process          | 14 ms            | 30 ms         |
+| 5000    | World and 4 gateways | 5 ms             | 10 ms         |
+| 10000   | One process          | 36 ms            | 71 ms         |
+| 10000   | World and 4 gateways | 10 ms            | 21 ms         |
 
-With gateways the world only used 5 to 9% of a core.
+Each row is the median of three runs. With gateways the world only used 3 to 5% of a core.
 
-`BENCH_REACH=1` puts each player in their zone and the two either side. Gateways send one write per player per tick however many zones they're in. Before that change, 5000 players with 4 gateways had a delivery p99 of 34 to 40 ms, and now it's about 18 ms. There's more on both layouts in [Game servers](/scaling/games#gateways).
+`BENCH_REACH=1` puts each player in their zone and the two either side. Gateways send one write per player per tick however many zones they're in. With it on, 5000 players with 4 gateways had a delivery p99 of 10 to 15 ms. There's more on both layouts in [Game servers](/scaling/games#gateways).
 
 ## Running the benchmarks
 
@@ -276,6 +276,8 @@ Most servers read a message, do something with it and send back a different one.
 
 Some servers only pass messages along. A proxy in front of your game servers is the usual case. It takes bytes from a player and sends the same bytes to a backend. It doesn't care what's inside a message, but it does care where one ends and the next begins. That's what lets it move a player to another backend between two messages and never halfway through one.
 
+If you encode small messages yourself, you can write them straight into the outbound buffer. `channel.reserve(size)` returns an offset into `channel.stagingBuffer`, or -1 if there's no room and you should write the normal way. Fill the bytes in, then call `channel.commitStaged()`. If you reserved more than you used, pass the unused count: `channel.commitStaged(unused)`.
+
 A server like that doesn't need to copy anything. Leave the length field on with `initialBytesToStrip: 0` and hand each frame to `channel.writeEncodedSync`. Frames that sit next to each other in the read are joined and go to the socket in one write, straight from the buffer they arrived in.
 
 ```ts twoslash
@@ -321,7 +323,7 @@ const decoder = new LengthFieldBasedFrameDecoder({
 })
 ```
 
-On the framed echo benchmark, copying and re-framing each message runs at about 86% of a bare `Bun.listen` server on one core and 83% on four. Forwarding frame by frame is about 90%. With `joinFrames` it's level with bare Bun on both.
+On the framed echo benchmark, copying and re-framing each message runs at about 84% of a bare `Bun.listen` server on one core and 75% on four. Forwarding frame by frame is about 92% and 82%. With `joinFrames` it's level with bare Bun on one core and at 94% on four.
 
 The bytes are queued by reference and skip your outbound handlers, so don't use this for anything that changes the message. `joinFrames` also needs the length field left on. That's how whoever reads the bytes next tells the frames apart.
 

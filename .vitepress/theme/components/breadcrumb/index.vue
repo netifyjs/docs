@@ -63,9 +63,12 @@ const crumbs = computed<readonly Crumb[]>(() => {
 .breadcrumb {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 18px;
-  font-size: 14px;
+  gap: 8px;
+  margin-bottom: 16px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .crumb {
@@ -80,7 +83,6 @@ const crumbs = computed<readonly Crumb[]>(() => {
 
 .current {
   color: var(--nf-fg);
-  font-weight: 500;
 }
 
 .chevron {

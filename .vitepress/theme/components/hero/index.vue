@@ -44,7 +44,7 @@ const copy = async (): Promise<void> => {
     <div class="copy">
       <a class="release" href="https://github.com/netifyjs/netify/releases"
         >{{ version === null ? 'alpha' : `v${version}`
-        }}<span class="tag"> · fast already, not done yet</span></a
+        }}<span class="tag">Release notes</span></a
       >
       <h1 class="title">
         Netty's design<br class="break" />
@@ -52,7 +52,7 @@ const copy = async (): Promise<void> => {
       </h1>
       <p class="lead">
         Channels, pipelines and codecs for TCP, UDP and WebSocket, built for
-        game servers.
+        game servers. SmartFoxServer and Photon protocols come ready-made.
       </p>
       <div class="actions">
         <a class="button primary" :href="withBase('/guide/introduction')">
@@ -79,10 +79,10 @@ const copy = async (): Promise<void> => {
   position: relative;
   overflow: hidden;
   display: flex;
-  min-height: calc(100svh - var(--vp-nav-height));
+  min-height: min(680px, calc(100svh - var(--vp-nav-height)));
   flex-direction: column;
   justify-content: center;
-  padding: 0 0 6vh;
+  padding: 96px 0;
 }
 
 .art {
@@ -97,11 +97,9 @@ const copy = async (): Promise<void> => {
   z-index: 1;
   display: flex;
   width: 100%;
-  max-width: 1600px;
   flex-direction: column;
   align-items: flex-start;
-  margin: 0 auto;
-  padding: 0 clamp(24px, 5vw, 72px);
+  padding: 0 clamp(16px, 2.2vw, 32px);
   text-align: left;
 }
 
@@ -109,10 +107,11 @@ const copy = async (): Promise<void> => {
   display: inline-flex;
   height: 26px;
   align-items: center;
+  gap: 8px;
   margin-bottom: 22px;
   padding: 0 11px;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--nf-surface);
   color: var(--nf-muted);
   font-family: var(--vp-font-family-mono);
@@ -132,7 +131,7 @@ const copy = async (): Promise<void> => {
 .facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 20px;
+  gap: 6px 12px;
   margin: 28px 0 0;
   color: var(--nf-faint);
   font-family: var(--vp-font-family-mono);
@@ -142,29 +141,43 @@ const copy = async (): Promise<void> => {
 .facts span {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
 }
 
-.facts span::before {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--nf-faint);
+.facts span + span::before {
+  width: 1px;
+  height: 10px;
+  margin-right: 12px;
+  background: var(--nf-line-strong);
   content: '';
 }
 
 .title {
   margin: 0;
   color: var(--nf-fg);
-  font-size: clamp(44px, 7vw, 96px);
-  font-weight: 600;
-  line-height: 1.02;
-  letter-spacing: -0.045em;
+  font-size: clamp(34px, 3.8vw, 52px);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+
+.tag {
+  padding-left: 8px;
+  border-left: 1px solid var(--nf-line-strong);
 }
 
 @media (max-width: 640px) {
   .break,
   .tag {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .facts {
+    gap: 6px 20px;
+  }
+
+  .facts span + span::before {
     display: none;
   }
 }
@@ -183,17 +196,17 @@ const copy = async (): Promise<void> => {
   flex-wrap: wrap;
   justify-content: flex-start;
   gap: 10px;
-  margin-top: 30px;
+  margin-top: 36px;
 }
 
 .button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 38px;
-  padding: 0 16px;
+  height: 40px;
+  padding: 0 18px;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 6px;
+  border-radius: 0;
   color: var(--nf-fg);
   font-size: 14px;
   font-weight: 500;

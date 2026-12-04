@@ -9,6 +9,7 @@ import Protocols from '#theme/components/protocols/index.vue'
 import Tools from '#theme/components/tools/index.vue'
 import { data } from '#theme/results/index.data'
 import Why from '#theme/components/why/index.vue'
+import Wire from '#theme/components/wire/index.vue'
 
 /**
  * The landing page
@@ -72,20 +73,33 @@ onBeforeUnmount((): void => {
         <template #http><slot name="http" /></template>
       </Protocols>
     </div>
+    <div class="section"><Wire /></div>
     <div class="section"><Tools /></div>
     <div class="section"><Netty /></div>
     <div v-if="Object.keys(data).length > 0" class="section">
       <Benchmarks />
     </div>
-    <div class="section last"><Closing /></div>
+    <div class="section"><Closing /></div>
   </div>
 </template>
 
 <style scoped>
+.landing {
+  max-width: 1440px;
+  margin: 0 clamp(12px, 2.8vw, 40px);
+  border-right: 1px solid var(--nf-line-strong);
+  border-left: 1px solid var(--nf-line-strong);
+}
+
+@media (min-width: 1520px) {
+  .landing {
+    margin: 0 auto;
+  }
+}
+
 .section {
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 140px clamp(24px, 5vw, 72px) 0;
+  padding: 96px clamp(16px, 2.2vw, 32px);
+  border-top: 1px solid var(--nf-line-strong);
 }
 
 .section.reveal {
@@ -99,9 +113,5 @@ onBeforeUnmount((): void => {
 .section.reveal.in {
   opacity: 1;
   transform: none;
-}
-
-.section.last {
-  padding-bottom: 140px;
 }
 </style>

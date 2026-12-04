@@ -250,7 +250,7 @@ export class ByteCounter extends OutboundHandlerAdapter<unknown> {
 
 ## Errors
 
-When a callback throws or rejects, the error goes to `exceptionCaught`. It starts with the handler that threw and moves towards the end of the pipeline until something handles it. End every pipeline with a handler that does.
+When a callback throws or rejects, the error goes to `exceptionCaught`. It starts with the handler that threw and moves towards the end of the pipeline until something handles it. End every pipeline with a handler that does. An error nothing handles is logged as a warning. The one exception is the other end dropping the connection, which shows up as `ECONNRESET` or `EPIPE`. Netify closes the channel and logs that at debug level.
 
 ```ts twoslash
 import {

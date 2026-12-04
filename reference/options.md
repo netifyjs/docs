@@ -89,10 +89,14 @@ See [UDP](/transports/udp).
 
 Passed to `DatagramBootstrap.bind` and `ReliableBootstrap.bind`.
 
-| Option     | Type     | Default     | What it does                |
-| ---------- | -------- | ----------- | --------------------------- |
-| `hostname` | `string` | `'0.0.0.0'` | Interface to bind           |
-| `port`     | `number` | `0`         | Port, `0` for any free port |
+| Option              | Type     | Default      | What it does                                       |
+| ------------------- | -------- | ------------ | -------------------------------------------------- |
+| `hostname`          | `string` | `'0.0.0.0'`  | Interface to bind                                  |
+| `port`              | `number` | `0`          | Port, `0` for any free port                        |
+| `receiveBufferSize` | `number` | The system's | Bytes of datagrams the kernel holds for the socket |
+| `sendBufferSize`    | `number` | The system's | Bytes the kernel holds on the way out              |
+
+The system may grant less than you ask for. On Linux the ceiling is `net.core.rmem_max` for the receive buffer and `net.core.wmem_max` for the send buffer. A smaller grant is logged as `Socket buffer is smaller than asked` with both sizes.
 
 ### `DatagramConnectOptions`
 
@@ -102,6 +106,8 @@ Passed to `DatagramBootstrap.connect`, plus every `DatagramBindOptions` field.
 | ---------------- | -------- | -------- | -------------------- |
 | `remoteHostname` | `string` | Required | Peer host name or IP |
 | `remotePort`     | `number` | Required | Peer port            |
+
+Leave `hostname` out and the socket binds every interface of the peer's family: `0.0.0.0`, or `::` for an IPv6 address.
 
 ## Codecs
 
@@ -322,6 +328,7 @@ See [Handlers](/guide/handlers) and [Safety](/scaling/safety).
 | `pool`        | `WorkerPool<I, O>`                   | Required | Threads that do the work               |
 | `accepts`     | `(message: unknown) => message is I` | Required | Picks the messages to offload          |
 | `maxInFlight` | `number`                             | `16`     | Jobs per connection before reads pause |
+| `transfer`    | `(message: I) => Transferable[]`     | None     | Buffers to move to the thread uncopied |
 
 ## Workers and processes
 
@@ -333,7 +340,7 @@ See [Handlers](/guide/handlers) and [Safety](/scaling/safety).
 | ----------- | --------------- | ------------ | ------------------------------------ |
 | `script`    | `string \| URL` | Required     | Script that starts a `WorkerService` |
 | `workers`   | `number`        | One per core | Threads to start                     |
-| `maxQueued` | `number`        | `1024`       | Jobs in flight across the pool       |
+| `maxQueued` | `number`        | `1024`       | Jobs the pool holds, running or not  |
 
 ### `WorkerGroupOptions`
 
@@ -377,6 +384,7 @@ Each worker gets `NETIFY_WORKER`, `NETIFY_WORKERS` and `NETIFY_CLUSTER`, read ba
 | `timeout`        | `number`               | `5000`                       | Time a request waits for its reply, in ms           |
 | `handoffTimeout` | `number`               | `30000`                      | Time a handed off player waits to be claimed, in ms |
 | `maxMessageSize` | `number`               | `16777216`                   | Biggest frame of messages in bytes                  |
+| `maxBacklog`     | `number`               | `16777216`                   | Unsent bytes a shard can have waiting               |
 | `secret`         | `string \| Uint8Array` | The cluster's, or none       | Shared secret other shards must prove they hold     |
 | `insecure`       | `boolean`              | `false`                      | Lets links to other machines run without a secret   |
 

@@ -82,6 +82,26 @@ link.broadcast('chat', { text: 'server restarting soon' })
 
 Data is copied with structured clone. Plain objects, arrays, `Uint8Array` and `Map` arrive intact, and class instances turn into plain objects.
 
+A message for a shard that's down, or one with more than `maxBacklog` bytes waiting, is dropped. `send` returns false when that happens, and `broadcast` returns how many shards it went to. Check them if a lost message would leave the two sides out of step.
+
+## Raw bytes
+
+`sendBytes` skips structured clone. Use it for payloads you've already encoded, like a frame on its way to a socket on another shard.
+
+```ts twoslash
+import { ShardLink } from '@netifyjs/netify'
+
+const link = await ShardLink.open()
+
+link.onBytes('frames', (bytes: Uint8Array, from: number): void => {
+  console.log(`shard ${String(from)} sent ${String(bytes.length)} bytes`)
+})
+
+const queued = link.sendBytes(2, 'frames', Uint8Array.of(1, 2, 3))
+```
+
+Bytes arrive in the order they were sent, in step with `send` to the same shard. `sendBytes` returns false if the shard is down or backed up, the same as `send`. Each topic has one listener, and `offBytes` removes it.
+
 ## Requests
 
 `handle` answers a topic. `request` asks a shard and waits for the answer. Responders can return a value or a promise, and if one throws, the request rejects with the same message.
@@ -164,6 +184,14 @@ Cluster.onStop(async (): Promise<void> => {
 
 Requests to a dead shard fail with `Shard is down` the moment its connection drops. Anything still queued for it is thrown away.
 
+`watch` calls you back each time a connection to another shard is lost, with that shard's id. Clear out whatever you were holding for it there, like players waiting on a reply. `unwatch` removes the callback.
+
+```ts
+link.watch((shard: number): void => {
+  console.log(`lost shard ${String(shard)}`)
+})
+```
+
 `handoff` doesn't talk to the new shard, and it works even if that shard is down. The player finds out when they can't connect or `claim` returns null, and `recall` puts them back where they were.
 
 If the old shard dies before the claim, the player goes down with it like everyone else there, and `claim` rejects with `Shard is down`. If the new shard dies partway through a claim, `recall` brings the player back to the old one.
@@ -209,10 +237,10 @@ Inside one `Cluster` you don't need to set it. The cluster makes a secret when i
 
 ## Watching it
 
-`link.stats` has running counts: messages sent and received, requests and how many failed, connections made, dropped and refused, and handoffs made, claimed, recalled and expired. `departing` is how many handed off players are still waiting.
+`link.stats` has running counts: messages sent and received, requests and how many failed, connections made, dropped and refused, and handoffs made, claimed, recalled and expired. `departing` is how many handed off players are still waiting. `shed` counts messages dropped for a shard that was down or over its `maxBacklog`.
 
 ## Cost
 
-Messages sent in the same tick go out together as one frame per shard. On the benchmark machine, two shards on one host passed about 3 million messages a second one way. With many requests in flight they answered about 470,000 a second. A single request waiting on its reply takes about 95 µs. That's plenty for handoffs, chat, lookups and events between zones. Per tick game state should still stay inside the shard that owns it.
+Messages sent in the same tick go out together as one frame per shard. On the benchmark machine, two shards on one host passed about 3.3 million messages a second one way. With 256 requests in flight they answered about 740,000 a second. A single request waiting on its reply takes about 15 µs. That's plenty for handoffs, chat, lookups and events between zones. Per tick game state should still stay inside the shard that owns it.
 
 Outside a cluster and without `peers`, `ShardLink` runs as a lone shard 0 and delivers messages to itself in the same process. The same code runs on your laptop and on a server with 16 shards.

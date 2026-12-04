@@ -47,69 +47,71 @@ import Terminal from '#theme/components/terminal/index.vue'
 
 .label {
   margin: 0;
-  color: var(--nf-muted);
-  font-size: 20px;
-  font-weight: 500;
+  color: var(--nf-faint);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .title {
-  margin: 8px 0 0;
+  margin: 14px 0 0;
   padding: 0;
   border: 0;
   color: var(--nf-fg);
-  font-size: clamp(44px, 5vw, 64px);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.045em;
+  font-size: clamp(28px, 2.8vw, 38px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
 }
 
 .body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: stretch;
-  gap: 14px;
+  gap: clamp(24px, 4vw, 64px);
 }
 
 .copy {
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
 
 .point {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 30px 32px 32px;
-  border: 1px solid var(--nf-line-strong);
-  border-radius: 18px;
+  gap: 10px;
+  padding: 28px 0 32px;
+  border-top: 1px solid var(--nf-line-strong);
+}
+
+.point:last-child {
+  border-bottom: 1px solid var(--nf-line-strong);
 }
 
 .index {
-  align-self: flex-start;
-  padding: 1px 7px;
-  border: 1px solid var(--nf-line-strong);
-  border-radius: 6px;
   color: var(--nf-faint);
   font-family: var(--vp-font-family-mono);
-  font-size: 11.5px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
 }
 
 .point h3 {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   padding: 0;
   border: 0;
   color: var(--nf-fg);
-  font-size: 22px;
+  font-size: 19px;
   font-weight: 500;
   letter-spacing: -0.02em;
 }
 
 .copy p {
-  max-width: 640px;
+  max-width: 560px;
   margin: 0;
   color: var(--nf-muted);
-  font-size: 17px;
+  font-size: 15.5px;
   line-height: 1.65;
   text-wrap: pretty;
 }

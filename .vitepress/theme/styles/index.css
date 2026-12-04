@@ -110,11 +110,15 @@ body {
 }
 
 .VPNavBar:not(.has-sidebar) .wrapper {
-  padding: 0 clamp(24px, 5vw, 72px) !important;
+  padding: 0 clamp(12px, 2.8vw, 40px) !important;
 }
 
 .VPNavBar:not(.has-sidebar) .container {
-  max-width: 1456px !important;
+  box-sizing: border-box;
+  max-width: 1440px !important;
+  padding: 0 clamp(16px, 2.2vw, 32px);
+  border-right: 1px solid var(--nf-line-strong);
+  border-left: 1px solid var(--nf-line-strong);
 }
 
 .VPNavBarMenu {
@@ -169,7 +173,7 @@ body {
   height: 34px !important;
   padding: 0 8px 0 12px !important;
   border: 1px solid var(--nf-line-strong) !important;
-  border-radius: 8px !important;
+  border-radius: 0 !important;
   background: var(--nf-sunken) !important;
   color: var(--nf-muted) !important;
   box-shadow: none !important;
@@ -198,14 +202,19 @@ body {
 }
 
 .VPSidebarItem.level-0 > .item > .text {
-  color: var(--nf-faint) !important;
-  font-size: 13px !important;
+  color: var(--nf-fg) !important;
+  font-size: 14px !important;
   font-weight: 500 !important;
 }
 
+.VPSidebarItem.level-0 > .items {
+  border-left: 1px solid var(--nf-line-strong);
+}
+
 .VPSidebarItem.level-1 .link .text {
-  color: var(--nf-fg-soft);
+  color: var(--nf-muted);
   font-size: 14px;
+  transition: color 0.15s;
 }
 
 .VPSidebarItem.level-1 .item {
@@ -213,17 +222,17 @@ body {
 }
 
 .VPSidebarItem.level-1 .link {
-  margin-left: -10px;
-  padding-left: 10px;
-  border-radius: 6px;
+  margin-left: -1px;
+  padding-left: 15px;
+  border-left: 1px solid transparent;
 }
 
-.VPSidebarItem.level-1 .link:hover {
-  background: var(--nf-sunken);
+.VPSidebarItem.level-1 .link:hover .text {
+  color: var(--nf-fg);
 }
 
 .VPSidebarItem.is-active > .item > .link {
-  background: var(--nf-sunken-strong);
+  border-left-color: var(--nf-fg);
 }
 
 .VPSidebarItem.is-active > .item > .link > .text {
@@ -240,11 +249,11 @@ body {
 }
 
 .vp-doc h1 {
-  margin-bottom: 14px;
-  font-size: 34px;
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
+  margin-bottom: 18px;
+  font-size: 40px;
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
 }
 
 .vp-doc h1 + p {
@@ -256,17 +265,18 @@ body {
 
 .vp-doc h2 {
   margin-top: 56px;
-  padding-top: 0;
-  border-top: 0;
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  padding-top: 48px;
+  border-top: 1px solid var(--nf-line-strong);
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
 }
 
 .vp-doc h3 {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  margin-top: 40px;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
 }
 
 .vp-doc p,
@@ -295,9 +305,7 @@ body {
 
 .vp-doc :not(pre) > code {
   padding: 2px 5px;
-  border: 1px solid var(--nf-line);
-  border-radius: 5px;
-  background: var(--nf-sunken);
+  background: var(--nf-sunken-strong);
   color: var(--nf-fg);
   font-size: 0.86em;
 }
@@ -305,7 +313,7 @@ body {
 .vp-doc div[class*='language-'],
 .vp-doc .vp-code-group .tabs {
   border: 1px solid var(--nf-line-strong);
-  border-radius: 10px;
+  border-radius: 0;
 }
 
 .vp-doc div[class*='language-'] {
@@ -314,7 +322,7 @@ body {
 
 .vp-doc .vp-code-group .tabs {
   border-bottom: 1px solid var(--nf-line);
-  border-radius: 10px 10px 0 0;
+  border-radius: 0;
   background: transparent;
 }
 
@@ -323,7 +331,7 @@ body {
 }
 
 .vp-doc .vp-code-group div[class*='language-'] {
-  border-radius: 0 0 10px 10px;
+  border-radius: 0;
 }
 
 .vp-doc div[class*='language-'] > span.lang {
@@ -332,7 +340,7 @@ body {
 }
 
 .vp-doc .custom-block {
-  border-radius: 10px;
+  border-radius: 0;
 }
 
 .vp-doc .custom-block .custom-block-title {
@@ -346,7 +354,7 @@ body {
   border-collapse: separate;
   border-spacing: 0;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 10px;
+  border-radius: 0;
   font-size: 14px;
 }
 
@@ -369,8 +377,11 @@ body {
 .vp-doc th {
   background: transparent;
   color: var(--nf-muted);
-  font-size: 13px;
-  font-weight: 500;
+  font-family: var(--vp-font-family-mono);
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .vp-doc td code {
@@ -379,7 +390,7 @@ body {
 
 .VPDocFooter .pager-link {
   border: 1px solid var(--nf-line-strong) !important;
-  border-radius: 10px !important;
+  border-radius: 0 !important;
   box-shadow: var(--nf-shadow);
 }
 
