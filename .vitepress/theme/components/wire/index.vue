@@ -142,7 +142,7 @@ const GROUPS: readonly Group[] = [
   <section class="tools">
     <div class="intro">
       <p class="label">Game protocols</p>
-      <h2 class="title">Leave the JVM<br />and keep your clients</h2>
+      <h2 class="title">Move to Bun<br />and keep your clients</h2>
       <p class="lead">
         <code>@netifyjs/protocol</code> runs SmartFoxServer and Photon servers
         on Bun. Your clients don't change, and there's no JVM or Windows box to
