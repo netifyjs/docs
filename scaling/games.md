@@ -226,6 +226,8 @@ Input gets clamped before it moves anyone. The framer catches oversized frames, 
 
 With no promise to reject, a sync write sends its errors to `exceptionCaught`. The one you'll see is a channel over `maxPendingBytes`, usually a player whose connection has died. For replies to input, call `writeSync` in `channelRead` and flush once in `channelReadComplete`. [Performance](/scaling/performance#flush-once-per-read-batch) shows how.
 
+With thousands of players a server spends most of its time in socket writes. Netify already sends each socket once per event loop turn. Set `flushDelay` in `childOptions` to hold writes a few milliseconds longer. Fewer, bigger writes go out, and every message waits up to that long.
+
 ## Packing state
 
 ```ts twoslash

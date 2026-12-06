@@ -13,12 +13,13 @@ Every options type in `@netifyjs/netify`. "Default" is what you get when you lea
 
 Taken by every channel. Passed through `childOptions` on servers, `options` on clients and `DatagramBootstrap`, and `channelOptions` on `ReliableBootstrap`. See [How it works](/guide/how-it-works).
 
-| Option            | Type     | Default             | What it does                                   |
-| ----------------- | -------- | ------------------- | ---------------------------------------------- |
-| `logger`          | `Logger` | `ConsoleLogger`     | Where the channel logs                         |
-| `highWaterMark`   | `number` | `65536` (64 KiB)    | Queued bytes at which `isWritable` turns false |
-| `lowWaterMark`    | `number` | `32768` (32 KiB)    | Queued bytes it drops below to turn true again |
-| `maxPendingBytes` | `number` | `67108864` (64 MiB) | Queued bytes past which writes fail            |
+| Option            | Type     | Default             | What it does                                                      |
+| ----------------- | -------- | ------------------- | ----------------------------------------------------------------- |
+| `logger`          | `Logger` | `ConsoleLogger`     | Where the channel logs                                            |
+| `highWaterMark`   | `number` | `65536` (64 KiB)    | Queued bytes at which `isWritable` turns false                    |
+| `lowWaterMark`    | `number` | `32768` (32 KiB)    | Queued bytes it drops below to turn true again                    |
+| `maxPendingBytes` | `number` | `67108864` (64 MiB) | Queued bytes past which writes fail                               |
+| `flushDelay`      | `number` | `0`                 | Milliseconds flushed writes wait to go out together, streams only |
 
 ### `SocketOptions`
 

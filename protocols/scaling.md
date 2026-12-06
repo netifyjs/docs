@@ -162,6 +162,8 @@ await new ServerBootstrap()
 
 A client that connects to the right port never crosses the link. One that picks the wrong port still works, and its session moves like before.
 
+Skipping the link pays off. In the echo benchmark with eight zones on 4 workers, SmartFoxServer Pro delivers 4.4M messages a second this way against 3.7M on a shared port, and 2X goes from 2.7M to 3.1M. That's within a few percent of 4 processes with no link at all.
+
 `placement` also takes a function from zone name to shard number if you want to place zones by hand.
 
 ## Gateways
