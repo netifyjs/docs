@@ -84,7 +84,7 @@ const active = ref<string>('tcp')
   <section class="protocols">
     <div class="intro">
       <p class="label">Protocols</p>
-      <h2 class="title">One pipeline for<br />every protocol</h2>
+      <h2 class="title">The same handlers<br />on every transport</h2>
       <p class="lead">
         Handlers don't know which protocol they run on. Write the game logic
         once, then serve TCP to native clients, WebSocket to browsers and

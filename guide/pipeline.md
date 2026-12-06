@@ -5,7 +5,7 @@ description: 'Every Netify connection has a pipeline of handlers. Add, remove an
 
 # Pipelines
 
-A pipeline is the list of handlers every message on a connection passes through. You build one per connection in the bootstrap's setup function.
+Every message on a connection passes through that connection's pipeline, a list of handlers you build in the bootstrap's setup function.
 
 ```ts twoslash
 import {
@@ -47,21 +47,21 @@ const server = await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-Incoming data runs top to bottom. `lines` splits the bytes into lines, `decoder` turns each one into a string and `chat` gets one string at a time. Writes go the other way, and the string `chat` writes passes back up through `encoder` to become bytes. The decoders ignore writes and the encoder ignores reads, which is why they can sit side by side.
+Incoming data runs top to bottom. `lines` splits the bytes into lines and `decoder` turns each line into a string, so `chat` gets one string at a time. When `chat` writes a string, it passes back up through `encoder` and becomes bytes. Since the decoders ignore writes and the encoder ignores reads, they can sit side by side.
 
-You'll use `addLast` for nearly everything. `addBefore` and `replace` are for changing a live pipeline, like swapping in a different codec after a handshake. All the methods are in the [reference](/reference/api#pipeline).
+Nearly everything uses `addLast`. `addBefore` and `replace` matter once you change a pipeline that's already running, like swapping in a different codec after a handshake, and the [reference](/reference/api#pipeline) has the rest.
 
-The setup function runs once per connection, synchronously, before `channelActive`. If it throws, the error goes to `exceptionCaught` and the channel closes. Clients work the same way with `new Bootstrap().handler(setup)`. To put one handler instance in every pipeline, build it outside the function and add it inside. [Sharing a handler](/guide/handlers#sharing-a-handler) covers when that's safe.
+The setup function runs once per connection, synchronously, before `channelActive`. If it throws, the error goes to `exceptionCaught` and the channel closes. Clients do the same with `new Bootstrap().handler(setup)`. A handler instance created outside the function and added inside ends up in every pipeline, which is only safe in the cases listed under [Sharing a handler](/guide/handlers#sharing-a-handler).
 
 ## Where a write starts
 
-`context.write` starts at the handler that called it and only visits the outbound handlers between it and the socket. `context.channel.write` starts at the far end and visits all of them. In the example above both work for `chat`, because `encoder` is between `chat` and the socket either way.
+`context.write` starts at the handler that called it and only visits the outbound handlers between there and the socket. `context.channel.write` starts at the far end and visits all of them. Either works for `chat` above, since `encoder` sits between `chat` and the socket both ways.
 
-Encoders must write through the context, or their output loops back into them. The usual mistake is adding an encoder after the handler that writes to it. The write never reaches the encoder, and the socket rejects it with `Message type is not supported`.
+An encoder has to write through its context, or its output loops back into it. The usual mistake, though, is adding an encoder after the handler that writes to it. The write never reaches the encoder and the socket rejects it with `Message type is not supported`.
 
 ## Changing the pipeline at runtime
 
-You can add and remove handlers at any time, even from inside another handler. A typical case is a login step that replaces itself once the player is in.
+Handlers can be added and removed at any time, even from inside another handler. A login step that replaces itself with the game handler once the player is in is a typical case.
 
 ```ts twoslash
 import { InboundHandlerAdapter, type HandlerContext } from '@netifyjs/netify'
@@ -103,11 +103,11 @@ export class AuthHandler extends InboundHandlerAdapter<string> {
 }
 ```
 
-`AuthHandler` can still write through its context after being replaced, which lets it finish the call it's in. The new handler's `handlerAdded` runs first, then the old one's `handlerRemoved`. Anything the old one passes on after that goes through the new one. A removed decoder hands any bytes it was holding to the handler after it.
+After being replaced, `AuthHandler` can still write through its context and finish the call it's in. The new handler's `handlerAdded` runs first, then the old one's `handlerRemoved`, and anything the old handler passes on after that goes through the new one. A decoder that's removed while holding bytes hands them to the handler after it.
 
 ## Work from outside a read
 
-A timer or a message from another channel can write to a channel at any time. Writes are synchronous and can't land in the middle of another handler's read. Flushes from outside a read go out at the end of the turn.
+A timer or a message from another channel can write to a channel at any time. Writes are synchronous and can't land in the middle of another handler's read. A flush made outside a read goes out at the end of the event loop turn.
 
 ```ts twoslash
 import { type Channel } from '@netifyjs/netify'
@@ -127,11 +127,11 @@ export function tick(channel: Channel): void {
 }
 ```
 
-If a write throws on its way out, the error goes to `exceptionCaught` like any other handler error. `channel.closed` resolves after `channelInactive` has run, whichever side hung up. That makes it the easiest place to stop timers like this one.
+A write that throws on its way out goes to `exceptionCaught` like any other handler error. `channel.closed` resolves after `channelInactive` has run, whichever side hung up. It's the easiest place to stop a timer like this one.
 
 ## Attributes
 
-For per-connection state that several handlers share, like a session, use `channel.attributes`. Create each `AttributeKey` once and export it. Keys compare by identity, and two keys with the same name are still different keys.
+When several handlers need the same per-connection state, like the player's session, keep it in `channel.attributes`. Create each `AttributeKey` once and export it. Keys compare by identity, and two keys with the same name are still different keys.
 
 ```ts twoslash
 import {
@@ -182,11 +182,11 @@ export class LoginHandler extends InboundHandlerAdapter<string> {
 }
 ```
 
-If only one handler uses the state, a field on it is simpler, as long as each connection has its own instance.
+State only one handler uses is simpler as a field on that handler, as long as each connection gets its own instance.
 
 ## Slow readers
 
-Writes queue until the socket takes them. A slow reader makes the queue grow, and a handler that keeps writing ends up holding the backlog in memory. `channel.isWritable` goes false past the high water mark, and `channelWritabilityChanged` fires each time it flips.
+Writes queue up until the socket takes them. If a client reads slowly the queue grows, and a handler that keeps writing ends up holding the backlog in memory. `channel.isWritable` turns false once the queue passes the high water mark, and `channelWritabilityChanged` fires each time it flips.
 
 ```ts twoslash
 import {
@@ -226,11 +226,11 @@ const server = await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-The defaults are 64 KiB high and 32 KiB low. Past `maxPendingBytes`, 4 MiB by default, the channel raises a `QueueFullError` and closes. Most request and reply protocols never get close. Check `isWritable` when you stream lots of data or push to clients on a timer, or `await channel.writable()` between chunks. The limits are under [ChannelOptions](/reference/options#channeloptions).
+By default the high mark is 64 KiB and the low one 32 KiB. Past `maxPendingBytes` (4 MiB by default) the channel raises a `QueueFullError` and closes. Request and reply protocols rarely get anywhere near that. But if you stream a lot of data or push to clients on a timer, check `isWritable` or `await channel.writable()` between chunks. All the limits are under [ChannelOptions](/reference/options#channeloptions).
 
 ## ChannelGroup
 
-A `ChannelGroup` is a set of channels you write to in one call, like a chat room or a match. Closed channels leave every group on their own, and a disconnect needs no cleanup from you.
+A `ChannelGroup` is a set of channels you can write to in one call, like a chat room or a match. A channel that closes leaves every group it was in without any cleanup code.
 
 ```ts twoslash
 import {
@@ -250,7 +250,6 @@ export class RoomHandler extends InboundHandlerAdapter<string> {
   private readonly room: ChannelGroup
 
   /**
-   * Creates the handler
    * @param room where they're playing
    */
   public constructor(room: ChannelGroup) {
@@ -280,11 +279,13 @@ export class RoomHandler extends InboundHandlerAdapter<string> {
 }
 ```
 
-The second argument filters members. `ChannelGroup.except(channel)` leaves out the sender, and any function from channel to boolean works too. Leave it out to send to everyone. `writeAndFlush` runs the message through each member's pipeline and returns nothing. A failure on one channel goes to that channel's `exceptionCaught`. A `ByteBuf` you pass is duplicated per channel, which keeps one channel's reads from moving another's indexes.
+The optional second argument to `writeAndFlush` picks which members get the message. `ChannelGroup.except(channel)` leaves out the sender, and any function from a channel to a boolean works too.
 
-A group is iterable, and `size`, `has` and `remove` work like a `Set`. `close()` closes every member, or those a matcher picks, and settles once they're all closed.
+`writeAndFlush` runs the message through each member's pipeline and returns nothing. A failure on one channel goes to that channel's `exceptionCaught`. Pass a `ByteBuf` and each channel gets its own duplicate, so one channel's reads can't move another's indexes.
 
-For game state, `broadcast` takes bytes you've already encoded and sends them to every member with [`channel.send`](/guide/how-it-works#broadcasting). It says how many members it reached. It skips the pipelines, which means the frame needs its length prefix already.
+Groups are iterable, and `size`, `has` and `remove` behave as on a `Set`. `close()` closes every member (or the ones a matcher picks) and settles once they've all closed.
+
+For game state there's `broadcast`. It sends bytes you've already encoded to every member with [`channel.send`](/guide/how-it-works#broadcasting) and returns how many it reached. Since it skips the pipelines, the bytes need their length prefix already.
 
 ```ts twoslash
 import { ByteBuf, ChannelGroup, type Channel } from '@netifyjs/netify'
@@ -304,4 +305,7 @@ export function sendTick(match: ChannelGroup, tick: number): number {
 }
 ```
 
-[Game servers](/scaling/games) covers tick loops and fan-out in more depth.
+## Next
+
+- [Rooms and broadcasts](/recipes/rooms), built on `ChannelGroup`
+- [Game servers](/scaling/games) for tick loops and sending to many players

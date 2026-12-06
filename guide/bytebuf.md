@@ -5,7 +5,7 @@ description: "ByteBuf is Netify's byte buffer, with reader and writer indexes, p
 
 # ByteBuf
 
-`ByteBuf` carries bytes through Netify. TCP reads arrive as one. Decoders read messages out of them and encoders write messages into them.
+Bytes move through Netify in a `ByteBuf`. TCP reads arrive as one, decoders read messages out of them and encoders write messages into them. Knowing how it works lets you handle your own binary formats, hold on to a frame safely and squeeze game state into very few bytes.
 
 ```ts twoslash
 import { ByteBuf } from '@netifyjs/netify'
@@ -24,9 +24,7 @@ const id = out.readUint32()
 console.log(kind, length, id, out.readFloat32())
 ```
 
-A buffer tracks two positions. Writes go at `writerIndex` and reads come from `readerIndex`, and each moves its own index forward. Whatever sits between them is still to read. Writes return the buffer, which lets you chain them. A new buffer starts at 256 bytes and grows as needed.
-
-`setUint16` and the other `set` and `get` methods take an index and leave both positions alone. The example writes a zero placeholder for the length and fills it in once the message is written. That's how you build a header that carries the size of what follows.
+A buffer tracks two positions. Writes go in at `writerIndex`, reads come out from `readerIndex`, and each call moves its own index forward. Anything between the two hasn't been read yet.
 
 ```text
       already read       readable          writable
@@ -34,13 +32,17 @@ A buffer tracks two positions. Writes go at `writerIndex` and reads come from `r
   0             readerIndex     writerIndex        capacity
 ```
 
-Every number type from `Int8` to `Float64` has the same four methods, and the 64 bit ones use `bigint`. Multi-byte values are big endian, the usual network order. Pass `'little'` as the last argument for the other order. The full list is in the [reference](/reference/api#bytebuf).
+Write methods return the buffer so you can chain them. A new buffer starts at 256 bytes and grows as needed.
 
-`ByteBuf.wrap(bytes)` wraps an existing `Uint8Array` without copying, and `ByteBuf.fromString(text)` encodes text as UTF-8. A wrapped buffer shares memory with its array, and changes through one show up in the other.
+`setUint16`, like the other `set` and `get` methods, takes an index and leaves both positions alone. The example writes a zero as a placeholder, writes the message, then goes back and sets the real length. Most length headers get built that way.
+
+Every number type from `Int8` to `Float64` has the same four methods, with `bigint` for the 64-bit ones. Anything longer than a byte is big endian, as network protocols usually are, and passing `'little'` as the last argument flips it. The [reference](/reference/api#bytebuf) lists them all.
+
+For bytes you already have, `ByteBuf.wrap(bytes)` wraps a `Uint8Array` without copying it and `ByteBuf.fromString(text)` encodes text as UTF-8. A wrapped buffer shares memory with its array. Change one and the other changes too.
 
 ## Varints
 
-Ids, counts and lengths are usually small, and a varint stores them in as few bytes as needed. Up to 127 takes one byte, up to 16383 takes two.
+Ids, counts and lengths are usually small, and a varint stores them in as few bytes as they need: one byte up to 127, two up to 16383.
 
 ```ts twoslash
 import { ByteBuf } from '@netifyjs/netify'
@@ -50,11 +52,13 @@ const buffer = ByteBuf.allocate().writeVarUint(300).writeVarInt(-2)
 console.log(buffer.readableBytes, buffer.readVarUint(), buffer.readVarInt())
 ```
 
-Use `writeVarUint` for values that are never negative. `writeVarInt` zigzag encodes first, which keeps small negatives small, and -1 still fits in one byte. `readVarUint` gives up after 8 bytes, which stops a peer stalling a decoder with an endless varint. It also throws `Varint is too large` past `Number.MAX_SAFE_INTEGER`.
+`writeVarUint` is for values that are never negative. `writeVarInt` zigzag encodes first so small negative numbers stay small (-1 still fits in one byte).
+
+`readVarUint` gives up after 8 bytes, so a client can't stall a decoder with a varint that never ends. Past `Number.MAX_SAFE_INTEGER` it throws `Varint is too large`.
 
 ## Strings
 
-`readString` needs a length in bytes. Usually you send that ahead of the string.
+`readString` needs to know how many bytes to read. Usually you send that length right before the string.
 
 ```ts twoslash
 import { ByteBuf } from '@netifyjs/netify'
@@ -67,11 +71,11 @@ const out = ByteBuf.allocate().writeVarUint(bytes.length).writeBytes(bytes)
 console.log(out.readString(out.readVarUint()))
 ```
 
-Send the byte length, which can differ from the string's `length`. `Zoë` is three characters but four bytes. `writeString` returns the byte count instead of the buffer, which means it has to come last in a chain.
+Send the length in bytes, which can differ from the string's `length`. `Zoë` is three characters but four bytes. And because `writeString` returns the byte count where other writes return the buffer, it has to come last in a chain.
 
 ## Sharing memory
 
-Some methods return a view over the same bytes and others a copy. That matters once you keep a buffer after the handler that got it returns.
+Some methods give you a view over the same bytes and others give you a copy. It starts to matter once you keep a buffer after the handler that received it has returned.
 
 | Method               | Gives you    | Shares memory |
 | -------------------- | ------------ | ------------- |
@@ -82,17 +86,17 @@ Some methods return a view over the same bytes and others a copy. That matters o
 | `readBytes(size)`    | `Uint8Array` | No            |
 | `copy()`             | `ByteBuf`    | No            |
 
-Framers hand out frames made with `readSlice`, which saves a copy per message. A view is fine if you only read the frame inside `channelRead`. If you store it, `copy()` it. `toUint8Array` is for passing the readable bytes to an API that wants an array, and you shouldn't keep the result.
+Frame decoders hand out frames made with `readSlice` to save a copy per message. A view is fine while you only read the frame inside `channelRead`, but `copy()` it if you want to store it. `toUint8Array` hands the readable bytes to an API that wants an array. Don't hold on to the result.
 
-A buffer that grows moves to a new array and stops sharing memory with anything. If you know how much you'll write, `ensureWritable(size)` grows it once up front.
+When a buffer grows it moves to a new array and stops sharing memory with anything. If you know how much you're about to write, `ensureWritable(size)` grows it once up front.
 
 ## Pooled frames
 
-The framing decoders don't allocate a new `ByteBuf` per frame. Each keeps a pool and takes a frame back as soon as your `channelRead` returns. The native WebSocket server does the same with each channel's binary frames, where the object to retain is `frame.content`. At tens of thousands of messages a second this saves the garbage collector a lot of work.
+At tens of thousands of messages a second, a new object per message gives the garbage collector a lot to clean up. The frame decoders keep a pool of `ByteBuf` frames and reuse them, and a frame goes back to the pool as soon as your `channelRead` returns. The native WebSocket server does the same with each channel's binary frames (there the object to hold on to is `frame.content`).
 
-Most handlers never notice. Reading the frame and returning is safe. Writing the frame on is safe too. The outbound buffer copies its bytes if they're still waiting when the read ends, and a queued write never points at a reused object.
+Most handlers never notice. Reading the frame and returning is safe, and so is writing the frame on, because the outbound buffer copies the bytes if they're still waiting when the read ends. A queued write never points at a reused object.
 
-Keeping a frame after `channelRead` returns needs care, and that includes reading it after an `await`. An async handler returns at its first `await`, and the frame goes back to the pool right then. Read what you need before the `await`, or call `retain()` to hold the frame and `release()` when you're done.
+Keeping a frame after `channelRead` returns needs care, and so does reading it after an `await`. An async handler returns at its first `await`, and that's when the frame goes back to the pool. Read what you need before the `await`, or call `retain()` to hold on to the frame and `release()` when you're done.
 
 ```ts twoslash
 import {
@@ -147,19 +151,23 @@ export class Batcher extends InboundHandlerAdapter<unknown> {
 }
 ```
 
-Without `retain()` a kept frame gets reused, and later it holds another message's bytes. Forgetting `release()` is harmless by comparison. The frame never returns to the pool and the garbage collector reclaims it as usual.
+Without `retain()`, a frame you kept gets reused and ends up holding another message's bytes. Forgetting `release()` is much less harmful: the frame never goes back to the pool and the garbage collector cleans it up as usual.
 
-Buffers you make with `allocate` or `wrap` are never pooled, and `retain` and `release` only change their count. Pass `pooled: false` to turn pooling off for a decoder.
+Buffers from `allocate` or `wrap` are never pooled, and on those `retain` and `release` only change a count. Pass `pooled: false` to turn pooling off for a decoder.
 
 ::: tip Debugging
-Set `NETIFY_DEBUG_FRAMES=1` in development. Using a frame after the decoder has taken it back then throws `Frame was released`, which is far easier to track down than a handler quietly reading another message's bytes.
+Set `NETIFY_DEBUG_FRAMES=1` in development. Using a frame after the decoder has taken it back then throws `Frame was released`. A handler quietly reading another message's bytes is much harder to track down.
 :::
 
 ## Packing bits
 
-Game state is full of fields smaller than a byte. A flag needs one bit and a heading is precise enough at ten. `BitWriter` packs fields of 1 to 32 bits into a `ByteBuf`, and `BitReader` reads them back in the same order. A `Quantizer` maps a float in a known range onto an integer with a given number of bits, clamping anything out of range.
+Game state is full of fields smaller than a byte. A flag needs one bit, and ten bits are plenty for a heading. These classes pack them:
 
-This player update uses all three. After the varint id come 20 bits per position axis, 10 for the heading and one per flag. That's 9 bytes on top of the id.
+- `BitWriter` packs fields of 1 to 32 bits into a `ByteBuf`.
+- `BitReader` reads them back in the same order.
+- `Quantizer` maps a float in a known range onto an integer with a set number of bits, clamping anything outside the range.
+
+This player update uses all three. After the varint id come 20 bits per position axis, 10 for the heading and one per flag, 9 bytes on top of the id in total.
 
 ```ts twoslash
 import { BitReader, BitWriter, ByteBuf, Quantizer } from '@netifyjs/netify'
@@ -260,4 +268,9 @@ export class PlayerCodec {
 }
 ```
 
-Don't forget `finish()`, or up to seven trailing bits never reach the buffer. A quantizer's `precision` is the gap between neighbouring values, about 4 mm here if the units are metres. As four `Float32`s and a byte of flags, the same player would take 17 bytes plus the id. [Game servers](/scaling/games) shows how an encoder like this fits into a tick loop.
+Don't forget `finish()`, or up to seven trailing bits never reach the buffer. A quantizer's `precision` is the gap between neighbouring values, about 4 mm here if the units are metres. As four `Float32`s and a byte of flags, the same player would take 17 bytes plus the id.
+
+## Next
+
+- [Codecs](/guide/codecs), where these reads and writes become encoders and decoders
+- Fitting an encoder like this into a [tick loop](/scaling/games)

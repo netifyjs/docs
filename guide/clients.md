@@ -5,7 +5,7 @@ description: 'Connect to servers from Bun with Netify. TCP clients with framing 
 
 # Clients
 
-Every transport that has a server also has a client, and the client uses the same pipeline. The codecs and handlers you put on a server work on a client too.
+Every transport with a server also has a client, built on the same pipeline, so the codecs and handlers from your server work on a client as well.
 
 | Transport    | Client                                         |
 | ------------ | ---------------------------------------------- |
@@ -17,7 +17,7 @@ Every transport that has a server also has a client, and the client uses the sam
 
 ## TCP
 
-`Bootstrap` is the client. Pass your setup to `handler` and call `connect`.
+For TCP you use `Bootstrap`. Pass your setup function to `handler` and call `connect`.
 
 ```ts twoslash
 import {
@@ -58,13 +58,13 @@ const channel = await new Bootstrap()
   .connect({ hostname: '127.0.0.1', port: 9000 })
 ```
 
-`connect` resolves once the connection's up and your setup has run. If nothing's listening, it rejects with `Connection failed` and the socket error in `cause`.
+`connect` resolves once the connection is up and your setup has run. If nothing is listening it rejects with `Connection failed`, with the socket error in `cause`.
 
-You can write from a handler or from the channel `connect` gave you. `channel.writeAndFlush('hi')` goes through the whole pipeline, encoders included. It returns straight away, and `await channel.flushed()` tells you when the bytes are on the socket.
+Write from a handler or from the channel `connect` gave you. `channel.writeAndFlush('hi')` goes through the whole pipeline, encoders included, and returns straight away. If you need to know when the bytes are on the socket, `await channel.flushed()`.
 
 ## Waiting for a reply
 
-Most clients send something and wait for the answer. Keep the waiting promises in the handler and settle them as replies come in. This one speaks lines of text, and the server answers each line in order.
+Most clients send something and then wait for the answer. One way is to keep a promise per question in the handler and settle them as replies come in. This client speaks lines of text and the server answers each line in order.
 
 ```ts twoslash
 import {
@@ -159,13 +159,13 @@ const channel = await new Bootstrap()
 console.log(await asker.ask(channel, 'time?'))
 ```
 
-The handler is created outside `handler` so you can reach `ask`. That's fine on a client, since there's only one connection.
+The handler is created outside `handler` so you can call `ask` on it. With only one connection, that's fine on a client.
 
 If the server can answer out of order, put an id on each request and keep the waiting promises in a `Map` keyed by it.
 
 ## Reconnecting
 
-A client that has to stay connected, like a game server talking to a lobby service, should go through `ReconnectingClient`. It redials whenever the connection drops, with exponential backoff and jitter.
+A client that has to stay connected, like a game server talking to a lobby service, should use `ReconnectingClient`. It dials again whenever the connection drops. After each failure it waits a little longer, plus some randomness to stop many clients retrying at the same moment.
 
 ```ts twoslash
 import {
@@ -191,11 +191,11 @@ const channel = await client.waitForChannel()
 channel.writeAndFlush('hello')
 ```
 
-Every reconnect makes a new channel, so read `client.channel` or await `waitForChannel()` each time. [TCP](/transports/tcp#reconnecting) has the callbacks and the rest of the settings.
+Every reconnect creates a new channel. Read `client.channel` or await `waitForChannel()` each time you need it. The callbacks and other settings are listed under [Reconnecting](/transports/tcp#reconnecting) on the TCP page.
 
 ## TLS and Unix sockets
 
-Turn on TLS with `options`. `tls: true` trusts the usual public authorities. For a self-signed certificate, pass it as `ca`.
+TLS goes in `options`. `tls: true` trusts the usual public certificate authorities, and a self-signed certificate goes in as `ca`.
 
 ```ts twoslash
 import { Bootstrap, type Channel } from '@netifyjs/netify'
@@ -206,11 +206,11 @@ const channel = await new Bootstrap()
   .connect({ hostname: 'example.com', port: 443 })
 ```
 
-For a Unix socket, connect with a path: `.connect({ unix: '/tmp/game.sock' })`. [TCP](/transports/tcp#tls) covers both.
+For a Unix socket, connect with a path, like `.connect({ unix: '/tmp/game.sock' })`. Both are covered in more detail under [TLS](/transports/tcp#tls).
 
 ## UDP
 
-`DatagramBootstrap` connects a UDP socket to one server. Packets you write then go there without a recipient.
+`DatagramBootstrap` connects a UDP socket to one server, after which packets you write go there without naming a recipient.
 
 ```ts twoslash
 import {
@@ -226,7 +226,7 @@ const channel = await new DatagramBootstrap()
 channel.writeAndFlush(new DatagramPacket('ping'))
 ```
 
-Replies arrive in `channelRead` as `DatagramPacket`s. See [UDP](/transports/udp#a-client).
+Replies arrive in `channelRead` as `DatagramPacket`s (see the [UDP client](/transports/udp#a-client)).
 
 ## Reliable UDP
 
@@ -242,21 +242,31 @@ const { channel, peer } = await new ReliableBootstrap()
 peer.send(0, 'hello')
 ```
 
-[Reliable UDP](/transports/reliable#a-server-and-a-client) has the full client with a handler.
+A full client with a handler is on the [reliable UDP page](/transports/reliable#a-server-and-a-client).
 
 ## WebSocket
 
-`WebSocketBootstrap` is server only. In a browser, or for a quick script, use the built in `WebSocket`. Bun has one too.
+`WebSocketBootstrap` only does servers. In a browser or a quick script, use the built-in `WebSocket` (Bun has one too).
 
 ```ts
 const socket = new WebSocket('ws://localhost:8080/play')
 
-socket.onmessage = (message) => console.log(message.data)
-socket.onopen = () => socket.send('hello')
+socket.onmessage = (message: MessageEvent): void => {
+  console.log(message.data)
+}
+
+socket.onopen = (): void => {
+  socket.send('hello')
+}
 ```
 
-When you want a pipeline on the client, run the WebSocket codec on a `Bootstrap`. [WebSocket](/transports/websocket#a-client) shows the setup with `WebSocketClientProtocolHandler`.
+If you want a pipeline on the client, run the WebSocket codec on a `Bootstrap` with `WebSocketClientProtocolHandler`, as in the [WebSocket client](/transports/websocket#a-client) example.
 
 ## HTTP
 
-For calling an API, use `fetch`. Netify's `HttpClientCodec` covers HTTP inside your own protocol, and cases where you need control of the connection. [HTTP](/transports/http#a-client) has an example.
+To call an API, use `fetch`. Netify's `HttpClientCodec` makes sense for HTTP inside your own protocol or when you need control over the connection, and there's an [example](/transports/http#a-client) on the HTTP page.
+
+## Next
+
+- [Testing](/production/testing) a server with clients like these
+- [TCP](/transports/tcp), with every TLS and reconnect setting

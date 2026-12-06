@@ -77,7 +77,7 @@ const ROWS: readonly Row[] = [
     <div class="intro">
       <div>
         <p class="label">Netify and Netty</p>
-        <h2 class="title">Same model,<br />different runtime</h2>
+        <h2 class="title">What's different<br />from Netty</h2>
       </div>
       <div class="side">
         <p>
@@ -97,11 +97,11 @@ const ROWS: readonly Row[] = [
       <div class="corner"></div>
       <div class="column">
         <span class="name">Netty</span>
-        <span class="runtime">Java · JVM</span>
+        <span class="runtime">Java on the JVM</span>
       </div>
       <div class="column ours">
         <span class="name">Netify</span>
-        <span class="runtime">TypeScript · Bun</span>
+        <span class="runtime">TypeScript on Bun</span>
       </div>
 
       <div v-for="(row, index) in ROWS" :key="row.topic" class="line">

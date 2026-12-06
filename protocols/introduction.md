@@ -1,13 +1,17 @@
 ---
 title: Protocols
-description: 'Move an existing game server to Netify and keep its clients. Use a ready-made protocol for SmartFoxServer Pro, SmartFoxServer 2X or Photon, or write your own.'
+description: 'Run SmartFoxServer Pro, SmartFoxServer 2X or Photon clients against a Netify server, or write a wire protocol of your own.'
 ---
 
 # Protocols
 
-`@netifyjs/protocol` is a second package that sits on top of Netify. It's there for moving a game you already run. Your clients keep the bytes they send today, and the server behind them becomes a Netify pipeline.
+With `@netifyjs/protocol` you can run a game server that existing SmartFoxServer or Photon clients connect to unchanged, or build a protocol of your own from the same parts. If you'd like something running before you read any explanation, go to the [Quick start](/protocols/quickstart).
 
-There are two ways to use it. If your game runs on a server the package already speaks, start from that protocol and add your game logic. If it runs on something of your own, the same package has the parts for writing that protocol yourself.
+## What it's for
+
+Usually you've got a game whose clients are already in players' hands. They speak one particular wire format, and a replacement server has to match it byte for byte. The package does that for three well-known servers. The clients keep working, and the server behind them becomes a Netify pipeline written in TypeScript that you can test and change like any other code.
+
+You might also be designing a format of your own. The ready-made protocols are built from a handful of classes, and nothing stops you using the same classes for yours.
 
 ## Install
 
@@ -15,7 +19,7 @@ There are two ways to use it. If your game runs on a server the package already 
 bun add @netifyjs/netify @netifyjs/protocol
 ```
 
-It ships as TypeScript source, like Netify. The [TypeScript settings](/guide/installation#typescript-settings) are the same.
+Like Netify, it ships as TypeScript source and needs the same [TypeScript settings](/guide/installation#typescript-settings).
 
 ## What's in it
 
@@ -23,13 +27,13 @@ It ships as TypeScript source, like Netify. The [TypeScript settings](/guide/ins
 | --------------------------------- | ------------------------------------------------------------------- |
 | `@netifyjs/protocol`              | `Protocol`, `PacketCodec`, `FormatRegistry` and the dispatcher      |
 | `@netifyjs/protocol/smartfox/pro` | [SmartFoxServer Pro](/protocols/smartfox-pro), zones and BlueBox    |
-| `@netifyjs/protocol/smartfox/x2`  | [SmartFoxServer 2X](/protocols/smartfox-2x), with UDP and web       |
+| `@netifyjs/protocol/smartfox/x2`  | [SmartFoxServer 2X](/protocols/smartfox-2x), with UDP and WebSocket |
 | `@netifyjs/protocol/photon`       | [Photon](/protocols/photon), with its Name, Master and Game servers |
 | `@netifyjs/protocol/scale`        | [Running a protocol on several cores](/protocols/scaling)           |
 
 ## How the parts fit
 
-Every protocol has the same three parts. A `Protocol` knows the wire format. Its codec is a pipeline handler that turns bytes into packet objects and back. A `PacketDispatcher` sits after it and calls your methods, one per packet.
+All the protocols in the package are put together the same way. You build one `Protocol` for the whole server, and it knows the wire format. From it, each connection gets a codec: a pipeline handler that turns incoming bytes into packet objects and the packets you send back into bytes. Behind the codec sits a `PacketDispatcher`, which calls the method you wrote for whichever packet arrived.
 
 ```ts twoslash
 import { ServerBootstrap, type Channel } from '@netifyjs/netify'
@@ -55,9 +59,9 @@ await new ServerBootstrap()
   .bind({ port: 9339 })
 ```
 
-The codec and the dispatcher are ordinary handlers. Anything else Netify has goes in the same pipeline: an `IdleStateHandler` in front, TLS on the bootstrap, your own handlers after the dispatcher.
+Because the codec and the dispatcher are ordinary handlers, anything else in Netify fits around them. Put an `IdleStateHandler` in front to catch clients that went quiet, say, or turn on TLS in the bootstrap, or add handlers of your own after the dispatcher.
 
-Your game code is a class with decorated methods. Each one gets the session and a typed packet.
+Your game code goes in a class. Each method has a decorator naming the packet it handles, and it's called with the player's session and the packet, already typed.
 
 ```ts twoslash
 import { ServerBootstrap, type Channel } from '@netifyjs/netify'
@@ -83,12 +87,12 @@ class MoveHandler {
 dispatcher.add<MoveHandler>(new MoveHandler())
 ```
 
-`session.send` returns straight away. The reply goes out with everything else written during the read, in one write to the socket. A method can be `async` if it has to wait on something, and later packets from that client wait for it. [How it works](/guide/how-it-works#writing) has the details.
+`session.send` doesn't wait for the socket. The reply is queued and goes out in one write with everything else from the same read (the [write model](/guide/how-it-works#writing) has the details). If a method has to wait on a database or another service, make it `async`. Later packets from that client are held back until it finishes.
 
-The decorators are standard ones. You don't need `experimentalDecorators` or `reflect-metadata`.
+These are standard decorators. You don't need `experimentalDecorators` or `reflect-metadata`.
 
 ## Next
 
-- [Your own protocol](/protocols/custom) builds a small binary protocol from nothing.
-- [SmartFoxServer Pro](/protocols/smartfox-pro), [SmartFoxServer 2X](/protocols/smartfox-2x) and [Photon](/protocols/photon) cover the ready-made ones.
-- [Across cores](/protocols/scaling) shows how each of them runs under `Cluster`, shards and gateways.
+- [Quick start](/protocols/quickstart): a running server for each protocol, with a client connected
+- [Your own protocol](/protocols/custom): designing a binary protocol from scratch
+- [Clients](/protocols/clients): every way to connect to these servers, including bots for load tests

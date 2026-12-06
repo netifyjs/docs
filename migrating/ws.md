@@ -5,7 +5,7 @@ description: 'Port a ws WebSocket server to Netify on Bun. Connections, messages
 
 # From ws
 
-`ws` hands you a socket and some events. Netify's [`WebSocketBootstrap`](/transports/websocket) runs on Bun's native WebSocket server and gives each connection a pipeline. You get handler classes in place of callbacks, and native topics in place of a broadcast loop.
+`ws` hands you a socket and a handful of events. Netify's [`WebSocketBootstrap`](/transports/websocket) runs on Bun's native WebSocket server and gives each connection a pipeline. Your callbacks move into handler classes, and the loop you'd write to broadcast to every client turns into one publish to a topic.
 
 ## What maps to what
 
@@ -24,7 +24,7 @@ description: 'Port a ws WebSocket server to Netify on Bun. Connections, messages
 
 ## Echo with a broadcast
 
-The ws version:
+This `ws` server echoes each message back and tells everyone else about it:
 
 ```ts
 const wss = new WebSocketServer({ port: 8080, maxPayload: 64 * 1024 })
@@ -40,7 +40,7 @@ wss.on('connection', (ws) => {
 })
 ```
 
-The same server in Netify:
+In Netify it becomes:
 
 ```ts twoslash
 import {
@@ -96,13 +96,18 @@ await new WebSocketBootstrap()
   .bind({ port: 8080 })
 ```
 
-The loop over `wss.clients` becomes one `publish`. Bun sends it to every subscriber in native code, and `channel.publish` skips the sender.
+Each connection subscribes to the `everyone` topic once its handshake completes. The loop over `wss.clients` is gone. One `publish` goes to every subscriber except the sender, and Bun does the sending in native code.
 
 ## Things to know
 
 - Messages arrive as `TextWebSocketFrame` or `BinaryWebSocketFrame`, never as a raw `Buffer`.
-- Bun answers pings itself and pings idle sockets for you. To send one yourself, write a `PingWebSocketFrame`.
-- `WebSocketBootstrap` is server only. For a client, use Bun's built in `WebSocket`.
+- Bun answers pings and sends its own to idle sockets. To send a ping of your own, write a `PingWebSocketFrame`.
+- `WebSocketBootstrap` only does servers. For a client, use Bun's built-in `WebSocket`.
 - `ws` runs on Node. Netify needs Bun.
 
-[Slow clients](/transports/websocket#slow-clients) covers backpressure, which `ws` leaves to `bufferedAmount`.
+With `ws` you watch `bufferedAmount` and handle backpressure yourself. Netify's approach is described under [slow clients](/transports/websocket#slow-clients).
+
+## Next
+
+- [WebSocket](/transports/websocket), for rooms, the upgrade hook and the codec
+- [Handlers](/guide/handlers) has every handler callback

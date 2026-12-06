@@ -5,7 +5,7 @@ description: 'Replace a node:net TCP server with Netify on Bun. Data events, han
 
 # From node:net
 
-A `node:net` server gives you a `data` event with whatever came off the socket. That might be half a message or three of them, and you write the code that stitches them back together. Netify puts a [codec](/guide/codecs) in front of your handler, and the handler gets one whole message per call.
+A `node:net` server gives you a `data` event with whatever came off the socket. That might be half a message or three of them, and stitching them back together is your job. In Netify a [codec](/guide/codecs) sits in front of your handler and does it, so each call to your handler gets one whole message.
 
 ## What maps to what
 
@@ -25,7 +25,7 @@ A `node:net` server gives you a `data` event with whatever came off the socket. 
 
 ## A length prefixed server
 
-The usual `node:net` version, with a two byte length in front of each message:
+Say each message starts with a two byte length. The usual `node:net` server looks something like this:
 
 ```ts
 net
@@ -48,7 +48,7 @@ net
   .listen(9000)
 ```
 
-In Netify, `LengthFieldBasedFrameDecoder` does the buffering, and `LengthFieldPrepender` adds the length on the way out.
+In Netify, `LengthFieldBasedFrameDecoder` does the buffering and `LengthFieldPrepender` puts the length on everything you send.
 
 ```ts twoslash
 import {
@@ -127,17 +127,24 @@ await new ServerBootstrap()
   .bind({ port: 9000 })
 ```
 
-`maxFrameLength` matters. The hand written version above buffers forever if a client claims a 60 KB message and never sends it. The decoder rejects anything over the limit, sends a `DecoderError` to `exceptionCaught` and closes the connection.
+The hand-written version has no `maxFrameLength`. If a client claims a 60 KB message and never sends it, that server buffers forever. The decoder rejects anything over the limit, sends a `DecoderError` to `exceptionCaught` and closes the connection.
 
-Line based and delimited protocols work the same way with `LineBasedFrameDecoder` and `DelimiterBasedFrameDecoder`. [Your first server](/guide/first-server#lines-of-text) has a line example.
+`IdleStateHandler` replaces `socket.setTimeout`. After 30 seconds without a read it fires an event, and `MessageHandler` closes the connection when it gets one.
+
+For protocols split by lines or delimiters, swap in `LineBasedFrameDecoder` or `DelimiterBasedFrameDecoder`. There's a line example in [Your first server](/guide/first-server#lines-of-text).
 
 ## Clients
 
-`Bootstrap` builds client connections with the same pipelines. For a client that comes back after the server restarts, `ReconnectingClient` retries with backoff. [TCP](/transports/tcp) covers both.
+`Bootstrap` builds client connections with the same pipelines. If a client has to come back after the server restarts, `ReconnectingClient` keeps retrying with a growing delay. Both are on the [TCP](/transports/tcp) page.
 
 ## Things to know
 
-- Netify runs on Bun, on `Bun.listen` and `Bun.connect`. It doesn't run on Node.
-- TLS goes in the bootstrap's `options`, with no separate `tls` module. [TCP](/transports/tcp) shows the settings.
+- Netify runs on Bun, on top of `Bun.listen` and `Bun.connect`. It doesn't run on Node.
+- TLS goes in the bootstrap's `options`. There's no separate `tls` module, and the settings are listed under [TCP](/transports/tcp).
 - Unix sockets use the same bootstraps with a `unix` path.
-- `channel.pauseReads()` and `resumeReads()` stand in for `pause()` and `resume()`. Calls are counted, and reads start again once every pause has been resumed. [Handlers](/guide/handlers#async-work) shows how to hold reads around async work.
+- `channel.pauseReads()` and `resumeReads()` take the place of `pause()` and `resume()`. Calls are counted, so reads only start again once every pause has a matching resume. Use them to [hold reads around async work](/guide/handlers#async-work).
+
+## Next
+
+- [Your first server](/guide/first-server), a Netify server from scratch
+- [Codecs](/guide/codecs) for the other frame decoders

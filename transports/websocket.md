@@ -5,9 +5,18 @@ description: "Run a WebSocket server on Bun's native WebSocket with Netify handl
 
 # WebSocket
 
-There are two ways to run WebSockets. `WebSocketBootstrap` sits on `Bun.serve` and lets Bun do the protocol work natively. The WebSocket codec does it in JavaScript inside a normal TCP pipeline, the way Netty does.
+Pick WebSocket when your players connect from a browser. Browsers can't open raw TCP or UDP sockets, but every one of them speaks WebSocket, and it gives you the same kind of two-way, ordered connection as [TCP](/transports/tcp). Native clients can use it too, and then one server covers both.
 
-Start with `WebSocketBootstrap`. On echo the two are close. Room broadcasts are about 20 times faster because Bun fans them out itself. You'll want the codec for a WebSocket client, a handler below the framing, or sharing a port with an existing HTTP pipeline.
+Netify gives you two ways to run it:
+
+|                            | `WebSocketBootstrap`                                   | The WebSocket codec                              |
+| -------------------------- | ------------------------------------------------------ | ------------------------------------------------ |
+| Runs on                    | `Bun.serve`, with Bun doing the protocol work natively | A normal TCP pipeline, in JavaScript, like Netty |
+| Room broadcasts            | About 20 times faster, because Bun sends them itself   | Your code sends to each channel                  |
+| Server or client           | Server only                                            | Both                                             |
+| Handlers below the framing | No                                                     | Yes                                              |
+
+For a plain echo the two are about as fast as each other, but once you have rooms Bun's broadcasts make a big difference, and `WebSocketBootstrap` is the better default. The codec fits when you need a WebSocket client, a handler that sees the raw frames, or one port shared with an existing HTTP pipeline.
 
 ## The native server
 
@@ -47,15 +56,17 @@ const server = await new WebSocketBootstrap()
 console.log(`ws://localhost:${String(server.port)}/play`)
 ```
 
-Bun has already handled the upgrade, framing and pings, and your handlers get whole messages as `TextWebSocketFrame` or `BinaryWebSocketFrame`. For text, write a string or a text frame. For binary, write a `Uint8Array`, a `ByteBuf` or a binary frame.
+By the time a message reaches your handlers, Bun has already dealt with the HTTP upgrade, the framing and the pings. Each message arrives whole, as a `TextWebSocketFrame` or a `BinaryWebSocketFrame`. To send text, write a string or a text frame. To send binary, write a `Uint8Array`, a `ByteBuf` or a binary frame.
 
-Set `path`, and lower `maxPayloadLength` from its 1 MiB default to your largest expected message. The other settings are in [`WebSocketBootstrapOptions`](/reference/options#websocketbootstrapoptions).
+Set `path`, and lower `maxPayloadLength` from its 1 MiB default to the size of your largest message. The other settings are listed in [`WebSocketBootstrapOptions`](/reference/options#websocketbootstrapoptions).
 
-A channel reuses one `BinaryWebSocketFrame` for all its binary messages. After `channelRead` returns, the next one arrives in the same object with new content. To keep a message, call `retain()` on its `content` and the channel switches to a fresh frame. `pooled: false` turns reuse off. See [Pooled frames](/guide/bytebuf#pooled-frames).
+::: warning
+A channel reuses one `BinaryWebSocketFrame` for all its binary messages. Once `channelRead` returns, the next message arrives in that same object with new content. To keep a message, call `retain()` on its `content` and the channel will switch to a fresh frame. You can also turn reuse off with `pooled: false` (see [pooled frames](/guide/bytebuf#pooled-frames)).
+:::
 
 ### Checking a client before it gets in
 
-The `upgrade` hook sees the HTTP request before Bun creates the socket. Turn a client away here and it never gets a channel, so unauthenticated connections don't reach your pipeline.
+You'll usually want to know who a player is before they connect. The `upgrade` hook sees the HTTP request before Bun creates the socket, and a client you turn away here never gets a channel or reaches your pipeline.
 
 ```ts twoslash
 import {
@@ -118,13 +129,13 @@ await new WebSocketBootstrap()
   .bind({ port: 8080 })
 ```
 
-Whatever you return as `data` ends up on `channel.data`. The hook can be async. If it throws, the client gets a 500, and a refusal without a `status` gets a 403. Set `maxConnections` and `maxConnectionsPerAddress` on a public server. Requests past them get a 503 or a 429 before the hook runs.
+Whatever you return as `data` ends up on `channel.data`, where your handlers can read it. The hook can be async. If it throws, the client gets a 500, and a refusal without a `status` gets a 403. On a public server, set `maxConnections` and `maxConnectionsPerAddress` too. Requests over those limits get a 503 or a 429 before the hook even runs.
 
-`WebSocketHandshakeComplete` fires once the socket is open and your setup has run. It carries the `uri`, the request `headers` and the agreed `subprotocol`. The codec fires the same event, and handlers that wait for it work on both servers.
+`WebSocketHandshakeComplete` fires once the socket is open and your setup has run. It carries the `uri`, the request `headers` and the agreed `subprotocol`. The codec fires the same event, and a handler that waits for it works on both kinds of server.
 
 ### Rooms
 
-Rooms are Bun's pub/sub topics. A channel joins with `subscribe`, and one `publish` reaches every subscriber natively.
+Rooms are built on Bun's pub/sub topics. A channel joins a room with `subscribe`, and a single `publish` reaches everyone subscribed, with Bun doing the sending natively.
 
 ```ts twoslash
 import {
@@ -181,40 +192,42 @@ setInterval((): void => {
 }, 5000)
 ```
 
-`channel.publish` skips the sender. `server.publish` reaches everyone. Published messages skip the pipelines on both sides, so your encoders won't run on them. Publish a string or bytes you've already encoded. Closed channels leave their topics on their own.
+`channel.publish` reaches everyone in the room except the sender, while `server.publish` reaches everyone. Published messages skip the pipeline on both sides. Your encoders won't run on them, so publish a string or bytes you've already encoded. A channel that closes leaves its topics automatically.
 
 ### Sending outside a message
 
-Writes you flush while handling a client's message go to Bun when that read ends. Writes you flush any other time, like from a game tick, are collected and sent together at the end of that turn of the event loop. Eight updates to one client cost one system call that way. On the fan-out benchmark it took per client writes from about 150,000 to about 700,000 deliveries a second.
+Writes you flush while handling a client's message go to Bun when that read ends. Writes you flush at any other time, like from a game tick, are collected and sent together at the end of that turn of the event loop. If you send eight updates to one client in a tick, they cost a single system call. On the fan-out benchmark, this took writes to each client from about 150,000 to about 700,000 deliveries a second.
 
-Bun gets a `Uint8Array` you write as it is, without a copy. Leave it alone once written. Pooled buffers are copied if they're still waiting once the read ends. A publish sends anything already flushed first, and a client gets your writes and publishes in the order you made them.
+Bun gets a `Uint8Array` you write as it is, without a copy. Leave it alone once it's written. Pooled buffers are copied if they're still waiting when the read ends. A publish sends anything you've already flushed first, and a client always gets your writes and publishes in the order you made them.
 
 ### Slow clients
 
-If a client reads slowly, Bun's buffer for that socket grows past `backpressureLimit` (16 MiB by default). Netify then holds further sends in the channel, in order, and hands them to Bun as the socket drains. While that's happening `channel.isWritable` is false and `channelWritabilityChanged` fires, as on [TCP](/transports/tcp). A handler can hold off sending with `await channel.writable()`. See [Backpressure](/guide/how-it-works#backpressure).
+A client on a bad connection may read more slowly than you send. When that happens, Bun's buffer for the socket grows, and once it passes `backpressureLimit` (16 MiB by default) Netify starts holding further sends in the channel, in order, handing them to Bun as the socket drains. Holding back like this is called [backpressure](/guide/how-it-works#backpressure). While it's happening `channel.isWritable` is false and `channelWritabilityChanged` fires, the same as on [TCP](/transports/tcp), and a handler can wait with `await channel.writable()`.
 
-Publishes to a slow client join the same queue, behind the writes already waiting. Its topics come off Bun's native fan-out until it catches up, then go back.
+Publishes to a slow client join the same queue, behind the writes already waiting. Its topics come off Bun's native fan-out until it catches up, then go back on.
 
-Everything waiting counts towards `maxPendingBytes` in `childOptions`, 4 MiB by default. A send past it fails the channel with `QueueFullError` and closes it. To drop slow clients as soon as Bun's buffer fills, set `closeOnBackpressureLimit`.
+Everything waiting counts towards `maxPendingBytes` in `childOptions`, which is 4 MiB by default. A send that goes past it fails the channel with `QueueFullError` and closes it. If you'd rather drop slow clients as soon as Bun's buffer fills, set `closeOnBackpressureLimit`.
 
-`channel.close()` stops reading, sends what's queued, then closes with code 1000. A client that won't take the rest within `closeTimeout` (5 seconds by default, in `childOptions`) gets its socket cut. `server.close()` closes every channel that way. `server.shutdownGracefully(timeout)` fires a `ShutdownEvent` on each channel first and gives them until the timeout to finish. See [Closing](/guide/how-it-works#closing).
+### Closing
+
+`channel.close()` stops reading, sends what's queued, then closes with code 1000. If the client won't take the rest within `closeTimeout` (5 seconds by default, in `childOptions`), its socket is cut. `server.close()` closes every channel this way. `server.shutdownGracefully(timeout)` first fires a `ShutdownEvent` on each channel and gives them until the timeout to finish, which [Shut down cleanly](/recipes/shutdown) builds on. The full close sequence is under [closing](/guide/how-it-works#closing).
 
 ### What Bun handles for you
 
-Bun owns the socket, and a few things differ from Netty because of it:
+Because Bun owns the socket, a few things work differently from Netty:
 
 - The pipeline starts at whole messages. Nothing sits below the framing, and you'll never see a `ContinuationWebSocketFrame`.
 - Bun answers pings itself. `controlFrames: true` only lets you see them.
 - `pauseReads()` pauses the socket in Bun, and the client is held back until you resume.
 - `remotePort` is always 0 because Bun doesn't expose it.
 
-Prefer writing strings to `TextWebSocketFrame`s. Bun's `sendText` takes a string and the frame holds bytes, which costs a decode.
+Write strings rather than `TextWebSocketFrame`s where you can. Bun's `sendText` takes a string and a frame holds bytes, which costs a decode.
 
-`WebSocketBootstrap` is server only. For a client, use Bun's built in `WebSocket` or the codec below.
+`WebSocketBootstrap` only runs servers. For a client, use Bun's built-in `WebSocket` or the codec below.
 
 ## The WebSocket codec
 
-The codec runs on a `ServerBootstrap`. The pipeline starts out speaking HTTP. When an upgrade request comes in, the protocol handler does the handshake and swaps the HTTP handlers for frame codecs.
+The codec runs on an ordinary `ServerBootstrap`. Each connection's pipeline starts out speaking HTTP. When an upgrade request comes in, the protocol handler does the WebSocket handshake and swaps the HTTP handlers for frame codecs (the handlers that turn bytes into frames and back).
 
 ```ts twoslash
 import {
@@ -266,15 +279,15 @@ await new ServerBootstrap()
   .bind({ port: 8080 })
 ```
 
-Other paths carry on down the pipeline as plain HTTP, which lets one port serve both. After the upgrade, the protocol handler answers pings and close frames, closes with 1007 on bad UTF-8, and your handlers get text, binary and continuation frames. A frame over `maxFramePayloadLength` closes the connection with code 1009.
+Requests for other paths carry on down the pipeline as plain HTTP, and one port can serve both. After the upgrade, the protocol handler answers pings and close frames and closes the connection with code 1007 if text isn't valid UTF-8. Your handlers get text, binary and continuation frames, and any frame bigger than `maxFramePayloadLength` closes the connection with code 1009.
 
-Fragmented messages aren't joined for you. If a client splits one, the first frame has `finalFragment` false, followed by `ContinuationWebSocketFrame`s until one has it set.
+A client is allowed to split one message across several frames, and the codec doesn't join them back up. When that happens, the first frame has `finalFragment` set to false, and `ContinuationWebSocketFrame`s follow until one has it set to true.
 
 ### Decoding without a copy
 
-Set `inPlace: true` on `WebSocketServerProtocolHandler`, `WebSocketClientProtocolHandler` or `WebSocketFrameDecoder` to skip the copy per frame. The decoder unmasks in the read buffer and hands out slices of it. Frames decode the same either way. It's about 15% faster per frame at 64 bytes and 35 to 45% faster from 1 KiB up.
+By default the decoder copies each frame out of the read buffer. Set `inPlace: true` on `WebSocketServerProtocolHandler`, `WebSocketClientProtocolHandler` or `WebSocketFrameDecoder` and it unmasks the data where it is and hands out slices of the read buffer instead. Frames decode the same either way, and it's about 15% faster per frame at 64 bytes and 35 to 45% faster from 1 KiB up.
 
-A frame you keep holds its whole read in memory, and its content can't grow. Copy the bytes out if you keep frames for long or want to append to them. It's off by default.
+With `inPlace` on, a frame you keep holds its whole read in memory, and its content can't grow. If you hold on to frames for long, or want to append to them, copy the bytes out.
 
 ### A client
 
@@ -342,6 +355,13 @@ await new Bootstrap()
   .connect({ hostname: '127.0.0.1', port: 8080 })
 ```
 
-Two things catch people out. First, the URL only builds the upgrade request. It doesn't pick the host or turn on TLS. Connect the bootstrap to the right address yourself, and set `tls` for a `wss` server. Second, you can't send anything before `WebSocketHandshakeComplete`, because the frame codecs only join the pipeline then.
+::: warning
+The URL only builds the upgrade request. It doesn't choose the host or turn on TLS, so connect the bootstrap to the right address yourself and set `tls` for a `wss` server. You also can't send anything before `WebSocketHandshakeComplete`, because the frame codecs only join the pipeline at that point.
+:::
 
-For auth headers or subprotocols, pass an options object instead of the URL. The protocol handlers and frame classes are in the [API](/reference/api#websocket-codecs), and their options are in [`WebSocketClientOptions`](/reference/options#websocketclientoptions).
+For auth headers or subprotocols, pass an options object in place of the URL. The protocol handlers and frame classes are in the [API reference](/reference/api#websocket-codecs), and their options are under [`WebSocketClientOptions`](/reference/options#websocketclientoptions).
+
+## Next
+
+- [A browser client](/tutorial/browser) to connect from a web page
+- [Rooms and broadcasts](/recipes/rooms)

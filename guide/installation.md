@@ -5,18 +5,20 @@ description: 'Install Netify with bun add and set up TypeScript. It needs Bun 1.
 
 # Installation
 
+You need the package, a TypeScript config Bun is happy with, and a tiny server that logs connections to prove it all works.
+
 ```sh
 bun add @netifyjs/netify
 bun add -d @types/bun typescript
 ```
 
-You'll need Bun 1.2.0 or newer. Netify has no runtime dependencies. For the MessagePack or Protobuf codecs, install `msgpackr` or `protobufjs` yourself and pass in the packer or message type.
+Bun 1.2.0 or newer is required, and there are no runtime dependencies. The MessagePack and Protobuf codecs each lean on a library, so if you want them later, install `msgpackr` or `protobufjs` yourself and hand Netify the packer or message type.
 
-It ships as TypeScript source with no build output. Bun runs it directly and your type checker compiles it with your own files.
+There's no build output in the package, only TypeScript source. Bun runs it as is and your type checker compiles it alongside your own files.
 
 ## TypeScript settings
 
-Netify uses this config itself. Start from it.
+Netify uses this config itself. It's a sensible starting point.
 
 ::: code-group
 
@@ -43,7 +45,7 @@ Netify uses this config itself. Start from it.
 
 :::
 
-With your own config, keep `allowImportingTsExtensions` and `noEmit`, since Netify's imports end in `.ts`. Keep `types: ["bun"]` too, for Bun's socket types. The rest is taste, but `noImplicitOverride` is worth having. It makes you write `override`, which turns a misspelt `channelRaed` into a compile error. Without it the method never runs and nothing tells you.
+If you'd rather keep your own config, three of these settings matter. Netify's imports end in `.ts`, which needs `allowImportingTsExtensions` and `noEmit`, and `types: ["bun"]` brings in Bun's socket types. Everything else is your call. Do turn on `noImplicitOverride`, though. It makes you write `override` on handler methods, and a misspelt `channelRaed` then fails to compile instead of silently never running.
 
 ::: warning
 Leave `noUnusedParameters` off. With it on, `tsc` reports errors inside Netify's own source.
@@ -69,9 +71,15 @@ console.log(`Listening on ${String(server.port)}`)
 
 :::
 
+Start the server, then connect to it from a second terminal with `nc`:
+
 ```sh
 bun server.ts
 nc localhost 9000
 ```
 
-You'll see a line per connection. Typing into `nc` does nothing yet because the pipeline is empty. [Your first server](./first-server) adds a handler that answers.
+Each connection prints a line. Typing into `nc` does nothing yet, since nothing on the server reads it.
+
+## Next
+
+- [Your first server](/guide/first-server) adds a handler that answers

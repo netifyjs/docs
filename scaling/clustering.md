@@ -5,7 +5,7 @@ description: 'Run a Netify server on every CPU core with Cluster. The processes 
 
 # Clustering
 
-A Bun process runs your JavaScript on one core. `Cluster` starts your server script several times, one process per core by default, and they all listen on the same port.
+A Bun process runs your JavaScript on a single CPU core, however many the machine has. Once one core can't keep up with your players, `Cluster` lets you use the others. It starts your server script several times, one process per core by default, and all of them listen on the same port.
 
 ::: code-group
 
@@ -68,21 +68,25 @@ console.log(
 
 :::
 
-Run `bun cluster.ts`. The parent only starts and stops processes. The server is a normal Netify server with one change: it binds with `reusePort: true`. Leave that out and the first worker gets the port while the rest fail to bind. `WebSocketBootstrap` takes the same option.
+Start it with `bun cluster.ts`. The parent process does nothing except start and stop the workers. Each worker runs `server.ts`, a normal Netify server with one change. It binds with `reusePort: true` so several processes can listen on the same port. Without it, the first worker gets the port and every other one fails to bind. `WebSocketBootstrap` takes the same option.
 
-A worker can read its index from `Cluster.workerId` and the total from `Cluster.workerCount`. Both are null when you run `server.ts` on its own, which means the same file works locally and in production. The index is handy for tagging log lines, or for picking a single worker to run a scheduled job. The other options are under [`ClusterOptions`](/reference/options#clusteroptions).
+Inside a worker, `Cluster.workerId` gives its index and `Cluster.workerCount` gives the total. Both are null when you run `server.ts` without the cluster, and the same file works on your machine and in production. The index is handy for tagging log lines, or for picking one worker to run a scheduled job. The other settings are under [`ClusterOptions`](/reference/options#clusteroptions).
 
 ## Restarts
 
-If a worker dies, the cluster starts a new one with the same index, whatever the exit code. `stop` switches that off first, which is why nothing comes back afterwards.
+When a worker dies, whatever the exit code, the cluster starts a new one with the same index. Calling `stop` turns that off first, and nothing comes back after it.
 
-The first crash brings the worker back straight away. If it keeps dying before it gets going, like when its port is taken, the cluster waits between tries. It starts at 250 ms and doubles up to 10 s. The wait resets once a worker has stayed up for a second after calling `Cluster.ready()`, or for ten seconds if it never calls it. A worker that calls `ready` and crashes straight after still gets the wait. [`WorkerGroup`](/scaling/workers) uses the same backoff, which lives in `RestartPolicy`.
+The first crash brings the worker back straight away. If it keeps dying before it gets going, say because its port is taken, the cluster waits between tries, starting at 250 ms and doubling up to 10 s. The wait goes back to zero once a worker has stayed up for a second after calling `Cluster.ready()`, or for ten seconds if it never calls it. A worker that calls `ready` and then crashes straight away still has to wait. [`WorkerGroup`](/scaling/workers) restarts threads the same way, and the logic for both lives in `RestartPolicy`.
 
-While you're developing, `restart: false` shows you the first error without the repeats.
+While you're developing, set `restart: false` and you'll see the first error once rather than over and over.
 
 ## Stopping without dropping players
 
-`stop` sends each worker `SIGTERM`, then kills any still running after `stopTimeout` (10 seconds by default). Workers hear about it through `Cluster.onStop`. From there, `shutdownGracefully` stops taking connections and fires a `ShutdownEvent` on every channel. Anything still open when time runs out gets closed.
+`stop` sends each worker `SIGTERM`, then kills any that are still running after `stopTimeout` (10 seconds by default). A worker finds out through `Cluster.onStop`, and that's the place to call `shutdownGracefully`. It stops taking new connections and fires a `ShutdownEvent` on every channel, which gives your handlers a chance to warn players. Anything still open when the time runs out gets closed.
+
+::: warning
+`Cluster.onStop` only listens for `SIGTERM`. Pressing Ctrl+C in the terminal sends `SIGINT` to the workers too, and they exit straight away without the graceful step.
+:::
 
 ```ts twoslash
 import {
@@ -129,11 +133,11 @@ Cluster.ready()
 Cluster.onStop((): Promise<void> => server.shutdownGracefully(8000))
 ```
 
-`close` sends whatever is queued before it ends the socket, and the warning goes out first. Keep the graceful timeout below `stopTimeout`, or the parent kills the worker before it's done. If the callback throws or rejects, the worker logs `Stop callback failed` and exits with code 1. `WebSocketServer` has the same `shutdownGracefully`.
+Because `close` sends whatever is queued before it ends the socket, the warning reaches the player first. Keep the graceful timeout below `stopTimeout`, or the parent will kill the worker before it's done. If the callback throws or rejects, the worker logs `Stop callback failed` and exits with code 1. `WebSocketServer` has the same `shutdownGracefully`. The full steps are in [Shut down cleanly](/recipes/shutdown).
 
 ## Deploying new code
 
-`reload` swaps the workers one at a time. By default it starts the new worker, waits for it to call `Cluster.ready()`, then stops the old one. That way the shared port always has someone listening.
+`reload` swaps the workers for fresh ones running your new code, one at a time. By default it starts the new worker, waits for it to call `Cluster.ready()`, and only then stops the old one. The shared port never goes without a listener.
 
 ```ts
 process.on('SIGHUP', (): void => {
@@ -143,23 +147,23 @@ process.on('SIGHUP', (): void => {
 })
 ```
 
-If each worker has its own port, as with [sharding](/scaling/sharding) or UDP, the new worker can't bind until the old one is gone. Pass `'stop-first'` there. Players on that worker reconnect and the other workers carry on.
+When each worker has its own port, as with [sharding](/scaling/sharding) or UDP, the new worker can't bind until the old one has gone. Pass `'stop-first'` in that case. Players on the worker being replaced reconnect, and the other workers carry on as normal.
 
-If a new worker crashes, or doesn't call `Cluster.ready()` within `readyTimeout` (10 seconds by default), `reload` stops and rejects with `Worker is not ready`. With the default order the old worker is still running and the other slots aren't touched. A bad build leaves you where you started. With `'stop-first'` the old worker's already gone, and the normal restarts keep trying that slot. `reload` needs your workers to call `Cluster.ready()`.
+`reload` relies on your workers calling `Cluster.ready()`. If a new worker crashes, or doesn't call it within `readyTimeout` (10 seconds by default), `reload` stops and rejects with `Worker is not ready`. In the default order the old worker is still running and the other slots haven't been touched, so a bad build leaves you where you started. With `'stop-first'` the old worker has already gone, and the usual restarts keep trying that slot.
 
-Calling `reload` while one's running rejects with `Cluster is reloading`. Calling `stop` mid-reload makes it reject with `Cluster is not running`.
+Calling `reload` while another reload is running rejects with `Cluster is reloading`, and calling `stop` in the middle of one makes it reject with `Cluster is not running`.
 
-`cluster.whenReady()` waits for every worker the same way, which is handy in a start script. `cluster.stats` tells you how many workers are alive and how many restarts there have been.
+In a start script, `cluster.whenReady()` waits until every worker has called `ready`. `cluster.stats` tells you how many workers are alive and how many restarts there have been. To run all this on a real host, see [Deploying](/production/deploying).
 
 ## Workers share nothing
 
-The kernel picks which worker accepts a connection, and the connection stays on that worker for life. Workers are separate processes. A `ChannelGroup`, channel attribute or room in one knows nothing about the others.
+The kernel decides which worker accepts each connection, and the connection stays on that worker until it closes. Because workers are separate processes, a `ChannelGroup`, a channel attribute or a room in one of them knows nothing about the others.
 
-Games usually put everyone who interacts on the same worker. Give each worker its own port and have the lobby tell clients where to connect. When workers need to message each other, use [`ShardLink`](/scaling/sharding).
+Games usually want everyone who plays together on the same worker. To get that, give each worker its own port and have the lobby tell players where to connect. When workers need to send messages to each other, use [`ShardLink`](/scaling/sharding).
 
 ## UDP on several cores
 
-Bun's UDP socket can't share a port between processes. Each worker binds its own, and clients either pick one from the list or get one from the lobby.
+Bun's UDP sockets can't share a port between processes, so each worker binds its own. Clients then either pick one from a list or get told which one to use by the lobby.
 
 ```ts twoslash
 import {
@@ -175,8 +179,13 @@ await new DatagramBootstrap()
 Cluster.ready()
 ```
 
-Reliable UDP works the same. Restart these workers with `reload('stop-first')`.
+Reliable UDP works the same way. Restart these workers with `reload('stop-first')`.
 
 ## When to use it
 
-`Cluster` helps once one core can't keep up and your workers don't need to share memory. On the test machine, 4 processes gave about 3.4 times the length framed throughput of one. The full numbers are on [Performance](/scaling/performance#across-cores). If workers do need shared state, [`WorkerGroup`](/scaling/workers#workergroup) runs the same layout as threads in one process. It came in level.
+`Cluster` is a good fit once one core can't keep up and your workers don't need to share memory. On the test machine, 4 processes handled about 3.4 times as much length-framed traffic as one (the full numbers are under [Performance](/scaling/performance#across-cores)). If your workers do need shared state, [`WorkerGroup`](/scaling/workers#workergroup) runs the same layout as threads inside one process, and it performed about the same.
+
+## Next
+
+- [Sharding](/scaling/sharding) to send messages between workers
+- [Deploying](/production/deploying)

@@ -4,11 +4,15 @@ import { type DefaultTheme } from 'vitepress'
  * The links along the top
  */
 export const NAV: DefaultTheme.NavItem[] = [
-  { text: 'Guide', link: '/guide/introduction' },
-  { text: 'Transports', link: '/transports/tcp' },
-  { text: 'Scaling', link: '/scaling/games' },
-  { text: 'Protocols', link: '/protocols/introduction' },
-  { text: 'Reference', link: '/reference/api' },
+  { text: 'Guide', link: '/guide/introduction', activeMatch: '^/guide/' },
+  { text: 'Tutorial', link: '/tutorial/', activeMatch: '^/tutorial/' },
+  {
+    text: 'Protocols',
+    link: '/protocols/introduction',
+    activeMatch: '^/protocols/',
+  },
+  { text: 'Scaling', link: '/scaling/games', activeMatch: '^/scaling/' },
+  { text: 'Reference', link: '/reference/api', activeMatch: '^/reference/' },
 ]
 
 /**
@@ -17,25 +21,51 @@ export const NAV: DefaultTheme.NavItem[] = [
 export const SIDEBAR: DefaultTheme.Sidebar = [
   {
     text: 'Getting started',
+    collapsed: false,
     items: [
       { text: 'Introduction', link: '/guide/introduction' },
       { text: 'Installation', link: '/guide/installation' },
       { text: 'Your first server', link: '/guide/first-server' },
-      { text: 'Clients', link: '/guide/clients' },
       { text: 'How it works', link: '/guide/how-it-works' },
     ],
   },
   {
+    text: 'Tutorial',
+    collapsed: false,
+    items: [
+      { text: 'Overview', link: '/tutorial/' },
+      { text: 'A chat server', link: '/tutorial/chat' },
+      { text: 'Logins and rooms', link: '/tutorial/rooms' },
+      { text: 'A game loop', link: '/tutorial/game' },
+      { text: 'A browser client', link: '/tutorial/browser' },
+    ],
+  },
+  {
     text: 'Building blocks',
+    collapsed: true,
     items: [
       { text: 'Handlers', link: '/guide/handlers' },
       { text: 'Pipelines', link: '/guide/pipeline' },
       { text: 'ByteBuf', link: '/guide/bytebuf' },
       { text: 'Codecs', link: '/guide/codecs' },
+      { text: 'Clients', link: '/guide/clients' },
+    ],
+  },
+  {
+    text: 'How to',
+    collapsed: true,
+    items: [
+      { text: 'Send JSON messages', link: '/recipes/json' },
+      { text: 'Log players in', link: '/recipes/logins' },
+      { text: 'Rooms and broadcasts', link: '/recipes/rooms' },
+      { text: 'Spot dead connections', link: '/recipes/heartbeats' },
+      { text: 'Rate limits', link: '/recipes/limits' },
+      { text: 'Shut down cleanly', link: '/recipes/shutdown' },
     ],
   },
   {
     text: 'Transports',
+    collapsed: true,
     items: [
       { text: 'TCP', link: '/transports/tcp' },
       { text: 'UDP', link: '/transports/udp' },
@@ -45,23 +75,13 @@ export const SIDEBAR: DefaultTheme.Sidebar = [
     ],
   },
   {
-    text: 'Scaling',
-    items: [
-      { text: 'Game servers', link: '/scaling/games' },
-      { text: 'Clustering', link: '/scaling/clustering' },
-      { text: 'Sharding', link: '/scaling/sharding' },
-      { text: 'Worker threads', link: '/scaling/workers' },
-      { text: 'Safety limits', link: '/scaling/safety' },
-      { text: 'Metrics', link: '/scaling/metrics' },
-      { text: 'Performance', link: '/scaling/performance' },
-      { text: 'Making a server fast', link: '/scaling/tuning' },
-    ],
-  },
-  {
     text: 'Protocols',
+    collapsed: true,
     items: [
       { text: 'Introduction', link: '/protocols/introduction' },
+      { text: 'Quick start', link: '/protocols/quickstart' },
       { text: 'Your own protocol', link: '/protocols/custom' },
+      { text: 'Clients', link: '/protocols/clients' },
       { text: 'SmartFoxServer Pro', link: '/protocols/smartfox-pro' },
       { text: 'SmartFoxServer 2X', link: '/protocols/smartfox-2x' },
       { text: 'Photon', link: '/protocols/photon' },
@@ -70,7 +90,32 @@ export const SIDEBAR: DefaultTheme.Sidebar = [
     ],
   },
   {
+    text: 'Scaling',
+    collapsed: true,
+    items: [
+      { text: 'Game servers', link: '/scaling/games' },
+      { text: 'Clustering', link: '/scaling/clustering' },
+      { text: 'Sharding', link: '/scaling/sharding' },
+      { text: 'Worker threads', link: '/scaling/workers' },
+      { text: 'Metrics', link: '/scaling/metrics' },
+      { text: 'Performance', link: '/scaling/performance' },
+      { text: 'Making a server fast', link: '/scaling/tuning' },
+    ],
+  },
+  {
+    text: 'Going live',
+    collapsed: true,
+    items: [
+      { text: 'Testing', link: '/production/testing' },
+      { text: 'Deploying', link: '/production/deploying' },
+      { text: 'Safety limits', link: '/scaling/safety' },
+      { text: 'Troubleshooting', link: '/help/troubleshooting' },
+      { text: 'FAQ', link: '/help/faq' },
+    ],
+  },
+  {
     text: 'Migrating',
+    collapsed: true,
     items: [
       { text: 'From Netty', link: '/migrating/netty' },
       { text: 'From Socket.IO', link: '/migrating/socketio' },
@@ -80,6 +125,7 @@ export const SIDEBAR: DefaultTheme.Sidebar = [
   },
   {
     text: 'Reference',
+    collapsed: true,
     items: [
       { text: 'API', link: '/reference/api' },
       { text: 'Options', link: '/reference/options' },

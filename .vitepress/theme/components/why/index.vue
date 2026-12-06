@@ -7,7 +7,7 @@ import Terminal from '#theme/components/terminal/index.vue'
     <div class="principle">
       <div class="intro">
         <p class="label">Why Netify</p>
-        <h2 class="title">Less code between<br />the socket and your game</h2>
+        <h2 class="title">Framing built in, and one<br />handler for every transport</h2>
       </div>
       <div class="body">
         <div class="copy">

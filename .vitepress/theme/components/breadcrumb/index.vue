@@ -1,22 +1,6 @@
 <script lang="ts" setup>
-import { ChevronRight } from 'lucide-vue-next'
-import { type DefaultTheme, useData, withBase } from 'vitepress'
+import { type DefaultTheme, useData } from 'vitepress'
 import { computed } from 'vue'
-
-/**
- * One step in the trail
- */
-type Crumb = {
-  /**
-   * What it says
-   */
-  readonly text: string
-
-  /**
-   * Where it goes, or null for the current page
-   */
-  readonly link: string | null
-}
 
 /**
  * The page and theme data
@@ -24,68 +8,46 @@ type Crumb = {
 const data = useData<DefaultTheme.Config>()
 
 /**
- * The group and page the reader is on
+ * A path without its trailing index or slash
+ * @param link where it points
  */
-const crumbs = computed<readonly Crumb[]>(() => {
-  const path = `/${data.page.value.relativePath.replace(/\.md$/, '')}`
+const normalise = (link: string): string =>
+  link.replace(/(^|\/)index$/, '$1').replace(/\/$/, '')
+
+/**
+ * Sidebar group the page sits in, or null
+ */
+const group = computed<string | null>(() => {
+  const path = normalise(
+    `/${data.page.value.relativePath.replace(/\.md$/, '')}`,
+  )
   const sidebar = data.theme.value.sidebar
   const groups = Array.isArray(sidebar) ? sidebar : []
 
-  for (const group of groups) {
-    const items = group.items ?? []
-    const page = items.find((item) => item.link === path)
-    if (page === undefined) continue
-    return [
-      { text: group.text ?? '', link: items[0]?.link ?? null },
-      { text: page.text ?? '', link: null },
-    ]
+  for (const entry of groups) {
+    const items = entry.items ?? []
+    const found = items.some(
+      (item: DefaultTheme.SidebarItem): boolean =>
+        item.link !== undefined && normalise(item.link) === path,
+    )
+    if (found) return entry.text ?? null
   }
 
-  return []
+  return null
 })
 </script>
 
 <template>
-  <nav v-if="crumbs.length > 0" class="breadcrumb" aria-label="Breadcrumb">
-    <template v-for="(crumb, index) in crumbs" :key="crumb.text">
-      <ChevronRight v-if="index > 0" :size="14" class="chevron" />
-      <a v-if="crumb.link" class="crumb" :href="withBase(crumb.link)">
-        {{ crumb.text }}
-      </a>
-      <span v-else class="crumb current" aria-current="page">
-        {{ crumb.text }}
-      </span>
-    </template>
-  </nav>
+  <p v-if="group !== null" class="breadcrumb">{{ group }}</p>
 </template>
 
 <style scoped>
 .breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.crumb {
+  margin: 0 0 12px;
   color: var(--nf-muted);
-  text-decoration: none;
-  transition: color 0.15s;
-}
-
-.crumb:hover {
-  color: var(--nf-fg);
-}
-
-.current {
-  color: var(--nf-fg);
-}
-
-.chevron {
-  color: var(--nf-faint);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -0.01em;
 }
 </style>

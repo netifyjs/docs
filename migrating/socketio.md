@@ -5,9 +5,9 @@ description: 'A Socket.IO alternative for Bun. Move events, rooms, middleware an
 
 # Socket.IO alternative for Bun
 
-Socket.IO gives you named events, rooms and a client library with fallbacks. Netify's [`WebSocketBootstrap`](/transports/websocket) runs on Bun's native WebSocket server and gives you handlers, rooms and an upgrade hook. The event names and message format are yours to pick.
+Socket.IO gives you named events, rooms and a client library with fallbacks. Netify's [`WebSocketBootstrap`](/transports/websocket) runs on Bun's native WebSocket server instead. You get handlers, rooms and a hook that checks each client before it connects, but the event names and message format are yours to pick.
 
-In the [framework benchmark](/scaling/performance#websocket), Netify echoed about 5 times as many messages as Socket.IO on Bun, and delivered about 18 times as many room broadcasts.
+In the [framework benchmark](/scaling/performance#websocket), Netify echoed about 5 times as many messages as Socket.IO on Bun and delivered about 18 times as many room broadcasts.
 
 ## What maps to what
 
@@ -26,7 +26,7 @@ In the [framework benchmark](/scaling/performance#websocket), Netify echoed abou
 
 ## A chat room
 
-The Socket.IO version:
+Take a small Socket.IO chat server with a token check and rooms:
 
 ```ts
 io.use((socket, next) => {
@@ -40,7 +40,7 @@ io.on('connection', (socket) => {
 })
 ```
 
-The same server in Netify. Every message is JSON with an `event` field, which plays the part of the Socket.IO event name.
+The Netify version sends JSON, and an `event` field on each message stands in for the Socket.IO event name.
 
 ```ts twoslash
 import {
@@ -131,29 +131,34 @@ await new WebSocketBootstrap()
   .bind({ port: 8080 })
 ```
 
-`channel.publish` skips the sender, like `socket.to(room)`. Closed channels leave their rooms on their own.
+`authenticate` replaces the `io.use` middleware. It sees the upgrade request before the connection opens and turns away anyone without the right token. Like `socket.to(room)`, `channel.publish` skips the sender. A channel that closes leaves its rooms automatically.
 
 ## The client
 
-Browsers already have `WebSocket`, so there's no client library to ship.
+There's no client library to ship, since browsers already have `WebSocket`.
 
 ```ts
 const socket = new WebSocket('ws://localhost:8080/chat?token=secret')
 
-socket.onopen = () => {
+socket.onopen = (): void => {
   socket.send(JSON.stringify({ event: 'join', room: 'lobby' }))
 }
 
-socket.onmessage = (message) => {
+socket.onmessage = (message: MessageEvent<string>): void => {
   console.log(JSON.parse(message.data))
 }
 ```
 
 ## What you give up
 
-- **Fallbacks.** Socket.IO drops to HTTP long polling where WebSocket is blocked. Netify is WebSocket only, which every current browser supports.
-- **Reconnects.** The Socket.IO client reconnects for you. With a plain `WebSocket`, reconnect in `onclose`.
-- **Acks.** There's no built in reply callback. Put an id on the message and send one back with the same id.
-- **Adapters.** Socket.IO's Redis adapter spreads rooms across servers. Netify's [`ShardLink`](/scaling/sharding) links your own processes, and anything wider is up to you.
+- **Fallbacks.** Socket.IO drops to HTTP long polling where WebSocket is blocked. Netify only speaks WebSocket, which every current browser supports.
+- **Reconnects.** The Socket.IO client handles reconnecting. With a plain `WebSocket` you reconnect in `onclose`.
+- **Acks.** There's no built-in reply callback. Put an id on the message and have the server send one back with the same id.
+- **Adapters.** Socket.IO's Redis adapter spreads rooms across servers. Netify's [`ShardLink`](/scaling/sharding) links your own processes. Anything wider is up to you.
 
-For games, a binary format cuts the size of every message. [Codecs](/guide/codecs) covers MessagePack, Protobuf and hand written binary codecs.
+For games, a binary format keeps every message smaller. The [codecs guide](/guide/codecs) has MessagePack, Protobuf and hand-written binary options.
+
+## Next
+
+- [A browser client](/tutorial/browser), the tutorial part that builds one for a Netify server
+- [WebSocket](/transports/websocket) for rooms, the upgrade hook and slow clients

@@ -142,7 +142,7 @@ export default defineConfig({
       'meta',
       {
         property: 'og:image:alt',
-        content: "Netify. Netty's design at Bun's speed.",
+        content: "Netify, networking for game servers on Bun",
       },
     ],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
@@ -218,6 +218,27 @@ export default defineConfig({
    * The markdown settings
    */
   markdown: {
+    /**
+     * Blank callout titles, leaving the icon to say what kind it is
+     */
+    container: {
+      /**
+       * Tip title
+       */
+      tipLabel: ' ',
+      /**
+       * Info title
+       */
+      infoLabel: ' ',
+      /**
+       * Warning title
+       */
+      warningLabel: ' ',
+      /**
+       * Danger title
+       */
+      dangerLabel: ' ',
+    },
     /**
      * Black and white, keywords in bold
      */

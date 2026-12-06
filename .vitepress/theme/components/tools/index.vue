@@ -145,7 +145,7 @@ const GROUPS: readonly Group[] = [
   <section class="tools">
     <div class="intro">
       <p class="label">Built for performance</p>
-      <h2 class="title">From one core<br />to all of them</h2>
+      <h2 class="title">Scaling and<br />performance</h2>
     </div>
 
     <div v-for="group in GROUPS" :key="group.title" class="group">

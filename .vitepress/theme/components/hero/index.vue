@@ -47,8 +47,8 @@ const copy = async (): Promise<void> => {
         }}<span class="tag">Release notes</span></a
       >
       <h1 class="title">
-        Netty's design<br class="break" />
-        at Bun's speed
+        Networking for<br class="break" />
+        game servers on Bun
       </h1>
       <p class="lead">
         Channels, pipelines and codecs for TCP, UDP and WebSocket, built for

@@ -5,13 +5,13 @@ description: 'A slow Netify server made fast one step at a time, with the measur
 
 # Making a server fast
 
-On every benchmark here, most of the time goes on the operating system sending and receiving. How your code writes and flushes decides how often that happens.
+A server written the obvious way can get a lot faster with a few small changes. In every benchmark here, most of the time goes on system calls, the requests your server makes to the operating system to send and receive bytes, and how your code writes and flushes decides how many of those it makes.
 
-Below, a server written the obvious way gets faster one step at a time. Every number here was measured on the machine described on the [Performance](/scaling/performance#the-machine) page, with the commands at the bottom.
+Every number was measured on the machine described on the [Performance](/scaling/performance#the-machine) page, using the commands at the bottom.
 
 ## Where it starts
 
-A framed TCP server that reads a message and sends one back. Each core serves 128 connections with 32 messages in flight on each, 64 bytes a message.
+The server is framed TCP: it reads a message and sends one back. Each core serves 128 connections, with 32 messages of 64 bytes in flight on each.
 
 | Step                                    | Messages a second | Against the start |
 | --------------------------------------- | ----------------- | ----------------- |
@@ -21,11 +21,11 @@ A framed TCP server that reads a message and sends one back. Each core serves 12
 | Run on four cores                       | 8,500,000         | 53x               |
 | Forward without copying, on four cores  | 11,000,000        | 69x               |
 
-The last row only applies to servers that pass messages on unchanged. For everyone else the fourth row is the one to aim for.
+The last row only applies to servers that pass messages on unchanged. For most servers, the fourth row is the one to aim for.
 
 ## Step 1: stop waiting on every reply
 
-This server holds each message back until the reply before it is on the socket.
+The first version holds each message back until the reply to the one before it has reached the socket.
 
 ```ts
 class EchoHandler extends InboundHandlerAdapter {
@@ -46,7 +46,7 @@ class EchoHandler extends InboundHandlerAdapter {
 }
 ```
 
-The next message on that connection waits for the socket to take this one. That costs a system call per message. Nothing needs to wait here. Drop the promise and the pause.
+Because the next message on that connection waits for the socket to take this reply, the server makes a system call for every message. Nothing here actually needs to wait, so drop the promise and the pause.
 
 ```ts
 class EchoHandler extends InboundHandlerAdapter {
@@ -56,11 +56,11 @@ class EchoHandler extends InboundHandlerAdapter {
 }
 ```
 
-Now Netify can group the flushes. Everything a handler flushes while one read is being handled goes to the socket in a single write at the end of it. Across runs that measured between 2.1 and 2.9 million messages a second, up from 160,000. A write that fails still reaches `exceptionCaught`.
+With nothing waiting, Netify can group the flushes. Everything a handler flushes while it's handling one read goes to the socket in a single write when that read ends. Across runs this measured between 2.1 and 2.9 million messages a second, up from 160,000. If a write fails, the error still reaches `exceptionCaught`.
 
 ## Step 2: flush once per read
 
-The server above still asks for a flush on every message, and each one costs a little bookkeeping. To skip it, queue each reply with `write` and flush in `channelReadComplete`, which runs once after everything from a read has been handled.
+The server above still asks for a flush on every message, and each request costs a little bookkeeping. You can skip it by queueing each reply with `write` and flushing in `channelReadComplete`, which runs once after everything from a read has been handled.
 
 ```ts
 class EchoHandler extends InboundHandlerAdapter {
@@ -74,11 +74,11 @@ class EchoHandler extends InboundHandlerAdapter {
 }
 ```
 
-That ran at about 3 million messages a second on the same core. The gap to step 1 is small, and on four cores it closes. Treat this one as a tidy-up.
+That ran at about 3 million messages a second on the same core. The gap to step 1 is small, and on four cores it disappears.
 
 ## Step 3: use every core
 
-One process uses one core. [`Cluster`](/scaling/clustering) starts a copy of your server per core, and they all listen on the same port.
+A Bun process runs on one core. [`Cluster`](/scaling/clustering) starts a copy of your server for each core, and they all listen on the same port.
 
 ```ts
 import { Cluster } from '@netifyjs/netify'
@@ -86,19 +86,15 @@ import { Cluster } from '@netifyjs/netify'
 new Cluster({ script: `${import.meta.dir}/server.ts`, workers: 4 }).start()
 ```
 
-Four cores with four times the connections ran at about 8.6 million messages a second, close to three times one core. Players on different cores can't see each other's memory. [Game servers](/scaling/games) covers how to split a world.
+Four cores with four times the connections ran at about 8.6 million messages a second, close to three times what one core managed. The copies don't share memory, though, so players on different cores can't see each other unless you [split the world](/scaling/games#sharding-zones-across-cores) between them.
 
 ## Step 4: don't copy what you only pass on
 
-Skip this if your server builds its own replies.
-
-A proxy that forwards messages unchanged can hand the bytes it read straight to the socket. On four cores that reached about 11.1 million messages a second. In the framework comparison it ran level with a hand-written `Bun.listen` server doing the same job. [Forwarding frames unchanged](/scaling/performance#forwarding-frames-unchanged) has the handler.
+This step only matters if your server forwards messages without changing them, like a proxy. Such a server can hand the bytes it read straight to the socket. On four cores that reached about 11.1 million messages a second, the same as a hand-written `Bun.listen` server doing the same job in the framework comparison. You'll find the handler under [Forwarding frames unchanged](/scaling/performance#forwarding-frames-unchanged).
 
 ## Sending to many clients
 
-Broadcasts follow the same rule. What costs you is the number of system calls, and each client's socket needs at least one.
-
-These servers send 8 updates of 64 bytes to each of 1000 clients, tick after tick.
+Broadcasts are limited by system calls too, and each client's socket needs at least one. These servers send 8 updates of 64 bytes to each of 1000 clients, tick after tick.
 
 | How the tick is sent                           | Deliveries a second |
 | ---------------------------------------------- | ------------------- |
@@ -108,29 +104,27 @@ These servers send 8 updates of 64 bytes to each of 1000 clients, tick after tic
 | WebSocket, published to a topic                | 700,000             |
 | UDP, a flush per packet or one per tick        | 225,000             |
 
-Netify groups these for you on all three. Everything you write to a client in one turn of the event loop goes out together at the end of it, even if you flush after each update. On TCP and WebSocket that's one write per client. On UDP the turn's packets go to the kernel in one batch.
+The way you flush barely changes these numbers, because Netify groups the writes on all three transports. Everything you write to a client in one turn of the event loop goes out together when the turn ends, even if you flush after each update. On TCP and WebSocket that's one write per client, and on UDP the turn's packets go to the kernel in one batch. Before that grouping was added, a flush after every update ran at about 157,000 deliveries a second on TCP and WebSocket.
 
-Before that was added, a flush after every update ran at about 157,000 deliveries a second on TCP and WebSocket.
-
-When everyone on a WebSocket server gets the same bytes, subscribe them to a topic and publish to it. It's about as fast, and you don't have to loop.
+When everyone on a WebSocket server gets the same bytes, subscribe them to a topic and publish to it. It's about as fast, and your code doesn't need a loop over the clients.
 
 ```ts
 for (const update of updates) server.publish('room', update)
 ```
 
-If a core spends all its time in those system calls, add cores. A [`Gateway`](/scaling/games#gateways) spreads the writes over the other processes while the world stays in one.
+Once a core spends all its time in those system calls, add cores. A [`Gateway`](/scaling/games#gateways) spreads the writes over other processes while the world stays in one.
 
 ## What won't help much
 
-- **Swapping JSON for a binary format.** For small messages the CPU cost is about the same. Binary wins on bandwidth.
-- **Trimming your handlers.** A message passes through a pipeline in tens of nanoseconds. A system call costs thousands.
-- **A faster codec.** The decoders handle tens of millions of frames a second in isolation, far more than a socket delivers.
+- **Swapping JSON for a binary format.** For small messages the CPU cost is about the same. Binary saves bandwidth.
+- **Trimming your handlers.** A message passes through a pipeline in tens of nanoseconds, while a system call costs thousands.
+- **A faster codec.** Measured in isolation, the decoders handle tens of millions of frames a second, far more than a socket delivers.
 
-`MetricsHandler` counts bytes and messages per connection, and the commands below reproduce every number on this page.
+To find out where your own server spends its time, add a [`MetricsHandler`](/scaling/metrics).
 
 ## Run it yourself
 
-The benchmarks live in [netifyjs/benchmarks](https://github.com/netifyjs/benchmarks).
+The benchmarks live in [netifyjs/benchmarks](https://github.com/netifyjs/benchmarks), and these commands reproduce every number above.
 
 ```sh
 bun run cluster naive 1 2
@@ -142,3 +136,8 @@ bun run fanout
 ```
 
 The arguments to `cluster` are the server variant, the number of server processes and the number of load processes. Each load process opens 64 connections.
+
+## Next
+
+- [Performance](/scaling/performance) for how Netify compares with other servers
+- [Metrics](/scaling/metrics)

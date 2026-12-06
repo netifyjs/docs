@@ -108,8 +108,8 @@ const status = computed<string>(() => {
 
   if (!done('bun server.ts &')) return 'not running'
   if (!done('nc localhost 7000')) return 'listening on :7000'
-  if (echoed === 0) return 'listening on :7000 · 1 client'
-  return `listening on :7000 · 1 client · ${String(echoed)} echoed`
+  if (echoed === 0) return 'listening on :7000, 1 client'
+  return `listening on :7000, 1 client, ${String(echoed)} echoed`
 })
 
 /**

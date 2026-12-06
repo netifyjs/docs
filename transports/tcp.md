@@ -5,7 +5,9 @@ description: 'Run a TCP server with ServerBootstrap and connect with Bootstrap. 
 
 # TCP
 
-`ServerBootstrap` accepts connections and `Bootstrap` dials out. They sit on `Bun.listen` and `Bun.connect`, which is why TLS and Unix sockets work with the same code.
+Pick TCP when your clients are native apps, game clients or other servers, and every message has to arrive in the order it was sent. Browsers can't open raw TCP sockets, so they need [WebSocket](/transports/websocket).
+
+`ServerBootstrap` accepts connections and `Bootstrap` dials out. Both sit on top of `Bun.listen` and `Bun.connect`, and that's why TLS and Unix sockets work with the same code.
 
 ## A server
 
@@ -43,15 +45,19 @@ const server = await new ServerBootstrap()
 console.log(`Listening on ${server.hostname}:${String(server.port)}`)
 ```
 
-The `childHandler` function runs for each accepted connection and builds its pipeline. `options` sets up the listening socket and `childOptions` sets up each connection. `bind` gives you a `ServerChannel`. `server.close()` stops listening and closes every open connection, and `server.shutdownGracefully(timeout)` gives them time to finish first.
+Each accepted connection gets its own channel, and the function you pass to `childHandler` runs once per channel to build its pipeline (the chain of handlers that every message passes through, explained in [Pipeline](/guide/pipeline)). Make fresh handlers inside that function. The exception is a handler that's meant to be shared, like one that owns a room's `ChannelGroup`.
 
-Writes return nothing. A flush asked for during a read goes out when that read ends, which means every reply to one socket chunk leaves in a single write. Await `channel.flushed()` when you need to know the bytes reached the socket. [How it works](/guide/how-it-works#writing) has the details.
+There are two kinds of settings. `options` applies to the listening socket, and `childOptions` applies to every connection it accepts. `bind` resolves to a `ServerChannel`, which you can stop in two ways: `server.close()` stops listening and closes every open connection straight away, while `server.shutdownGracefully(timeout)` gives them time to finish first.
 
-If the server faces the internet, set `maxConnections` and `maxConnectionsPerAddress`. Connections over either limit are dropped before a channel exists, and your handlers never see them. You'll usually want an `idleTimeout` too. `noDelay` is on by default. Bun counts idle time in whole seconds and Netify rounds up. For finer timing, use `IdleStateHandler` from [Handlers](/guide/handlers).
+### Writes
 
-`childOptions` also takes the channel settings, like the water marks and `maxPendingBytes`. A second call to `options` or `childOptions` replaces the first object instead of merging with it. All the settings are in [`ServerOptions`](/reference/options#serveroptions) and [`SocketOptions`](/reference/options#socketoptions).
+`write` and `writeAndFlush` return nothing. A flush made while a handler is handling a read goes out as soon as that read ends. Every reply to one chunk from the socket leaves in a single write. To know the bytes actually reached the socket, await `channel.flushed()` (more on this under [writing](/guide/how-it-works#writing)).
 
-`childHandler` takes a setup function and nothing else. Make fresh handlers inside it, unless one is meant to be shared, like a handler that owns a room's `ChannelGroup`.
+### Limits and timeouts
+
+A server that faces the internet should set `maxConnections` and `maxConnectionsPerAddress`. A connection over either limit is dropped before a channel exists, and your handlers never see it. Most servers also want an `idleTimeout` to close connections that have gone quiet. Bun counts idle time in whole seconds and Netify rounds up. For anything finer, use the `IdleStateHandler` from [Handlers](/guide/handlers), set up as in [Spot dead connections](/recipes/heartbeats). `noDelay` is on by default.
+
+`childOptions` also takes the channel settings, like the water marks and `maxPendingBytes`. Calling `options` or `childOptions` a second time replaces the first object rather than merging with it. Every setting is listed in [`ServerOptions`](/reference/options#serveroptions) and [`SocketOptions`](/reference/options#socketoptions).
 
 ## A client
 
@@ -89,11 +95,11 @@ channel.writeAndFlush(ByteBuf.fromString('hello'))
 await channel.flushed()
 ```
 
-On the client it's `handler` instead of `childHandler`. `connect` resolves once the channel is active and your setup has run. If either fails, it rejects with `Connection failed`. `options` takes the same socket settings as `childOptions`, plus `tls`.
+A client has a single channel, so it uses `handler` where the server used `childHandler`. `connect` resolves once the channel is active and your setup function has run, and rejects with `Connection failed` if either goes wrong. Its `options` take the same socket settings as `childOptions`, plus `tls`.
 
 ## Reconnecting
 
-For a client that should stay connected, like a game server talking to a lobby service, wrap the bootstrap in `ReconnectingClient`. It redials whenever the connection drops, with exponential backoff and jitter.
+Some clients need to stay connected for as long as the process runs, like a game server talking to a lobby service. Wrap the bootstrap in `ReconnectingClient` and it'll dial again whenever the connection drops. Between attempts it waits a little longer each time (exponential backoff), with some randomness added (jitter) so a crowd of clients doesn't retry at the same moment.
 
 ```ts twoslash
 import {
@@ -136,13 +142,13 @@ await channel.flushed()
 await client.stop()
 ```
 
-Set the handler on the bootstrap before you pass it in. Without `maxAttempts` it retries forever. The count resets once a connection has lasted a second. One that drops sooner counts as another failure, and the wait keeps growing.
+Set the handler on the bootstrap before you pass it in. Unless you set `maxAttempts`, the client keeps trying forever. Once a connection has lasted a second the attempt count goes back to zero, but a connection that drops sooner counts as another failure and the wait keeps growing.
 
-Don't hold on to the channel from `start`. Every reconnect makes a new one. Read `client.channel` when you need it, or await `client.waitForChannel()`. The backoff settings are in [`ReconnectOptions`](/reference/options#reconnectoptions).
+Every reconnect makes a new channel, and the one `start` gave you goes stale after the first drop. Read `client.channel` each time you need it, or await `client.waitForChannel()`. For the backoff settings, see [`ReconnectOptions`](/reference/options#reconnectoptions).
 
 ## TLS
 
-Pass Bun's TLS settings to `options` on either side. Your pipeline doesn't change.
+To encrypt the connection, pass Bun's TLS settings to `options` on the server, the client or both. The pipeline stays the same.
 
 ::: code-group
 
@@ -207,11 +213,11 @@ await channel.flushed()
 
 :::
 
-The client trusts a self-signed certificate through `ca`. If the server's certificate comes from a public authority, `tls: true` is enough.
+Here the client trusts a self-signed certificate through `ca`. When the server's certificate comes from a public authority, `tls: true` is enough.
 
 ## Unix sockets
 
-Pass a `unix` path instead of a host and port.
+When both ends run on the same machine, say a game server and a sidecar process, a Unix socket skips the network stack. Pass a `unix` path instead of a host and port.
 
 ```ts twoslash
 import {
@@ -238,4 +244,10 @@ await client.close()
 await server.close()
 ```
 
-On a Unix socket server, `server.address` is `{ unix }`. Reading `hostname` or `port` throws.
+On a Unix socket server, `server.address` is `{ unix }`, and reading `hostname` or `port` throws.
+
+## Next
+
+- [UDP](/transports/udp) for traffic that can afford to lose a packet
+- [Codecs](/guide/codecs) to turn the raw bytes into messages
+- [Shut down cleanly](/recipes/shutdown)

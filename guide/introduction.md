@@ -1,6 +1,6 @@
 ---
 title: Introduction
-description: 'Netify is a networking framework for Bun modelled on Netty. Build TCP, UDP and WebSocket servers out of channels, pipelines and handlers.'
+description: 'Netify is a Netty-style networking library for Bun, where TCP, UDP and WebSocket servers are built from small handler classes chained into a pipeline.'
 ---
 
 <script setup>
@@ -12,7 +12,9 @@ const version = LatestRelease.use(release.version)
 
 # Introduction
 
-Netify is a networking framework for Bun, modelled on Netty. Here's a complete TCP echo server:
+Netify lets you write network servers and clients in TypeScript on Bun, over TCP, UDP or WebSocket. It was made with multiplayer game servers and chat servers in mind, where you usually speak your own protocol. It sits directly on Bun's sockets and pulls in no runtime dependencies.
+
+This is a complete TCP echo server:
 
 ```ts twoslash
 import {
@@ -44,22 +46,34 @@ const server = await new ServerBootstrap()
   .bind({ port: 9000 })
 ```
 
-Each connection has a pipeline of small handler classes, and every read, write and state change goes through it. This one has a single handler that echoes. Handlers run synchronously, as they do in Netty, and replies from one read leave together in one socket write. A real server puts codecs in front to turn bytes into lines, frames or objects. [Your first server](./first-server) builds this up step by step.
+When a client connects, `childHandler` sets up that connection's pipeline by chaining handler classes together. Incoming data runs through them in order and your replies go back through them the other way. Here there's only one, and it writes back whatever it reads. In a real server you'd put codecs ahead of it (handlers that cut raw bytes into lines, binary frames or objects), so by the time your own handler runs it gets whole messages.
 
-It's TypeScript on Bun's own sockets, with no runtime dependencies. It's at <code>{{ version ?? 'alpha' }}</code> and the API may still change before 1.0.
+The design is borrowed from Netty, the Java framework behind a lot of large game and chat servers. You don't need to know it. If you do, most of the class names will look familiar.
 
-## What's in it
-
-Most people start with TCP or Unix sockets, with or without TLS, through `ServerBootstrap` and `Bootstrap`. There's also UDP, reliable UDP with per lane delivery modes for games, and WebSocket as either TCP codecs or a `Bun.serve` server with rooms. HTTP/1.1 is codecs only, with no router. The [transport pages](/transports/tcp) cover each one.
-
-Codecs cover the usual framing (lines, delimiters, fixed length and length fields) plus strings, MessagePack and Protobuf. Built-in handlers deal with idle detection, timeouts, traffic shaping, metrics and logging. `Cluster` and `WorkerGroup` spread a server across cores.
+Netify is at <code>{{ version ?? 'alpha' }}</code>, and the API may still change before 1.0.
 
 ## Who it's for
 
-It's for people who design their own protocols: game servers, chat, proxies, device gateways. If you've written a `data` callback that slices buffers by hand and holds on to half a message, Netify replaces that code.
+Netify fits when you're designing your own protocol, say for a game server, a chat service, a proxy or a device gateway. If you've ever written a `data` callback that slices buffers by hand and keeps half a message around while it waits for more, that's the code Netify replaces.
 
-For a website or a JSON API, use a web framework. The HTTP codecs are for when HTTP is one protocol among several, or a game server needs a small endpoint on the side.
+For a website or a JSON API you're better off with a web framework. Netify's HTTP support is a set of codecs with no router, meant for servers where HTTP is one protocol among several, or a game server that needs a small endpoint on the side.
+
+## Where to start
+
+If you're new, start with [Your first server](/guide/first-server). It builds the echo server above step by step and finishes with a small chat room. After that, the [tutorial](/tutorial/) builds a complete game server, with logins, rooms, a game loop and a browser client. Once you want to know what's going on underneath, read [How it works](/guide/how-it-works).
+
+## What's in it
+
+| Transport    | What you get                                               |
+| ------------ | ---------------------------------------------------------- |
+| TCP          | Servers and clients, with TLS and Unix sockets             |
+| UDP          | Datagram servers and clients                               |
+| Reliable UDP | Ordered and unordered lanes over one UDP socket, for games |
+| WebSocket    | A native `Bun.serve` server with rooms, or codecs on TCP   |
+| HTTP/1.1     | Codecs only, with no router                                |
+
+There are also [codecs](/guide/codecs) for the usual ways of splitting a stream into messages, plus handlers for idle connections, timeouts, metrics and logging. `Cluster` and `WorkerGroup` spread a server over more than one core. Each transport has its own page, starting with [TCP](/transports/tcp).
 
 ## Coming from Netty
 
-Most class names carry over. [From Netty](/migrating/netty) has the full mapping and the few things that behave differently.
+[From Netty](/migrating/netty) lines the class names up side by side and lists the few things that behave differently.

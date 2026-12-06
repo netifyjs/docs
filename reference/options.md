@@ -5,13 +5,13 @@ description: 'Every options type in @netifyjs/netify with its defaults, for boot
 
 # Options
 
-Every options type in `@netifyjs/netify`. "Default" is what you get when you leave the option out, and "Required" means there isn't one. Times are in milliseconds unless a row says otherwise.
+"Default" is what you get when you leave a setting out, and "Required" means there's no default and you have to set it. Times are in milliseconds unless a row says otherwise.
 
 ## Channels and sockets
 
 ### `ChannelOptions`
 
-Taken by every channel. Passed through `childOptions` on `ServerBootstrap` and `WebSocketBootstrap`, `options` on clients and `DatagramBootstrap`, and `channelOptions` on `ReliableBootstrap`. See [How it works](/guide/how-it-works).
+Every kind of channel takes these. You pass them through `childOptions` on `ServerBootstrap` and `WebSocketBootstrap`, `options` on clients and `DatagramBootstrap`, and `channelOptions` on `ReliableBootstrap`. [How it works](/guide/how-it-works) explains what they control.
 
 | Option            | Type              | Default             | What it does                                                          |
 | ----------------- | ----------------- | ------------------- | --------------------------------------------------------------------- |
@@ -22,23 +22,23 @@ Taken by every channel. Passed through `childOptions` on `ServerBootstrap` and `
 | `flushDelay`      | `number`          | `0`                 | Milliseconds flushed writes wait to go out together                   |
 | `maxBacklogBytes` | `number`          | `1048576` (1 MiB)   | Inbound bytes held while reads are paused on a socket that can't stop |
 | `closeTimeout`    | `number`          | `5000`              | Time `close` waits for queued bytes to go out before it hangs up      |
-| `outbound`        | `OutboundFactory` | `StreamOutbound.of` | Builds the outbound side, bootstraps pick the right one               |
+| `outbound`        | `OutboundFactory` | `StreamOutbound.of` | Builds the queue outgoing bytes wait in, set by the bootstraps        |
 
-Going past `maxPendingBytes` raises a `QueueFullError` in `exceptionCaught` and closes the channel. A `DatagramChannel` drops the packet and counts it in `droppedPackets` instead. Going past `maxBacklogBytes` closes the channel too. See [Backpressure](/guide/how-it-works#backpressure).
+Going past `maxPendingBytes` raises a `QueueFullError` in `exceptionCaught` and closes the channel, except on a `DatagramChannel`, which drops the packet and counts it in `droppedPackets`. Going past `maxBacklogBytes` closes the channel too. [Backpressure](/guide/how-it-works#backpressure) has more on both.
 
 ### `SocketOptions`
 
-TCP settings for each connection, plus every `ChannelOptions` field. Passed to `ServerBootstrap.childOptions`. See [TCP](/transports/tcp).
+TCP settings for each connection, on top of every `ChannelOptions` field. Pass them to `ServerBootstrap.childOptions`. [TCP](/transports/tcp) shows them in use.
 
 | Option        | Type      | Default | What it does                                                               |
 | ------------- | --------- | ------- | -------------------------------------------------------------------------- |
-| `noDelay`     | `boolean` | `true`  | Turns Nagle off                                                            |
-| `keepAlive`   | `boolean` | `false` | Turns TCP keep alive on                                                    |
+| `noDelay`     | `boolean` | `true`  | Sends small writes straight away, with Nagle's algorithm off               |
+| `keepAlive`   | `boolean` | `false` | Turns on TCP keep-alive probes                                             |
 | `idleTimeout` | `number`  | `0`     | Silence before the socket closes, rounded up to whole seconds, `0` for off |
 
 ### `ServerOptions`
 
-The listening socket. Passed to `ServerBootstrap.options`. See [TCP](/transports/tcp) and [Safety](/scaling/safety).
+Settings for the listening socket, passed to `ServerBootstrap.options`. [TCP](/transports/tcp) and [Safety limits](/scaling/safety) explain when to set them.
 
 | Option                     | Type         | Default  | What it does                          |
 | -------------------------- | ------------ | -------- | ------------------------------------- |
@@ -49,7 +49,7 @@ The listening socket. Passed to `ServerBootstrap.options`. See [TCP](/transports
 
 ### `ClientOptions`
 
-Client socket settings, plus every `SocketOptions` field. Passed to `Bootstrap.options`.
+Settings for a client socket, on top of every `SocketOptions` field. Pass them to `Bootstrap.options`.
 
 | Option | Type                    | Default | What it does                                    |
 | ------ | ----------------------- | ------- | ----------------------------------------------- |
@@ -57,7 +57,7 @@ Client socket settings, plus every `SocketOptions` field. Passed to `Bootstrap.o
 
 ### `BindOptions`
 
-Passed to `ServerBootstrap.bind`. Either `TcpBindOptions` or `UnixBindOptions`.
+Where a server listens, passed to `ServerBootstrap.bind`. Give either a host and port or a Unix socket path.
 
 | Option     | Type     | Default     | What it does                           |
 | ---------- | -------- | ----------- | -------------------------------------- |
@@ -67,7 +67,7 @@ Passed to `ServerBootstrap.bind`. Either `TcpBindOptions` or `UnixBindOptions`.
 
 ### `ConnectOptions`
 
-Passed to `Bootstrap.connect`. Either `TcpConnectOptions` or `UnixConnectOptions`.
+Where a client connects, passed to `Bootstrap.connect`. Give either a host and port or a Unix socket path.
 
 | Option     | Type     | Default  | What it does                           |
 | ---------- | -------- | -------- | -------------------------------------- |
@@ -77,7 +77,7 @@ Passed to `Bootstrap.connect`. Either `TcpConnectOptions` or `UnixConnectOptions
 
 ### `ReconnectOptions`
 
-Backoff for `ReconnectingClient`. Bad values throw a `RangeError`.
+How long `ReconnectingClient` waits between attempts. A value out of range throws a `RangeError`.
 
 | Option         | Type     | Default  | What it does                         |
 | -------------- | -------- | -------- | ------------------------------------ |
@@ -89,7 +89,7 @@ Backoff for `ReconnectingClient`. Bad values throw a `RangeError`.
 
 ## Datagrams
 
-See [UDP](/transports/udp).
+Settings for UDP sockets, used throughout [UDP](/transports/udp).
 
 ### `DatagramBindOptions`
 
@@ -102,49 +102,49 @@ Passed to `DatagramBootstrap.bind` and `ReliableBootstrap.bind`.
 | `receiveBufferSize` | `number` | The system's | Bytes of datagrams the kernel holds for the socket |
 | `sendBufferSize`    | `number` | The system's | Bytes the kernel holds on the way out              |
 
-The system may grant less than you ask for. On Linux the ceiling is `net.core.rmem_max` for the receive buffer and `net.core.wmem_max` for the send buffer. A smaller grant is logged as `Socket buffer is smaller than asked` with both sizes.
+The system may give you less than you ask for. On Linux the ceiling is `net.core.rmem_max` for the receive buffer and `net.core.wmem_max` for the send buffer, and when you get less, the channel logs `Socket buffer is smaller than asked` with both sizes.
 
 ### `DatagramConnectOptions`
 
-Passed to `DatagramBootstrap.connect`, plus every `DatagramBindOptions` field.
+Passed to `DatagramBootstrap.connect`, on top of every `DatagramBindOptions` field.
 
 | Option           | Type     | Default  | What it does         |
 | ---------------- | -------- | -------- | -------------------- |
 | `remoteHostname` | `string` | Required | Peer host name or IP |
 | `remotePort`     | `number` | Required | Peer port            |
 
-Leave `hostname` out and the socket binds every interface of the peer's family: `0.0.0.0`, or `::` for an IPv6 address.
+If you leave `hostname` out, the socket binds every interface of the peer's address family, which is `0.0.0.0`, or `::` for an IPv6 peer.
 
 ## Codecs
 
-See [Codecs](/guide/codecs). Bad values throw a `RangeError` when the codec is built.
+Settings for the decoders and encoders in [Codecs](/guide/codecs). A value out of range throws a `RangeError` when you create the codec.
 
 ### `DecoderOptions`
 
-Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder takes these as well.
+Passed to the `ByteToMessageDecoder` constructor. Every built-in framing decoder takes these as well.
 
 | Option          | Type      | Default             | What it does                                                         |
 | --------------- | --------- | ------------------- | -------------------------------------------------------------------- |
-| `maxCumulation` | `number`  | `16777216` (16 MiB) | Bytes held while waiting for a frame                                 |
+| `maxCumulation` | `number`  | `16777216` (16 MiB) | Most bytes held while waiting for a whole frame                      |
 | `pooled`        | `boolean` | `true`              | Hands frames out from a pool and takes them back after `channelRead` |
 
 ### `LengthFieldOptions`
 
-`LengthFieldBasedFrameDecoder`, plus everything in `DecoderOptions`.
+For `LengthFieldBasedFrameDecoder`, on top of everything in `DecoderOptions`.
 
 | Option                | Type                | Default  | What it does                                      |
 | --------------------- | ------------------- | -------- | ------------------------------------------------- |
 | `maxFrameLength`      | `number`            | Required | Largest frame                                     |
 | `lengthFieldOffset`   | `number`            | `0`      | Where the length field starts                     |
 | `lengthFieldLength`   | `LengthFieldLength` | Required | Length field size, `1`, `2`, `3`, `4` or `8`      |
-| `lengthAdjustment`    | `number`            | `0`      | Added to the length field                         |
+| `lengthAdjustment`    | `number`            | `0`      | Added to the length field's value                 |
 | `initialBytesToStrip` | `number`            | `0`      | Bytes cut off the front of a frame                |
 | `endian`              | `Endian`            | `'big'`  | Byte order of the length field                    |
 | `joinFrames`          | `boolean`           | `false`  | Hands on the whole frames in a read as one buffer |
 
 ### `PrependerOptions`
 
-`LengthFieldPrepender`.
+For `LengthFieldPrepender`.
 
 | Option                            | Type                | Default  | What it does                   |
 | --------------------------------- | ------------------- | -------- | ------------------------------ |
@@ -155,7 +155,7 @@ Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder
 
 ### `LineOptions`
 
-`LineBasedFrameDecoder`.
+For `LineBasedFrameDecoder`.
 
 | Option           | Type      | Default  | What it does              |
 | ---------------- | --------- | -------- | ------------------------- |
@@ -164,7 +164,7 @@ Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder
 
 ### `DelimiterOptions`
 
-`DelimiterBasedFrameDecoder`. `DelimiterBasedFrameDecoder.nulDelimiter` and `DelimiterBasedFrameDecoder.lineDelimiter` are ready made lists.
+For `DelimiterBasedFrameDecoder`. `DelimiterBasedFrameDecoder.nulDelimiter` and `DelimiterBasedFrameDecoder.lineDelimiter` are ready-made delimiter lists.
 
 | Option           | Type                    | Default  | What it does                    |
 | ---------------- | ----------------------- | -------- | ------------------------------- |
@@ -174,7 +174,7 @@ Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder
 
 ### Fixed length
 
-`new FixedLengthFrameDecoder(frameLength)`.
+Takes a single argument, as in `new FixedLengthFrameDecoder(frameLength)`.
 
 | Option        | Type     | Default  | What it does        |
 | ------------- | -------- | -------- | ------------------- |
@@ -182,7 +182,7 @@ Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder
 
 ### String
 
-`new StringDecoder(encoding)`. `StringEncoder` takes nothing and always writes UTF-8.
+`new StringDecoder(encoding)` takes the text encoding. `StringEncoder` takes nothing and always writes UTF-8.
 
 | Option     | Type       | Default   | What it does                  |
 | ---------- | ---------- | --------- | ----------------------------- |
@@ -190,7 +190,7 @@ Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder
 
 ### `BinaryCodecOptions`
 
-`BinaryCodec<T>`.
+For `BinaryCodec<T>`.
 
 | Option    | Type                                 | Default  | What it does                   |
 | --------- | ------------------------------------ | -------- | ------------------------------ |
@@ -200,7 +200,7 @@ Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder
 
 ### Protobuf
 
-`new ProtobufCodec<T>(type, accepts)`.
+Takes two arguments, as in `new ProtobufCodec<T>(type, accepts)`.
 
 | Option    | Type                                 | Default  | What it does                 |
 | --------- | ------------------------------------ | -------- | ---------------------------- |
@@ -209,7 +209,7 @@ Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder
 
 ### MessagePack
 
-`new MessagePackCodec<T>(packer, accepts)`.
+Takes two arguments, as in `new MessagePackCodec<T>(packer, accepts)`.
 
 | Option    | Type                                 | Default  | What it does                    |
 | --------- | ------------------------------------ | -------- | ------------------------------- |
@@ -218,9 +218,9 @@ Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder
 
 ### `HttpDecoderOptions`
 
-`HttpRequestDecoder`, `HttpResponseDecoder`, `HttpServerCodec` and `HttpClientCodec`. See [HTTP](/transports/http).
+Taken by `HttpRequestDecoder`, `HttpResponseDecoder`, `HttpServerCodec` and `HttpClientCodec`. [HTTP](/transports/http#limits) explains the limits.
 
-`HttpServerCodec` also takes `answerBadRequests`, on by default. Turn it off to answer refused requests yourself.
+`HttpServerCodec` also takes `answerBadRequests`, which is on by default. Turn it off to answer refused requests yourself.
 
 | Option                 | Type     | Default | What it does                  |
 | ---------------------- | -------- | ------- | ----------------------------- |
@@ -230,7 +230,7 @@ Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder
 
 ### HTTP aggregator
 
-`new HttpObjectAggregator(maxContentLength)`.
+Takes a single argument, as in `new HttpObjectAggregator(maxContentLength)`.
 
 | Option             | Type     | Default  | What it does          |
 | ------------------ | -------- | -------- | --------------------- |
@@ -238,25 +238,25 @@ Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder
 
 ### `WebSocketDecoderOptions`
 
-`WebSocketFrameDecoder`. See [WebSocket](/transports/websocket).
+For `WebSocketFrameDecoder`. [WebSocket](/transports/websocket#the-websocket-codec) shows the codec in use.
 
-| Option                  | Type      | Default          | What it does                                      |
-| ----------------------- | --------- | ---------------- | ------------------------------------------------- |
-| `expectMaskedFrames`    | `boolean` | Required         | `true` on servers                                 |
-| `maxFramePayloadLength` | `number`  | `65536` (64 KiB) | Largest payload, at least `125`                   |
-| `inPlace`               | `boolean` | `false`          | Decodes frames in the read buffer without copying |
+| Option                  | Type      | Default          | What it does                                                |
+| ----------------------- | --------- | ---------------- | ----------------------------------------------------------- |
+| `expectMaskedFrames`    | `boolean` | Required         | Expects masked frames from the other end, `true` on servers |
+| `maxFramePayloadLength` | `number`  | `65536` (64 KiB) | Largest payload, at least `125`                             |
+| `inPlace`               | `boolean` | `false`          | Decodes frames in the read buffer without copying           |
 
 ### `WebSocketEncoderOptions`
 
-`WebSocketFrameEncoder`.
+For `WebSocketFrameEncoder`.
 
-| Option        | Type      | Default  | What it does      |
-| ------------- | --------- | -------- | ----------------- |
-| `maskPayload` | `boolean` | Required | `true` on clients |
+| Option        | Type      | Default  | What it does                             |
+| ------------- | --------- | -------- | ---------------------------------------- |
+| `maskPayload` | `boolean` | Required | Masks outgoing frames, `true` on clients |
 
 ### `WebSocketServerOptions`
 
-`WebSocketServerProtocolHandler`. A string on its own is taken as `path`.
+For `WebSocketServerProtocolHandler`. If you pass a plain string, it's used as `path`.
 
 | Option                  | Type                | Default          | What it does                                      |
 | ----------------------- | ------------------- | ---------------- | ------------------------------------------------- |
@@ -267,7 +267,7 @@ Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder
 
 ### `WebSocketClientOptions`
 
-`WebSocketClientProtocolHandler`. A string on its own is taken as `uri`.
+For `WebSocketClientProtocolHandler`. If you pass a plain string, it's used as `uri`.
 
 | Option                  | Type                | Default          | What it does                                      |
 | ----------------------- | ------------------- | ---------------- | ------------------------------------------------- |
@@ -279,11 +279,11 @@ Passed to the `ByteToMessageDecoder` constructor. Every built in framing decoder
 
 ## Handlers
 
-See [Handlers](/guide/handlers) and [Safety](/scaling/safety).
+Settings for the built-in handlers. [Handlers](/guide/handlers) and [Safety limits](/scaling/safety) show them in use.
 
 ### `IdleOptions`
 
-`IdleStateHandler`. A negative value throws a `RangeError`.
+For `IdleStateHandler`. A negative value throws a `RangeError`.
 
 | Option       | Type     | Default | What it does                                     |
 | ------------ | -------- | ------- | ------------------------------------------------ |
@@ -293,7 +293,7 @@ See [Handlers](/guide/handlers) and [Safety](/scaling/safety).
 
 ### Timeouts
 
-`new ReadTimeoutHandler(timeout)` and `new WriteTimeoutHandler(timeout)`. A value that isn't positive and finite, or is above 2147483647 ms, throws a `RangeError`. `IdleStateHandler` has the same upper limit.
+`ReadTimeoutHandler` and `WriteTimeoutHandler` take a single argument, as in `new ReadTimeoutHandler(timeout)`. A value that isn't positive and finite, or is above 2147483647 ms, throws a `RangeError`, and `IdleStateHandler` has the same upper limit.
 
 | Option    | Type     | Default  | What it does                                                                 |
 | --------- | -------- | -------- | ---------------------------------------------------------------------------- |
@@ -301,7 +301,7 @@ See [Handlers](/guide/handlers) and [Safety](/scaling/safety).
 
 ### `TrafficShapingOptions`
 
-`ChannelTrafficShapingHandler` and `GlobalTrafficShapingHandler`. See [Safety](/scaling/safety#rate-limits).
+For `ChannelTrafficShapingHandler` and `GlobalTrafficShapingHandler`, both used under [Rate limits](/scaling/safety#rate-limits).
 
 | Option       | Type     | Default | What it does                                |
 | ------------ | -------- | ------- | ------------------------------------------- |
@@ -311,15 +311,15 @@ See [Handlers](/guide/handlers) and [Safety](/scaling/safety).
 
 ### `MetricsOptions`
 
-`MetricsHandler`. See [Metrics](/scaling/metrics).
+For `MetricsHandler`. [Metrics](/scaling/metrics) explains the numbers it gives you.
 
-| Option   | Type      | Default | What it does                      |
-| -------- | --------- | ------- | --------------------------------- |
-| `timing` | `boolean` | `false` | Times the handlers after this one |
+| Option   | Type      | Default | What it does                                       |
+| -------- | --------- | ------- | -------------------------------------------------- |
+| `timing` | `boolean` | `false` | Measures time spent in the handlers after this one |
 
 ### Logging
 
-`new LoggingHandler(logger)`.
+Takes a single argument, as in `new LoggingHandler(logger)`.
 
 | Option   | Type             | Default             | What it does  |
 | -------- | ---------------- | ------------------- | ------------- |
@@ -327,7 +327,7 @@ See [Handlers](/guide/handlers) and [Safety](/scaling/safety).
 
 ### `ConsoleLoggerOptions`
 
-`new ConsoleLogger(options)`.
+Passed as `new ConsoleLogger(options)`.
 
 | Option  | Type       | Default  | What it does                                                       |
 | ------- | ---------- | -------- | ------------------------------------------------------------------ |
@@ -335,7 +335,7 @@ See [Handlers](/guide/handlers) and [Safety](/scaling/safety).
 
 ### `OffloadOptions`
 
-`OffloadHandler<I, O>`. See [Workers](/scaling/workers).
+For `OffloadHandler<I, O>`. [Worker threads](/scaling/workers#offloadhandler) shows it in use.
 
 | Option        | Type                                 | Default  | What it does                           |
 | ------------- | ------------------------------------ | -------- | -------------------------------------- |
@@ -348,7 +348,7 @@ See [Handlers](/guide/handlers) and [Safety](/scaling/safety).
 
 ### `WorkerPoolOptions`
 
-`WorkerPool`. See [Workers](/scaling/workers).
+For `WorkerPool`, as set up in [Worker threads](/scaling/workers#workerpool).
 
 | Option       | Type            | Default      | What it does                                                |
 | ------------ | --------------- | ------------ | ----------------------------------------------------------- |
@@ -359,7 +359,7 @@ See [Handlers](/guide/handlers) and [Safety](/scaling/safety).
 
 ### `WorkerGroupOptions`
 
-`WorkerGroup`. See [Workers](/scaling/workers).
+For `WorkerGroup`. There's an example in [Worker threads](/scaling/workers#workergroup).
 
 | Option        | Type                               | Default         | What it does                             |
 | ------------- | ---------------------------------- | --------------- | ---------------------------------------- |
@@ -370,11 +370,11 @@ See [Handlers](/guide/handlers) and [Safety](/scaling/safety).
 | `argv`        | `readonly string[]`                | `[]`            | Extra arguments at the end of `Bun.argv` |
 | `restart`     | `boolean`                          | `true`          | Start dead threads again                 |
 | `stopTimeout` | `number`                           | `10000`         | Time a stopping thread gets, in ms       |
-| `logger`      | `Logger`                           | `ConsoleLogger` | Hears about dead threads                 |
+| `logger`      | `Logger`                           | `ConsoleLogger` | Where dead threads get reported          |
 
 ### `ClusterOptions`
 
-`Cluster`. See [Clustering](/scaling/clustering).
+For `Cluster`. [Clustering](/scaling/clustering) shows it in use.
 
 | Option         | Type                               | Default      | What it does                                          |
 | -------------- | ---------------------------------- | ------------ | ----------------------------------------------------- |
@@ -386,19 +386,19 @@ See [Handlers](/guide/handlers) and [Safety](/scaling/safety).
 | `stopTimeout`  | `number`                           | `10000`      | Time a stopping worker gets before it's killed, in ms |
 | `readyTimeout` | `number`                           | `10000`      | Time `reload` waits for `Cluster.ready()`, in ms      |
 
-Each worker gets `NETIFY_WORKER`, `NETIFY_WORKERS` and `NETIFY_CLUSTER`, read back with `Cluster.workerId`, `Cluster.workerCount` and `Cluster.clusterId`.
+Each worker also gets the environment variables `NETIFY_WORKER`, `NETIFY_WORKERS` and `NETIFY_CLUSTER`, which you can read back with `Cluster.workerId`, `Cluster.workerCount` and `Cluster.clusterId`.
 
 ### `ShardLinkOptions`
 
-`ShardLink.open`. See [Sharding](/scaling/sharding).
+Passed to `ShardLink.open`, as in [Sharding](/scaling/sharding).
 
 | Option           | Type                   | Default                      | What it does                                        |
 | ---------------- | ---------------------- | ---------------------------- | --------------------------------------------------- |
-| `id`             | `number`               | `Cluster.workerId`, or `0`   | This shard                                          |
+| `id`             | `number`               | `Cluster.workerId`, or `0`   | Id of this shard                                    |
 | `peers`          | `readonly ShardPeer[]` | Unix sockets for the cluster | Every shard's address, by id                        |
 | `timeout`        | `number`               | `5000`                       | Time a request waits for its reply, in ms           |
 | `handoffTimeout` | `number`               | `30000`                      | Time a handed off player waits to be claimed, in ms |
-| `maxMessageSize` | `number`               | `16777216`                   | Biggest frame of messages in bytes                  |
+| `maxMessageSize` | `number`               | `16777216`                   | Largest frame of batched messages, in bytes         |
 | `maxBacklog`     | `number`               | `16777216`                   | Unsent bytes a shard can have waiting               |
 | `secret`         | `string \| Uint8Array` | The cluster's, or none       | Shared secret other shards must prove they hold     |
 | `insecure`       | `boolean`              | `false`                      | Lets links to other machines run without a secret   |
@@ -406,38 +406,38 @@ Each worker gets `NETIFY_WORKER`, `NETIFY_WORKERS` and `NETIFY_CLUSTER`, read ba
 
 ## Reliable UDP
 
-See [Reliable UDP](/transports/reliable). Bad values throw a `RangeError` when the handler is built.
+Settings for reliable UDP. [Reliable UDP](/transports/reliable#options) explains when to change them. A value out of range throws a `RangeError` when the handler is created.
 
 ### `ReliableOptions`
 
-`ReliableHandler`.
+For `ReliableHandler`.
 
-| Option           | Type                           | Default                        | What it does                                                              |
-| ---------------- | ------------------------------ | ------------------------------ | ------------------------------------------------------------------------- |
-| `role`           | `ReliableRole`                 | Required                       | `'server'` or `'client'`                                                  |
-| `server`         | `PacketAddress`                | Required on clients            | Server to connect to                                                      |
-| `lanes`          | `readonly LaneOptions[]`       | `ReliableHandler.defaultLanes` | Lanes, the same on both ends, `1` to `127`                                |
-| `mtu`            | `number`                       | `1200`                         | Largest packet, `256` to `65507`                                          |
-| `timeout`        | `number`                       | `10000`                        | Silence before a peer is dropped                                          |
-| `keepalive`      | `number`                       | `1000`                         | Idle time before an empty packet                                          |
-| `tick`           | `number`                       | `10`                           | How often resends and timeouts run                                        |
-| `ackDelay`       | `number`                       | `1`                            | Longest a lone ack waits                                                  |
-| `maxPeers`       | `number`                       | `4096`                         | Peers at once                                                             |
-| `maxMessageSize` | `number`                       | `262144` (256 KiB)             | Largest message after joining fragments                                   |
-| `maxQueuedBytes` | `number`                       | `4194304` (4 MiB)              | Bytes queued per lane before `send` throws, each message counting 64 more |
-| `maxResends`     | `number`                       | `64`                           | Sends of one message before the peer is dropped                           |
-| `window`         | `number`                       | `1024`                         | Reliable messages in flight per lane, `1` to `16384`                      |
-| `congestion`     | `boolean`                      | `false`                        | Halves the window on loss                                                 |
-| `maxSendRate`    | `number`                       | `0`                            | Bytes a second per peer, `0` for no limit                                 |
-| `pacing`         | `boolean`                      | `true`                         | Grows the data in flight as acks arrive                                   |
-| `encryption`     | `boolean \| EncryptionOptions` | `false`                        | Encrypts data packets on both ends                                        |
-| `simulate`       | `SimulateOptions`              | Off                            | Fakes loss and lag                                                        |
+| Option           | Type                           | Default                        | What it does                                                    |
+| ---------------- | ------------------------------ | ------------------------------ | --------------------------------------------------------------- |
+| `role`           | `ReliableRole`                 | Required                       | `'server'` or `'client'`                                        |
+| `server`         | `PacketAddress`                | Required on clients            | Address of the server to connect to                             |
+| `lanes`          | `readonly LaneOptions[]`       | `ReliableHandler.defaultLanes` | Lanes, the same on both ends, `1` to `127`                      |
+| `mtu`            | `number`                       | `1200`                         | Largest packet, `256` to `65507`                                |
+| `timeout`        | `number`                       | `10000`                        | Silence before a peer is dropped                                |
+| `keepalive`      | `number`                       | `1000`                         | Time without sending before an empty packet goes out            |
+| `tick`           | `number`                       | `10`                           | How often resends and timeouts are checked                      |
+| `ackDelay`       | `number`                       | `1`                            | Longest a lone ack waits                                        |
+| `maxPeers`       | `number`                       | `4096`                         | Peers at once                                                   |
+| `maxMessageSize` | `number`                       | `262144` (256 KiB)             | Largest message after joining fragments                         |
+| `maxQueuedBytes` | `number`                       | `4194304` (4 MiB)              | Bytes queued per lane before `send` throws, plus 64 per message |
+| `maxResends`     | `number`                       | `64`                           | Sends of one message before the peer is dropped                 |
+| `window`         | `number`                       | `1024`                         | Reliable messages in flight per lane, `1` to `16384`            |
+| `congestion`     | `boolean`                      | `false`                        | Starts with a small window and halves it on loss                |
+| `maxSendRate`    | `number`                       | `0`                            | Bytes a second per peer, `0` for no limit                       |
+| `pacing`         | `boolean`                      | `true`                         | Grows the data in flight as acks arrive                         |
+| `encryption`     | `boolean \| EncryptionOptions` | `false`                        | Encrypts data packets on both ends                              |
+| `simulate`       | `SimulateOptions`              | Off                            | Fakes loss and lag                                              |
 
-`ReliableHandler.defaultLanes` is `reliable-ordered` on lane 0 and `unreliable` on lane 1.
+The default lanes, `ReliableHandler.defaultLanes`, are `reliable-ordered` on lane 0 and `unreliable` on lane 1.
 
 ### `ReliableSettings`
 
-Passed to `ReliableBootstrap.options`. It's `ReliableOptions` minus `role` and `server`, which the bootstrap fills in from `bind` or `connect`. Every field is optional and uses the defaults above.
+Passed to `ReliableBootstrap.options`. It's `ReliableOptions` without `role` and `server`, which the bootstrap fills in from `bind` or `connect`. Every field is optional and uses the defaults above.
 
 ### `LaneOptions`
 
@@ -456,7 +456,7 @@ Passing `true` for `encryption` is the same as passing `{}`.
 
 ### `SimulateOptions`
 
-Each field falls back to `0` once `simulate` is set.
+Once `simulate` is set, any field you leave out is `0`.
 
 | Option      | Type     | Default | What it does                            |
 | ----------- | -------- | ------- | --------------------------------------- |
@@ -467,7 +467,7 @@ Each field falls back to `0` once `simulate` is set.
 
 ## WebSocket server
 
-See [WebSocket](/transports/websocket).
+Settings for the native WebSocket server. [WebSocket](/transports/websocket) shows them in use.
 
 ### `WebSocketBootstrapOptions`
 
@@ -490,7 +490,7 @@ Passed to `WebSocketBootstrap.options`.
 | `controlFrames`            | `boolean`        | `false`             | Passes pings and pongs to the pipeline           |
 | `pooled`                   | `boolean`        | `true`              | Reuses each channel's binary frame               |
 
-A closing socket gets `closeTimeout` from `ChannelOptions` to send its queue. Set it through `childOptions`.
+A closing socket gets `closeTimeout` from `ChannelOptions` to send what's queued, and you set it through `childOptions`.
 
 ### `WebSocketBindOptions`
 
@@ -503,7 +503,7 @@ Passed to `WebSocketBootstrap.bind`.
 
 ### `UpgradeVerdict`
 
-Returned from the `upgrade` hook. `accept` picks which set of fields applies.
+What the `upgrade` hook returns. The value of `accept` decides which of the other fields apply.
 
 | Option    | Type          | Default  | What it does                                   |
 | --------- | ------------- | -------- | ---------------------------------------------- |
@@ -514,11 +514,11 @@ Returned from the `upgrade` hook. `accept` picks which set of fields applies.
 
 ## Buffers
 
-See [ByteBuf](/guide/bytebuf) and [Games](/scaling/games).
+[ByteBuf](/guide/bytebuf) and [Game servers](/scaling/games#packing-state) show these in use.
 
 ### `QuantizerOptions`
 
-`Quantizer`. Bad values throw a `RangeError`.
+For `Quantizer`. A value out of range throws a `RangeError`.
 
 | Option | Type     | Default  | What it does                           |
 | ------ | -------- | -------- | -------------------------------------- |

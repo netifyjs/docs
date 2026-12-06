@@ -4,6 +4,7 @@ import DefaultTheme from 'vitepress/theme'
 
 import Breadcrumb from '#theme/components/breadcrumb/index.vue'
 import Progress from '#theme/components/progress/index.vue'
+import Search from '#theme/components/search/index.vue'
 
 /**
  * The default layout
@@ -15,6 +16,10 @@ const { Layout } = DefaultTheme
   <Layout>
     <template #nav-bar-content-after>
       <a class="start" :href="withBase('/guide/introduction')">Get started</a>
+    </template>
+
+    <template #sidebar-nav-before>
+      <Search />
     </template>
 
     <template #doc-before>

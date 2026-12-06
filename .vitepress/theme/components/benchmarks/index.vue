@@ -277,7 +277,7 @@ onBeforeUnmount((): void => {
   <section class="benchmarks">
     <div class="intro">
       <p class="label">Benchmarks</p>
-      <h2 class="title">How it<br />measures up</h2>
+      <h2 class="title">Throughput against<br />other servers</h2>
     </div>
 
     <div class="stats">
