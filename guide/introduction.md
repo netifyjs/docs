@@ -50,7 +50,7 @@ When a client connects, `childHandler` sets up that connection's pipeline by cha
 
 The design is borrowed from Netty, the Java framework behind a lot of large game and chat servers. You don't need to know it. If you do, most of the class names will look familiar.
 
-Netify is at <code>{{ version ?? 'alpha' }}</code>, and the API may still change before 1.0.
+Netify is at <code>{{ version ?? 'beta' }}</code>. The API is settled, but it can still change before 1.0 if beta feedback calls for it.
 
 ## Who it's for
 

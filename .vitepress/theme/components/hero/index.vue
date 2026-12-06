@@ -43,7 +43,7 @@ const copy = async (): Promise<void> => {
 
     <div class="copy">
       <a class="release" href="https://github.com/netifyjs/netify/releases"
-        >{{ version === null ? 'alpha' : `v${version}`
+        >{{ version === null ? 'beta' : `v${version}`
         }}<span class="tag">Release notes</span></a
       >
       <h1 class="title">

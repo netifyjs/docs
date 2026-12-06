@@ -31,7 +31,7 @@ A Bun process runs your JavaScript on one core. [`Cluster`](/scaling/clustering)
 
 ## Using it in production
 
-Netify is still in alpha, and the API may change before 1.0. Pin the exact version in your `package.json` and read the release notes before you upgrade. [Deploying](/production/deploying) and [Safety limits](/scaling/safety) cover what to set up before real players connect.
+Netify is in beta. The API is settled, though feedback could still lead to a breaking change before 1.0. Pin the exact version in your `package.json` and read the release notes before you upgrade. [Deploying](/production/deploying) and [Safety limits](/scaling/safety) cover what to set up before real players connect.
 
 ## Existing SmartFox and Photon clients
 

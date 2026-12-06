@@ -48,7 +48,7 @@ const steps = computed<readonly Step[]>(() => [
   { kind: 'command', text: 'bun add @netifyjs/netify', wait: 600 },
   {
     kind: 'output',
-    text: `installed @netifyjs/netify@${version.value ?? 'alpha'}`,
+    text: `installed @netifyjs/netify@${version.value ?? 'beta'}`,
     wait: 500,
   },
   { kind: 'command', text: 'bun server.ts &', wait: 900 },
