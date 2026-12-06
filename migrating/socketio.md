@@ -15,7 +15,7 @@ In the [framework benchmark](/scaling/performance#websocket), Netify echoed abou
 | -------------------------- | ----------------------------------------- |
 | `io.on('connection')`      | `childHandler`, then `channelActive`      |
 | `socket.on('event')`       | `channelRead`, matching on your own field |
-| `socket.emit(event, data)` | `context.writeAndFlushSync(json)`         |
+| `socket.emit(event, data)` | `context.writeAndFlush(json)`             |
 | `socket.join(room)`        | `channel.subscribe(room)`                 |
 | `socket.leave(room)`       | `channel.unsubscribe(room)`               |
 | `socket.to(room).emit()`   | `channel.publish(room, json)`             |

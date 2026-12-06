@@ -50,9 +50,9 @@ Codecs are ordinary [handlers](/guide/handlers) with per-connection state. Creat
 | `[type u8][length u16][body]`              | `lengthFieldOffset: 1, lengthFieldLength: 2`                         |
 | `[length u32][body]`, length counts itself | `lengthFieldLength: 4, lengthAdjustment: -4, initialBytesToStrip: 4` |
 
-Set `maxFrameLength` to the largest message you actually send. Anything bigger raises a `DecoderError` with `Frame is too large`, and the decoder skips to the next frame. The connection stays open unless your error handler closes it, which on a public server it usually should.
+Set `maxFrameLength` to the largest message you actually send. Anything bigger raises a `DecoderError` with `Frame is too large`. The error reaches `exceptionCaught` and then the connection closes.
 
-Frames come from a pool and go back when your `channelRead` finishes. Reading one and returning is always safe. To keep one for later, call `retain()` first, as [Pooled frames](/guide/bytebuf#pooled-frames) explains.
+Frames come from a pool and go back as soon as your `channelRead` returns. Reading one and returning is always safe. To keep one for later, or read it after an `await`, call `retain()` first, as [Pooled frames](/guide/bytebuf#pooled-frames) explains.
 
 For text, split on line endings with `LineBasedFrameDecoder`, or on bytes of your choice with `DelimiterBasedFrameDecoder`. It throws if one delimiter turns up inside another, like `abc` and `b`. Which one matched would come down to how the bytes happened to arrive. `FixedLengthFrameDecoder` handles the rare protocol where every message is the same size. All the options are in the [options reference](/reference/options#codecs).
 
@@ -298,7 +298,9 @@ export class PacketDecoder extends ByteToMessageDecoder<Packet> {
 
 :::
 
-Each frame here is a type byte, a two byte length and the body. `getUint16` peeks at the length without moving the reader index. If the frame isn't complete, the decoder returns without reading and `decode` runs again when more bytes arrive. Pushing a message without consuming bytes would loop forever, and the base class throws `Decoder did not read` to stop it.
+Each frame here is a type byte, a two byte length and the body. `getUint16` peeks at the length without moving the reader index. If the frame isn't complete, the decoder returns without reading and `decode` runs again when more bytes arrive. Pushing a message without consuming bytes would loop forever, and the base class throws `Decoder did not read` to stop it. Anything `decode` throws reaches `exceptionCaught` as a `DecoderError`, and the connection closes.
+
+If a handler after the decoder pauses reads, the decoder stops handing on messages. Ones it already decoded from the same chunk wait, and go on in order once reads resume.
 
 Set `maxCumulation` on anything facing the internet. Otherwise a peer can promise a huge body and trickle bytes in, and the decoder keeps buffering up to the 16 MiB default. The most you can set is 64 MiB, and a frame limit above that throws. Leave it out and the frame decoders raise the default to fit `maxFrameLength`. [Safety limits](/scaling/safety) covers the other limits worth setting.
 
@@ -354,6 +356,78 @@ export class ChatEncoder extends MessageToByteEncoder<Chat> {
 }
 ```
 
-Errors from `encode` reject the write with an `EncoderError`. Errors from `decode` reach `exceptionCaught` as a `DecoderError`. Both keep your original error as `cause`.
+Errors from `encode` reach `exceptionCaught` as an `EncoderError`, and errors from `decode` as a `DecoderError`. Both keep your original error as `cause`.
+
+### Encoding in place
+
+An encoder that knows how big a message will be can write it straight into the channel's outbound buffer and skip the `ByteBuf`. Override `measure` to return the most bytes the message can take, and `encodeInto` to write it at `offset` and return how many bytes it used.
+
+```ts twoslash
+import {
+  ByteBuf,
+  MessageToByteEncoder,
+  type HandlerContext,
+} from '@netifyjs/netify'
+
+/**
+ * One server tick
+ */
+export type Tick = {
+  /**
+   * Which tick it is
+   */
+  readonly tick: number
+}
+
+/**
+ * Writes ticks with a two byte length in front
+ * @class
+ */
+export class TickEncoder extends MessageToByteEncoder<Tick> {
+  /**
+   * Takes ticks
+   * @param message what came in
+   */
+  protected accepts(message: unknown): message is Tick {
+    return typeof message === 'object' && message !== null && 'tick' in message
+  }
+
+  /**
+   * Builds the frame in a buffer of its own
+   * @param context where this handler sits
+   * @param message the tick
+   */
+  protected encode(context: HandlerContext, message: Tick): ByteBuf {
+    return ByteBuf.allocate(6).writeUint16(4).writeUint32(message.tick)
+  }
+
+  /**
+   * Every tick takes six bytes
+   */
+  protected override measure(): number {
+    return 6
+  }
+
+  /**
+   * Writes the frame where the channel made room
+   * @param message the tick
+   * @param target the outbound bytes
+   * @param offset where the frame starts
+   */
+  protected override encodeInto(
+    message: Tick,
+    target: Uint8Array,
+    offset: number,
+  ): number {
+    const view = new DataView(target.buffer, target.byteOffset)
+    view.setUint16(offset, 4)
+    view.setUint32(offset + 2, message.tick)
+
+    return 6
+  }
+}
+```
+
+The base class only uses `encodeInto` when the encoder sits next to the socket, with no outbound handler between it and the head. `context.writesToSocket` says whether that's true. Everywhere else, and whenever `measure` returns -1 or the channel can't make room, it falls back to `encode`. TCP channels make room for up to 4 KiB at a time. Unused room from an overestimate goes back. `StringEncoder` and `LengthFieldPrepender` already work this way.
 
 `MessageToMessageDecoder` and `MessageToMessageEncoder` do the same for messages that are already whole, like frames from a framer. They cover what `BinaryCodec` can't, like a frame that decodes to several messages or none.

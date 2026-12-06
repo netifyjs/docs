@@ -42,15 +42,15 @@ class EchoHandler extends InboundHandlerAdapter<unknown> {
    * @param message what came in
    */
   public override channelRead(context: HandlerContext, message: unknown): void {
-    context.writeSync(message)
+    context.write(message)
   }
 
   /**
    * One flush per read batch
    * @param context the connection
    */
-  public override channelReadComplete(context: HandlerContext): Promise<void> {
-    return context.flush()
+  public override channelReadComplete(context: HandlerContext): void {
+    context.flush()
   }
 }
 
@@ -76,7 +76,7 @@ A worker can read its index from `Cluster.workerId` and the total from `Cluster.
 
 If a worker dies, the cluster starts a new one with the same index, whatever the exit code. `stop` switches that off first, which is why nothing comes back afterwards.
 
-The first crash brings the worker back straight away. If it keeps dying before it gets going, like when its port is taken, the cluster waits between tries. It starts at 250 ms and doubles up to 10 s. The wait resets once a worker has stayed up for a second after calling `Cluster.ready()`, or for ten seconds if it never calls it. A worker that calls `ready` and crashes straight after still gets the wait.
+The first crash brings the worker back straight away. If it keeps dying before it gets going, like when its port is taken, the cluster waits between tries. It starts at 250 ms and doubles up to 10 s. The wait resets once a worker has stayed up for a second after calling `Cluster.ready()`, or for ten seconds if it never calls it. A worker that calls `ready` and crashes straight after still gets the wait. [`WorkerGroup`](/scaling/workers) uses the same backoff, which lives in `RestartPolicy`.
 
 While you're developing, `restart: false` shows you the first error without the repeats.
 
@@ -90,6 +90,7 @@ import {
   InboundHandlerAdapter,
   ServerBootstrap,
   ShutdownEvent,
+  StringEncoder,
   type Channel,
   type HandlerContext,
 } from '@netifyjs/netify'
@@ -110,7 +111,7 @@ class Goodbye extends InboundHandlerAdapter<unknown> {
   ): void {
     if (!(event instanceof ShutdownEvent)) return
 
-    context.writeAndFlushSync('server restarting\n')
+    context.writeAndFlush('server restarting\n')
     void context.close()
   }
 }
@@ -118,7 +119,9 @@ class Goodbye extends InboundHandlerAdapter<unknown> {
 const server = await new ServerBootstrap()
   .options({ reusePort: true })
   .childHandler((channel: Channel): void => {
-    channel.pipeline.addLast<Goodbye>('goodbye', new Goodbye())
+    channel.pipeline
+      .addLast<StringEncoder>('encoder', new StringEncoder())
+      .addLast<Goodbye>('goodbye', new Goodbye())
   })
   .bind({ port: 7000 })
 
@@ -126,7 +129,7 @@ Cluster.ready()
 Cluster.onStop((): Promise<void> => server.shutdownGracefully(8000))
 ```
 
-Keep the graceful timeout below `stopTimeout`, or the parent kills the worker before it's done. If the callback throws or rejects, the worker logs `Stop callback failed` and exits with code 1. `WebSocketServer` has the same `shutdownGracefully`.
+`close` sends whatever is queued before it ends the socket, and the warning goes out first. Keep the graceful timeout below `stopTimeout`, or the parent kills the worker before it's done. If the callback throws or rejects, the worker logs `Stop callback failed` and exits with code 1. `WebSocketServer` has the same `shutdownGracefully`.
 
 ## Deploying new code
 

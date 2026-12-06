@@ -21,13 +21,14 @@ import {
   LineBasedFrameDecoder,
   ServerBootstrap,
   StringDecoder,
+  StringEncoder,
   type Channel,
   type HandlerContext,
 } from '@netifyjs/netify'
 
 class Chat extends InboundHandlerAdapter<string> {
   public override channelRead(context: HandlerContext, line: string): void {
-    context.writeAndFlushSync(`${line}\n`)
+    context.writeAndFlush(`${line}\n`)
   }
 }
 
@@ -39,6 +40,7 @@ await new ServerBootstrap()
         new LineBasedFrameDecoder({ maxLength: 512 }),
       )
       .addLast<StringDecoder>('text', new StringDecoder())
+      .addLast<StringEncoder>('encoder', new StringEncoder())
       .addLast<Chat>('chat', new Chat())
   })
   .bind({ port: 7000 })
@@ -61,11 +63,7 @@ class Ping extends InboundHandlerAdapter<DatagramPacket> {
     context: HandlerContext,
     packet: DatagramPacket,
   ): void {
-    context.writeSync(packet.reply('pong'))
-  }
-
-  public override channelReadComplete(context: HandlerContext): Promise<void> {
-    return context.flush()
+    context.writeAndFlush(packet.reply('pong'))
   }
 }
 
@@ -169,7 +167,7 @@ class Hello extends InboundHandlerAdapter<FullHttpRequest> {
     const response = new FullHttpResponse(HttpResponseStatus.OK, 'hello')
     response.setContentLength(response.content.readableBytes)
     response.setKeepAlive(request.isKeepAlive())
-    context.writeAndFlushSync(response)
+    context.writeAndFlush(response)
   }
 }
 

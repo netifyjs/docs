@@ -30,13 +30,10 @@ class TimeHandler extends InboundHandlerAdapter<unknown> {
    * @param context where the reply goes
    * @param message the packet that arrived
    */
-  public override async channelRead(
-    context: HandlerContext,
-    message: unknown,
-  ): Promise<void> {
+  public override channelRead(context: HandlerContext, message: unknown): void {
     if (!(message instanceof DatagramPacket)) return
 
-    await context.writeAndFlush(message.reply(new Date().toISOString()))
+    context.writeAndFlush(message.reply(new Date().toISOString()))
   }
 }
 
@@ -51,7 +48,7 @@ console.log(`UDP on port ${String(server.localAddress.port)}`)
 
 Packets carry their `sender`, and `reply` builds a packet addressed back to it. To build one yourself, pass the content and a recipient: `new DatagramPacket('hi', { hostname, port })`. Content can be a string, a `Uint8Array` or a `ByteBuf`.
 
-If you write a packet with no recipient on a bound socket, you'll get `Recipient is missing`. Only a connected socket knows where to send it.
+If you write a packet with no recipient on a bound socket, `exceptionCaught` gets `Recipient is missing`. Only a connected socket knows where to send it.
 
 ## A client
 
@@ -71,7 +68,7 @@ const channel = await new DatagramBootstrap()
   })
   .connect({ remoteHostname: '127.0.0.1', remotePort: 9000 })
 
-await channel.writeAndFlush(new DatagramPacket('time?'))
+channel.writeAndFlush(new DatagramPacket('time?'))
 ```
 
 The address fields for `bind` and `connect` are in [Datagrams](/reference/options#datagrams). The channel's methods are in [`DatagramChannel`](/reference/api#datagramchannel).
@@ -110,17 +107,19 @@ export class Broadcaster {
    * @param players where each update goes
    * @param state what each one gets
    */
-  public tick(players: readonly PacketAddress[], state: string): Promise<void> {
+  public tick(players: readonly PacketAddress[], state: string): void {
     for (const player of players) {
-      this.channel.writeSync(new DatagramPacket(state, player))
+      this.channel.write(new DatagramPacket(state, player))
     }
 
-    return this.channel.flush()
+    this.channel.flush()
   }
 }
 ```
 
 If everyone gets the same bytes, `channel.sendMany(content, recipients)` goes straight to Bun and skips the pipeline. It returns how many packets went out. It only works on a bound socket.
+
+Packets wait in the channel until they're sent. Once more than `maxPendingBytes` are waiting, new packets are dropped instead of closing the socket, and `channel.droppedPackets` counts them. Failed sends count there too.
 
 Sending to a closed port can come back as connection refused. Netify ignores that on UDP and carries on with the batch. It never reaches `exceptionCaught`.
 
@@ -143,7 +142,7 @@ const channel = await new DatagramBootstrap()
   .bind()
 
 channel.setBroadcast(true)
-await channel.writeAndFlush(
+channel.writeAndFlush(
   new DatagramPacket('anyone there?', {
     hostname: '255.255.255.255',
     port: 9000,
@@ -155,7 +154,7 @@ For multicast, bind to the group's port and call `channel.joinGroup('239.1.2.3')
 
 ## Before you ship
 
-Bun can't pause reads on a UDP socket. Packets keep coming however far behind your pipeline gets, and your handlers have to shed load themselves.
+Bun can't pause reads on a UDP socket. Packets keep coming however far behind your pipeline gets, and your handlers have to shed load themselves. If a handler calls `pauseReads()` for [async work](/guide/handlers#async-work), packets that arrive meanwhile wait in the channel. Past `maxBacklogBytes` (1 MiB by default) the channel fails with `Read backlog is full` and closes the socket. Keep pauses short on UDP.
 
 Large payloads aren't split for you. Keep packets under about 1200 bytes to fit the path MTU on nearly every network.
 

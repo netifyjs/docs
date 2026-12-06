@@ -33,7 +33,7 @@ class EchoHandler extends InboundHandlerAdapter<unknown> {
   public override channelRead(context: HandlerContext, message: unknown): void {
     if (!(message instanceof TextWebSocketFrame)) return
 
-    context.writeAndFlushSync(`echo: ${message.text()}`)
+    context.writeAndFlush(`echo: ${message.text()}`)
   }
 }
 
@@ -47,7 +47,7 @@ const server = await new WebSocketBootstrap()
 console.log(`ws://localhost:${String(server.port)}/play`)
 ```
 
-Bun has already handled the upgrade, framing and pings, and your handlers get whole messages as `TextWebSocketFrame` or `BinaryWebSocketFrame`. For text, write a string or a text frame. For binary, write a `Uint8Array`, a `ByteBuf` or a binary frame. There's rarely anything to wait for, which makes `writeAndFlushSync` the usual pick.
+Bun has already handled the upgrade, framing and pings, and your handlers get whole messages as `TextWebSocketFrame` or `BinaryWebSocketFrame`. For text, write a string or a text frame. For binary, write a `Uint8Array`, a `ByteBuf` or a binary frame.
 
 Set `path`, and lower `maxPayloadLength` from its 1 MiB default to your largest expected message. The other settings are in [`WebSocketBootstrapOptions`](/reference/options#websocketbootstrapoptions).
 
@@ -95,7 +95,7 @@ class GreetHandler extends InboundHandlerAdapter<unknown> {
     if (!(context.channel instanceof WebSocketChannel)) return
 
     const player = context.channel.data as Player
-    context.writeAndFlushSync(`hello ${player.name}`)
+    context.writeAndFlush(`hello ${player.name}`)
   }
 }
 
@@ -118,7 +118,7 @@ await new WebSocketBootstrap()
   .bind({ port: 8080 })
 ```
 
-Whatever you return as `data` ends up on `channel.data`. The hook can be async. If it throws, the client gets a 500.
+Whatever you return as `data` ends up on `channel.data`. The hook can be async. If it throws, the client gets a 500, and a refusal without a `status` gets a 403. Set `maxConnections` and `maxConnectionsPerAddress` on a public server. Requests past them get a 503 or a 429 before the hook runs.
 
 `WebSocketHandshakeComplete` fires once the socket is open and your setup has run. It carries the `uri`, the request `headers` and the agreed `subprotocol`. The codec fires the same event, and handlers that wait for it work on both servers.
 
@@ -185,19 +185,19 @@ setInterval((): void => {
 
 ### Sending outside a message
 
-Writes you make while handling a client's message go straight to the socket. Writes you make any other time, like from a game tick, are collected and sent together at the end of that turn of the event loop. Eight updates to one client cost one system call that way. On the fan-out benchmark it took per client writes from about 150,000 to about 700,000 deliveries a second.
+Writes you flush while handling a client's message go to Bun when that read ends. Writes you flush any other time, like from a game tick, are collected and sent together at the end of that turn of the event loop. Eight updates to one client cost one system call that way. On the fan-out benchmark it took per client writes from about 150,000 to about 700,000 deliveries a second.
 
-The bytes are copied as you write, so you can reuse a buffer straight away. A publish sends anything held first, and a client gets your writes and publishes in the order you made them.
+Bun gets a `Uint8Array` you write as it is, without a copy. Leave it alone once written. Pooled buffers are copied if they're still waiting once the read ends. A publish sends anything already flushed first, and a client gets your writes and publishes in the order you made them.
 
 ### Slow clients
 
-If a client reads slowly, Bun's queue for that socket grows past `backpressureLimit`. Netify then queues further sends itself, in order, and hands them to Bun as the socket drains. While that's happening `channel.isWritable` is false and `channelWritabilityChanged` fires, as on [TCP](/transports/tcp). A handler can hold off sending until it clears.
+If a client reads slowly, Bun's buffer for that socket grows past `backpressureLimit` (16 MiB by default). Netify then holds further sends in the channel, in order, and hands them to Bun as the socket drains. While that's happening `channel.isWritable` is false and `channelWritabilityChanged` fires, as on [TCP](/transports/tcp). A handler can hold off sending with `await channel.writable()`. See [Backpressure](/guide/how-it-works#backpressure).
 
-Publishes to a slow client join the same queue, behind the writes already waiting. They count towards `maxPendingBytes` like any other send, and one that doesn't fit is dropped for that client. Once the client catches up it goes back to Bun's native fan-out.
+Publishes to a slow client join the same queue, behind the writes already waiting. Its topics come off Bun's native fan-out until it catches up, then go back.
 
-`channel.close()` and `server.close()` send what's queued, then close with code 1000. `server.close()` waits up to 10 seconds for slow clients, or whatever timeout you give it. After `channel.close()`, a client that isn't reading gets `closeTimeout` (10 seconds by default) before the socket is cut.
+Everything waiting counts towards `maxPendingBytes` in `childOptions`, 4 MiB by default. A send past it fails the channel with `QueueFullError` and closes it. To drop slow clients as soon as Bun's buffer fills, set `closeOnBackpressureLimit`.
 
-Netify's queue tops out at `maxPendingBytes` in `childOptions`, 64 MiB by default. Sends past that fail with `Write queue is full`. To drop slow clients instead of buffering for them, set `closeOnBackpressureLimit`.
+`channel.close()` stops reading, sends what's queued, then closes with code 1000. A client that won't take the rest within `closeTimeout` (5 seconds by default, in `childOptions`) gets its socket cut. `server.close()` closes every channel that way. `server.shutdownGracefully(timeout)` fires a `ShutdownEvent` on each channel first and gives them until the timeout to finish. See [Closing](/guide/how-it-works#closing).
 
 ### What Bun handles for you
 
@@ -205,7 +205,7 @@ Bun owns the socket, and a few things differ from Netty because of it:
 
 - The pipeline starts at whole messages. Nothing sits below the framing, and you'll never see a `ContinuationWebSocketFrame`.
 - Bun answers pings itself. `controlFrames: true` only lets you see them.
-- Reads can't be paused.
+- `pauseReads()` pauses the socket in Bun, and the client is held back until you resume.
 - `remotePort` is always 0 because Bun doesn't expose it.
 
 Prefer writing strings to `TextWebSocketFrame`s. Bun's `sendText` takes a string and the frame holds bytes, which costs a decode.
@@ -238,15 +238,10 @@ class EchoHandler extends InboundHandlerAdapter<unknown> {
    * @param context where the echo goes
    * @param message a frame from the client
    */
-  public override async channelRead(
-    context: HandlerContext,
-    message: unknown,
-  ): Promise<void> {
+  public override channelRead(context: HandlerContext, message: unknown): void {
     if (!(message instanceof TextWebSocketFrame)) return
 
-    await context.writeAndFlush(
-      new TextWebSocketFrame(`echo: ${message.text()}`),
-    )
+    context.writeAndFlush(new TextWebSocketFrame(`echo: ${message.text()}`))
   }
 }
 
@@ -308,16 +303,16 @@ class HelloHandler extends InboundHandlerAdapter<unknown> {
    * @param context where the greeting goes
    * @param event the user event
    */
-  public override async userEventTriggered(
+  public override userEventTriggered(
     context: HandlerContext,
     event: unknown,
-  ): Promise<void> {
+  ): void {
     if (!(event instanceof WebSocketHandshakeComplete)) {
-      await context.fireUserEventTriggered(event)
+      context.fireUserEventTriggered(event)
       return
     }
 
-    await context.writeAndFlush(new TextWebSocketFrame('hello'))
+    context.writeAndFlush(new TextWebSocketFrame('hello'))
   }
 
   /**

@@ -13,19 +13,19 @@ Below, a server written the obvious way gets faster one step at a time. Every nu
 
 A framed TCP server that reads a message and sends one back. Each core serves 128 connections with 32 messages in flight on each, 64 bytes a message.
 
-| Step                                   | Messages a second | Against the start |
-| -------------------------------------- | ----------------- | ----------------- |
-| Await a write and a flush per message  | 160,000           | 1x                |
-| Stop awaiting                          | 2,500,000         | 16x               |
-| Flush once per read                    | 3,000,000         | 19x               |
-| Run on four cores                      | 8,500,000         | 53x               |
-| Forward without copying, on four cores | 11,000,000        | 69x               |
+| Step                                    | Messages a second | Against the start |
+| --------------------------------------- | ----------------- | ----------------- |
+| Wait for each reply to reach the socket | 160,000           | 1x                |
+| Stop waiting                            | 2,500,000         | 16x               |
+| Flush once per read                     | 3,000,000         | 19x               |
+| Run on four cores                       | 8,500,000         | 53x               |
+| Forward without copying, on four cores  | 11,000,000        | 69x               |
 
 The last row only applies to servers that pass messages on unchanged. For everyone else the fourth row is the one to aim for.
 
-## Step 1: stop awaiting every write
+## Step 1: stop waiting on every reply
 
-This is how most servers start.
+This server holds each message back until the reply before it is on the socket.
 
 ```ts
 class EchoHandler extends InboundHandlerAdapter {
@@ -33,17 +33,25 @@ class EchoHandler extends InboundHandlerAdapter {
     context: HandlerContext,
     message: unknown,
   ): Promise<void> {
-    await context.writeAndFlush(message)
+    const channel = context.channel
+
+    channel.pauseReads()
+    try {
+      context.writeAndFlush(message)
+      await channel.flushed()
+    } finally {
+      channel.resumeReads()
+    }
   }
 }
 ```
 
-Each message makes a promise, and the next message on that connection waits for the socket to take this one. That costs a system call per message. Nothing reads that promise. `writeAndFlushSync` skips it.
+The next message on that connection waits for the socket to take this one. That costs a system call per message. Nothing needs to wait here. Drop the promise and the pause.
 
 ```ts
 class EchoHandler extends InboundHandlerAdapter {
   public override channelRead(context: HandlerContext, message: unknown): void {
-    context.writeAndFlushSync(message)
+    context.writeAndFlush(message)
   }
 }
 ```
@@ -52,16 +60,16 @@ Now Netify can group the flushes. Everything a handler flushes while one read is
 
 ## Step 2: flush once per read
 
-The server above still asks for a flush on every message, and each one costs a little bookkeeping. To skip it, queue each reply with `writeSync` and flush in `channelReadComplete`, which runs once after everything from a read has been handled.
+The server above still asks for a flush on every message, and each one costs a little bookkeeping. To skip it, queue each reply with `write` and flush in `channelReadComplete`, which runs once after everything from a read has been handled.
 
 ```ts
 class EchoHandler extends InboundHandlerAdapter {
   public override channelRead(context: HandlerContext, message: unknown): void {
-    context.writeSync(message)
+    context.write(message)
   }
 
-  public override channelReadComplete(context: HandlerContext): Promise<void> {
-    return context.flush()
+  public override channelReadComplete(context: HandlerContext): void {
+    context.flush()
   }
 }
 ```

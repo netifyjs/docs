@@ -83,6 +83,8 @@ class MoveHandler {
 dispatcher.add<MoveHandler>(new MoveHandler())
 ```
 
+`session.send` returns straight away. The reply goes out with everything else written during the read, in one write to the socket. A method can be `async` if it has to wait on something, and later packets from that client wait for it. [How it works](/guide/how-it-works#writing) has the details.
+
 The decorators are standard ones. You don't need `experimentalDecorators` or `reflect-metadata`.
 
 ## Next

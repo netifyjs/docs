@@ -41,12 +41,12 @@ const ROWS: readonly Row[] = [
     topic: 'Slow handlers',
     netty: 'Blocking one stalls every channel on its event loop',
     netify:
-      'Handlers can be async. That connection waits and the rest carry on',
+      'A handler can return a promise and pause reads while it waits. Other channels carry on',
   },
   {
     topic: 'Writes',
     netty: 'A ChannelFuture, or voidPromise to skip it',
-    netify: 'A Promise, or writeSync to skip it',
+    netify: 'Void, with flushed() to wait for the socket',
   },
   {
     topic: 'Buffers',

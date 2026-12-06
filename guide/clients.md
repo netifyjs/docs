@@ -38,7 +38,7 @@ class HelloHandler extends InboundHandlerAdapter<unknown> {
    * @param context the connection
    */
   public override channelActive(context: HandlerContext): void {
-    context.writeAndFlushSync(ByteBuf.fromString('hello'))
+    context.writeAndFlush(ByteBuf.fromString('hello'))
   }
 
   /**
@@ -60,7 +60,7 @@ const channel = await new Bootstrap()
 
 `connect` resolves once the connection's up and your setup has run. If nothing's listening, it rejects with `Connection failed` and the socket error in `cause`.
 
-You can write from a handler or from the channel `connect` gave you. `channel.writeAndFlush('hi')` goes through the whole pipeline, encoders included.
+You can write from a handler or from the channel `connect` gave you. `channel.writeAndFlush('hi')` goes through the whole pipeline, encoders included. It returns straight away, and `await channel.flushed()` tells you when the bytes are on the socket.
 
 ## Waiting for a reply
 
@@ -105,7 +105,7 @@ class AskHandler extends SimpleInboundHandler<string> {
     const answer = Promise.withResolvers<string>()
     this.waiting.push(answer)
 
-    channel.writeAndFlushSync(`${question}\n`)
+    channel.writeAndFlush(`${question}\n`)
     return answer.promise
   }
 
@@ -188,7 +188,7 @@ const client = new ReconnectingClient(
 await client.start()
 
 const channel = await client.waitForChannel()
-await channel.writeAndFlush('hello')
+channel.writeAndFlush('hello')
 ```
 
 Every reconnect makes a new channel, so read `client.channel` or await `waitForChannel()` each time. [TCP](/transports/tcp#reconnecting) has the callbacks and the rest of the settings.
@@ -223,7 +223,7 @@ const channel = await new DatagramBootstrap()
   .handler((channel: DatagramChannel): void => {})
   .connect({ remoteHostname: '127.0.0.1', remotePort: 9000 })
 
-await channel.writeAndFlush(new DatagramPacket('ping'))
+channel.writeAndFlush(new DatagramPacket('ping'))
 ```
 
 Replies arrive in `channelRead` as `DatagramPacket`s. See [UDP](/transports/udp#a-client).
@@ -259,4 +259,4 @@ When you want a pipeline on the client, run the WebSocket codec on a `Bootstrap`
 
 ## HTTP
 
-For calling an API, use `fetch`. Netify's `HttpClientCodec` is for when HTTP sits inside your own protocol, or you need control of the connection. [HTTP](/transports/http#a-client) has an example.
+For calling an API, use `fetch`. Netify's `HttpClientCodec` covers HTTP inside your own protocol, and cases where you need control of the connection. [HTTP](/transports/http#a-client) has an example.

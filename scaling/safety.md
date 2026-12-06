@@ -9,7 +9,7 @@ Every buffer Netify keeps for a client has a cap, but most defaults are high to 
 
 ```ts twoslash
 import {
-  DecoderError,
+  ConsoleLogger,
   InboundHandlerAdapter,
   LengthFieldBasedFrameDecoder,
   ReadTimeoutHandler,
@@ -18,23 +18,24 @@ import {
   type HandlerContext,
 } from '@netifyjs/netify'
 
+const logger = new ConsoleLogger()
+
 /**
- * Hangs up on clients that send bad frames
+ * Hangs up on clients that cause errors
  * @class
  */
 class GuardHandler extends InboundHandlerAdapter<unknown> {
   /**
-   * Closes on any decoder error
+   * Logs the error and closes
    * @param context the connection
    * @param error what went wrong
    */
   public override exceptionCaught(
     context: HandlerContext,
     error: unknown,
-  ): Promise<void> {
-    if (error instanceof DecoderError) return context.close()
-
-    return context.fireExceptionCaught(error)
+  ): void {
+    logger.warn({ err: error, channel: context.channel.id }, 'Channel failed')
+    void context.close()
   }
 }
 
@@ -61,10 +62,10 @@ await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-The frame limit matters most. Set `maxFrameLength` to the largest message your protocol can legitimately send, plus a bit of margin. A frame over the limit gets skipped. The decoder throws `Frame is too large` and carries on with the next frame.
+The frame limit matters most. Set `maxFrameLength` to the largest message your protocol can legitimately send, plus a bit of margin. A frame over the limit is a `DecoderError` with the message `Frame is too large`. Any decoder error goes to `exceptionCaught` and then closes the connection.
 
 ::: warning
-A decoder error doesn't close the connection. It goes to `exceptionCaught`. If nothing handles it, the tail of the pipeline logs `Error was not handled` and the client stays connected. Add a handler like `GuardHandler` that closes on `DecoderError`.
+Other errors don't close the connection. If nothing handles one, the tail of the pipeline logs `Error was not handled` and the client stays connected. Add a handler like `GuardHandler` that decides what to close on.
 :::
 
 Once `maxConnections` or `maxConnectionsPerAddress` is reached, new sockets get closed as they arrive. Both count per process. A [cluster](/scaling/clustering) of 4 allows four times as many. Give the per address limit some headroom. Everyone behind the same NAT shares one address, and with a limit of 1, one person in an office locks out the rest.
@@ -73,13 +74,17 @@ Once `maxConnections` or `maxConnectionsPerAddress` is reached, new sockets get 
 
 ## Slow readers
 
-The write queue limits cover a client that stops reading while you keep sending. Crossing `highWaterMark` only flips `channel.isWritable` to false and fires `channelWritabilityChanged`. It's up to your handler to stop sending or drop the client. `maxPendingBytes` is the hard cap. Writes past it fail with `Write queue is full`. A promise write rejects, and a sync write calls `exceptionCaught`.
+The write queue limits cover a client that stops reading while you keep sending. Crossing `highWaterMark` only flips `channel.isWritable` to false and fires `channelWritabilityChanged`. It's up to your handler to stop sending or drop the client. `maxPendingBytes` is the hard cap. A write past it fires a `QueueFullError` with the message `Write queue is full` into `exceptionCaught`, and the channel closes. [Backpressure](/guide/how-it-works#backpressure) shows how to wait for a channel to drain.
 
-The default hard cap is 64 MiB per channel. In a game, a client that stops reading has usually lost its connection, and a cap of a few snapshots catches them much sooner.
+The default hard cap is 4 MiB per channel. In a game, a client that stops reading has usually lost its connection, and a cap of a few snapshots catches them much sooner.
+
+A close sends what's queued before it ends the socket. A client that stops reading would hold that up forever, and `closeTimeout` caps the wait at 5 seconds by default before the socket is cut.
+
+Reads have a cap too. While reads are paused, anything that still arrives waits in a backlog of up to `maxBacklogBytes`, 1 MiB by default. Past that the channel fires `Read backlog is full` into `exceptionCaught` and hangs up.
 
 ## Rate limits
 
-`ChannelTrafficShapingHandler` holds each connection to a number of bytes a second in each direction. Messages over the limit wait their turn and go out in order. If the connection closes first, they fail with `Channel is closed`. On TCP the socket stops being read until it catches up. `GlobalTrafficShapingHandler` does the same with one limit shared by every connection it's added to. That stops one busy shard from taking more than its share of the link.
+`ChannelTrafficShapingHandler` holds each connection to a number of bytes a second in each direction. Messages over the limit wait their turn and go out in order. If the connection closes first, they're dropped. On TCP the socket stops being read until it catches up. `GlobalTrafficShapingHandler` does the same with one limit shared by every connection it's added to. That stops one busy shard from taking more than its share of the link.
 
 ```ts twoslash
 import {
@@ -103,7 +108,7 @@ await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-Create a new `ChannelTrafficShapingHandler` per connection and share one `GlobalTrafficShapingHandler` across all of them. Put both first, where reads are still raw bytes and writes are already encoded. A single wait is capped at `maxDelay`, 15 seconds by default. Writes made with `writeEncoded` or `ChannelGroup.broadcastSync` skip the pipeline and don't get shaped. On UDP one channel carries every peer, which means the limit covers the whole socket.
+Create a new `ChannelTrafficShapingHandler` per connection and share one `GlobalTrafficShapingHandler` across all of them. Put both first, where reads are still raw bytes and writes are already encoded. A single wait is capped at `maxDelay`, 15 seconds by default. Writes made with `channel.send` or `ChannelGroup.broadcast` skip the pipeline and don't get shaped. On UDP one channel carries every peer, which means the limit covers the whole socket.
 
 ## Timeouts in seconds and milliseconds
 

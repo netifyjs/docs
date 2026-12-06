@@ -23,20 +23,12 @@ import {
  */
 class EchoServerHandler extends InboundHandlerAdapter<unknown> {
   /**
-   * Queues the bytes to go back
+   * Sends the bytes back
    * @param context where this handler sits
    * @param message bytes that came in
    */
   public override channelRead(context: HandlerContext, message: unknown): void {
-    void context.write(message)
-  }
-
-  /**
-   * Sends everything queued so far
-   * @param context where this handler sits
-   */
-  public override channelReadComplete(context: HandlerContext): Promise<void> {
-    return context.flush()
+    context.writeAndFlush(message)
   }
 
   /**
@@ -75,7 +67,7 @@ The function you pass to `childHandler` builds the pipeline for each accepted co
 
 `InboundHandlerAdapter` passes every event along, and you override the ones you care about. At the front of a TCP pipeline, `channelRead` gets a `ByteBuf` of whatever came off the socket. The handler writes it straight back, since the socket end takes `ByteBuf` and `Uint8Array` as is.
 
-`write` only queues. Nothing hits the socket until a flush. `channelReadComplete` runs once after all the reads from one socket chunk, and flushing there sends every reply in one socket write. Most handlers use this write then flush pattern. [How it works](./how-it-works#writing) explains the batching.
+`writeAndFlush` returns straight away. The bytes go out once the read is done, together with every other reply from the same socket chunk, in one socket write. [How it works](./how-it-works#writing) explains when flushes go out.
 
 Give your last handler an `exceptionCaught`. Errors from any handler end up there. Without one they get logged and the connection stays open.
 
@@ -126,7 +118,7 @@ class EchoClientHandler extends InboundHandlerAdapter<unknown> {
    * @param context where this handler sits
    */
   public override channelActive(context: HandlerContext): void {
-    context.writeAndFlushSync(ByteBuf.fromString('Hello, netify'))
+    context.writeAndFlush(ByteBuf.fromString('Hello, netify'))
   }
 
   /**
@@ -152,7 +144,7 @@ await channel.close()
 
 :::
 
-`channelActive` fires once the connection is up and the pipeline is built, which makes it a good spot for a greeting or handshake. `writeAndFlushSync` is `write` plus `flush` for a one-off message like this, with no promise to deal with.
+`channelActive` fires once the connection is up and the pipeline is built, which makes it a good spot for a greeting or handshake. The greeting goes out at the end of the turn, since it isn't sent from inside a read.
 
 If nothing's listening, `connect` rejects with the socket error in `cause`.
 
@@ -171,11 +163,7 @@ await server.close()
 await server.closed
 ```
 
-`close()` resolves as soon as the socket's been told to end, before `channelInactive` runs. If you need cleanup to be finished, say in a test that checks it, await `closed` too.
-
-::: warning
-Writes still queued when a channel closes are rejected. If the last message matters, await its `writeAndFlush` before you close.
-:::
+Closing is graceful. Each channel sends what it has queued before the socket ends, and `close()` settles once every `channelInactive` has run. `server.closed` settles at the same point. `server.shutdownGracefully(timeout)` stops listening and fires a `ShutdownEvent` down every pipeline, which gives your handlers a chance to say goodbye and close on their own. Whatever's still open when the timeout runs out gets closed.
 
 ## Lines of text
 
@@ -216,7 +204,7 @@ class ShoutHandler extends SimpleInboundHandler<string> {
     context: HandlerContext,
     line: string,
   ): void {
-    context.writeAndFlushSync(`${line.toUpperCase()}\n`)
+    context.writeAndFlush(`${line.toUpperCase()}\n`)
   }
 }
 
@@ -242,11 +230,7 @@ Reads run top to bottom, from the framer down to `ShoutHandler`. Writes go the o
 
 Most handlers that sit after a decoder should extend `SimpleInboundHandler`. Messages that match `accepts` arrive in `messageReceived` already typed. Anything else carries on down the pipeline.
 
-The framer strips the line ending, which is why the reply adds `\n` back. Always set `maxLength`, or a client that never sends a newline makes the server buffer forever. An overlong line gets dropped and a `DecoderError` lands in `exceptionCaught`, where closing the connection is usually right. [Safety limits](/scaling/safety) covers the other caps.
-
-::: tip
-Prefer pipeline setup in a class? Pass `new ChannelInitializer<Channel>(setup)` to `childHandler`. It behaves the same as the function.
-:::
+The framer strips the line ending, which is why the reply adds `\n` back. Always set `maxLength`, or a client that never sends a newline makes the server buffer forever. An overlong line raises a `DecoderError`, which reaches `exceptionCaught`, and the connection closes. [Safety limits](/scaling/safety) covers the other caps.
 
 ## Talking to everyone
 
@@ -306,7 +290,7 @@ export class ChatHandler extends SimpleInboundHandler<string> {
   ): void {
     const relayed = `[#${String(context.channel.id)}] ${line}\n`
 
-    void this.room.writeAndFlush(relayed, ChannelGroup.except(context.channel))
+    this.room.writeAndFlush(relayed, ChannelGroup.except(context.channel))
   }
 }
 ```

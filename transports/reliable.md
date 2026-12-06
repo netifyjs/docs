@@ -147,7 +147,7 @@ If you don't set `lanes`, you get `reliable-ordered` on lane 0 and `unreliable` 
 
 Reliable lanes split big messages into fragments and rejoin them at the other end. Unreliable lanes don't, since losing one fragment would lose the whole message anyway. An unreliable message has to fit in one packet. With the default MTU that's 1179 bytes of payload, or 1155 with encryption.
 
-`send` doesn't copy your buffer, and a reliable message may be resent from it later. Don't touch a buffer after sending it. If `send` can't take a message it throws a `RangeError`. Usually that's `Message is too large`, or `Send queue is full` when a lane already has `maxQueuedBytes` waiting.
+`send` doesn't copy your buffer, and a reliable message may be resent from it later. Don't touch a buffer after sending it. If `send` can't take a message it throws a `RangeError`. Usually that's `Message is too large`, or `Send queue is full` when a lane already has `maxQueuedBytes` waiting. Each queued message counts as its payload plus 64 bytes.
 
 ## Encryption
 

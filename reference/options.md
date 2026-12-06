@@ -11,15 +11,20 @@ Every options type in `@netifyjs/netify`. "Default" is what you get when you lea
 
 ### `ChannelOptions`
 
-Taken by every channel. Passed through `childOptions` on servers, `options` on clients and `DatagramBootstrap`, and `channelOptions` on `ReliableBootstrap`. See [How it works](/guide/how-it-works).
+Taken by every channel. Passed through `childOptions` on `ServerBootstrap` and `WebSocketBootstrap`, `options` on clients and `DatagramBootstrap`, and `channelOptions` on `ReliableBootstrap`. See [How it works](/guide/how-it-works).
 
-| Option            | Type     | Default             | What it does                                                      |
-| ----------------- | -------- | ------------------- | ----------------------------------------------------------------- |
-| `logger`          | `Logger` | `ConsoleLogger`     | Where the channel logs                                            |
-| `highWaterMark`   | `number` | `65536` (64 KiB)    | Queued bytes at which `isWritable` turns false                    |
-| `lowWaterMark`    | `number` | `32768` (32 KiB)    | Queued bytes it drops below to turn true again                    |
-| `maxPendingBytes` | `number` | `67108864` (64 MiB) | Queued bytes past which writes fail                               |
-| `flushDelay`      | `number` | `0`                 | Milliseconds flushed writes wait to go out together, streams only |
+| Option            | Type              | Default             | What it does                                                          |
+| ----------------- | ----------------- | ------------------- | --------------------------------------------------------------------- |
+| `logger`          | `Logger`          | `ConsoleLogger`     | Where the channel logs                                                |
+| `highWaterMark`   | `number`          | `65536` (64 KiB)    | Queued bytes at which `isWritable` turns false                        |
+| `lowWaterMark`    | `number`          | `32768` (32 KiB)    | Queued bytes it drops below to turn true again                        |
+| `maxPendingBytes` | `number`          | `4194304` (4 MiB)   | Queued bytes past which the channel fails and closes                  |
+| `flushDelay`      | `number`          | `0`                 | Milliseconds flushed writes wait to go out together                   |
+| `maxBacklogBytes` | `number`          | `1048576` (1 MiB)   | Inbound bytes held while reads are paused on a socket that can't stop |
+| `closeTimeout`    | `number`          | `5000`              | Time `close` waits for queued bytes to go out before it hangs up      |
+| `outbound`        | `OutboundFactory` | `StreamOutbound.of` | Builds the outbound side, bootstraps pick the right one               |
+
+Going past `maxPendingBytes` raises a `QueueFullError` in `exceptionCaught` and closes the channel. A `DatagramChannel` drops the packet and counts it in `droppedPackets` instead. Going past `maxBacklogBytes` closes the channel too. See [Backpressure](/guide/how-it-works#backpressure).
 
 ### `SocketOptions`
 
@@ -290,9 +295,9 @@ See [Handlers](/guide/handlers) and [Safety](/scaling/safety).
 
 `new ReadTimeoutHandler(timeout)` and `new WriteTimeoutHandler(timeout)`. A value that isn't positive and finite, or is above 2147483647 ms, throws a `RangeError`. `IdleStateHandler` has the same upper limit.
 
-| Option    | Type     | Default  | What it does                                       |
-| --------- | -------- | -------- | -------------------------------------------------- |
-| `timeout` | `number` | Required | Quiet reads, or time for one write, before closing |
+| Option    | Type     | Default  | What it does                                                                 |
+| --------- | -------- | -------- | ---------------------------------------------------------------------------- |
+| `timeout` | `number` | Required | Quiet reads, or time for a flushed batch to reach the socket, before closing |
 
 ### `TrafficShapingOptions`
 
@@ -320,6 +325,14 @@ See [Handlers](/guide/handlers) and [Safety](/scaling/safety).
 | -------- | ---------------- | ------------------- | ------------- |
 | `logger` | `Logger \| null` | The pipeline logger | Where it logs |
 
+### `ConsoleLoggerOptions`
+
+`new ConsoleLogger(options)`.
+
+| Option  | Type       | Default  | What it does                                                       |
+| ------- | ---------- | -------- | ------------------------------------------------------------------ |
+| `level` | `LogLevel` | `'info'` | Quietest line printed, `'debug'`, `'info'`, `'warn'` or `'silent'` |
+
 ### `OffloadOptions`
 
 `OffloadHandler<I, O>`. See [Workers](/scaling/workers).
@@ -337,11 +350,12 @@ See [Handlers](/guide/handlers) and [Safety](/scaling/safety).
 
 `WorkerPool`. See [Workers](/scaling/workers).
 
-| Option      | Type            | Default      | What it does                         |
-| ----------- | --------------- | ------------ | ------------------------------------ |
-| `script`    | `string \| URL` | Required     | Script that starts a `WorkerService` |
-| `workers`   | `number`        | One per core | Threads to start                     |
-| `maxQueued` | `number`        | `1024`       | Jobs the pool holds, running or not  |
+| Option       | Type            | Default      | What it does                                                |
+| ------------ | --------------- | ------------ | ----------------------------------------------------------- |
+| `script`     | `string \| URL` | Required     | Script that starts a `WorkerService`                        |
+| `workers`    | `number`        | One per core | Threads to start                                            |
+| `maxQueued`  | `number`        | `1024`       | Jobs the pool holds, running or not                         |
+| `jobTimeout` | `number`        | Off          | Time a thread gets for each job before it's replaced, in ms |
 
 ### `WorkerGroupOptions`
 
@@ -388,6 +402,7 @@ Each worker gets `NETIFY_WORKER`, `NETIFY_WORKERS` and `NETIFY_CLUSTER`, read ba
 | `maxBacklog`     | `number`               | `16777216`                   | Unsent bytes a shard can have waiting               |
 | `secret`         | `string \| Uint8Array` | The cluster's, or none       | Shared secret other shards must prove they hold     |
 | `insecure`       | `boolean`              | `false`                      | Lets links to other machines run without a secret   |
+| `logger`         | `Logger`               | `ConsoleLogger`              | Where listener failures go                          |
 
 ## Reliable UDP
 
@@ -397,26 +412,26 @@ See [Reliable UDP](/transports/reliable). Bad values throw a `RangeError` when t
 
 `ReliableHandler`.
 
-| Option           | Type                           | Default                        | What it does                                         |
-| ---------------- | ------------------------------ | ------------------------------ | ---------------------------------------------------- |
-| `role`           | `ReliableRole`                 | Required                       | `'server'` or `'client'`                             |
-| `server`         | `PacketAddress`                | Required on clients            | Server to connect to                                 |
-| `lanes`          | `readonly LaneOptions[]`       | `ReliableHandler.defaultLanes` | Lanes, the same on both ends, `1` to `127`           |
-| `mtu`            | `number`                       | `1200`                         | Largest packet, `256` to `65507`                     |
-| `timeout`        | `number`                       | `10000`                        | Silence before a peer is dropped                     |
-| `keepalive`      | `number`                       | `1000`                         | Idle time before an empty packet                     |
-| `tick`           | `number`                       | `10`                           | How often resends and timeouts run                   |
-| `ackDelay`       | `number`                       | `1`                            | Longest a lone ack waits                             |
-| `maxPeers`       | `number`                       | `4096`                         | Peers at once                                        |
-| `maxMessageSize` | `number`                       | `262144` (256 KiB)             | Largest message after joining fragments              |
-| `maxQueuedBytes` | `number`                       | `4194304` (4 MiB)              | Bytes queued per lane before `send` throws           |
-| `maxResends`     | `number`                       | `64`                           | Sends of one message before the peer is dropped      |
-| `window`         | `number`                       | `1024`                         | Reliable messages in flight per lane, `1` to `16384` |
-| `congestion`     | `boolean`                      | `false`                        | Halves the window on loss                            |
-| `maxSendRate`    | `number`                       | `0`                            | Bytes a second per peer, `0` for no limit            |
-| `pacing`         | `boolean`                      | `true`                         | Grows the data in flight as acks arrive              |
-| `encryption`     | `boolean \| EncryptionOptions` | `false`                        | Encrypts data packets on both ends                   |
-| `simulate`       | `SimulateOptions`              | Off                            | Fakes loss and lag                                   |
+| Option           | Type                           | Default                        | What it does                                                              |
+| ---------------- | ------------------------------ | ------------------------------ | ------------------------------------------------------------------------- |
+| `role`           | `ReliableRole`                 | Required                       | `'server'` or `'client'`                                                  |
+| `server`         | `PacketAddress`                | Required on clients            | Server to connect to                                                      |
+| `lanes`          | `readonly LaneOptions[]`       | `ReliableHandler.defaultLanes` | Lanes, the same on both ends, `1` to `127`                                |
+| `mtu`            | `number`                       | `1200`                         | Largest packet, `256` to `65507`                                          |
+| `timeout`        | `number`                       | `10000`                        | Silence before a peer is dropped                                          |
+| `keepalive`      | `number`                       | `1000`                         | Idle time before an empty packet                                          |
+| `tick`           | `number`                       | `10`                           | How often resends and timeouts run                                        |
+| `ackDelay`       | `number`                       | `1`                            | Longest a lone ack waits                                                  |
+| `maxPeers`       | `number`                       | `4096`                         | Peers at once                                                             |
+| `maxMessageSize` | `number`                       | `262144` (256 KiB)             | Largest message after joining fragments                                   |
+| `maxQueuedBytes` | `number`                       | `4194304` (4 MiB)              | Bytes queued per lane before `send` throws, each message counting 64 more |
+| `maxResends`     | `number`                       | `64`                           | Sends of one message before the peer is dropped                           |
+| `window`         | `number`                       | `1024`                         | Reliable messages in flight per lane, `1` to `16384`                      |
+| `congestion`     | `boolean`                      | `false`                        | Halves the window on loss                                                 |
+| `maxSendRate`    | `number`                       | `0`                            | Bytes a second per peer, `0` for no limit                                 |
+| `pacing`         | `boolean`                      | `true`                         | Grows the data in flight as acks arrive                                   |
+| `encryption`     | `boolean \| EncryptionOptions` | `false`                        | Encrypts data packets on both ends                                        |
+| `simulate`       | `SimulateOptions`              | Off                            | Fakes loss and lag                                                        |
 
 `ReliableHandler.defaultLanes` is `reliable-ordered` on lane 0 and `unreliable` on lane 1.
 
@@ -458,22 +473,24 @@ See [WebSocket](/transports/websocket).
 
 Passed to `WebSocketBootstrap.options`.
 
-| Option                     | Type             | Default             | What it does                                        |
-| -------------------------- | ---------------- | ------------------- | --------------------------------------------------- |
-| `path`                     | `string`         | Any path            | Only upgrades requests for this path                |
-| `tls`                      | `TLSOptions`     | None                | Certificates for `wss`                              |
-| `reusePort`                | `boolean`        | `false`             | Lets several processes share the port               |
-| `maxConnections`           | `number`         | No limit            | Open connections, extras get a `503`                |
-| `maxPayloadLength`         | `number`         | `1048576` (1 MiB)   | Largest message a client can send                   |
-| `idleTimeout`              | `number`         | `120`               | Seconds of silence before Bun closes the socket     |
-| `backpressureLimit`        | `number`         | `16777216` (16 MiB) | Bytes Bun queues before Netify holds sends          |
-| `closeOnBackpressureLimit` | `boolean`        | `false`             | Closes a socket past the limit                      |
-| `closeTimeout`             | `number`         | `10000`             | Time a closing socket gets to send its queue, in ms |
-| `perMessageDeflate`        | `boolean`        | `false`             | Compresses messages                                 |
-| `sendPings`                | `boolean`        | `true`              | Pings idle sockets                                  |
-| `upgrade`                  | `UpgradeHandler` | Accepts everyone    | Checks each request before upgrading                |
-| `controlFrames`            | `boolean`        | `false`             | Passes pings and pongs to the pipeline              |
-| `pooled`                   | `boolean`        | `true`              | Reuses each channel's binary frame                  |
+| Option                     | Type             | Default             | What it does                                     |
+| -------------------------- | ---------------- | ------------------- | ------------------------------------------------ |
+| `path`                     | `string`         | Any path            | Only upgrades requests for this path             |
+| `tls`                      | `TLSOptions`     | None                | Certificates for `wss`                           |
+| `reusePort`                | `boolean`        | `false`             | Lets several processes share the port            |
+| `maxConnections`           | `number`         | No limit            | Open connections, extras get a `503`             |
+| `maxConnectionsPerAddress` | `number`         | No limit            | Open connections from one IP, extras get a `429` |
+| `maxPayloadLength`         | `number`         | `1048576` (1 MiB)   | Largest message a client can send                |
+| `idleTimeout`              | `number`         | `120`               | Seconds of silence before Bun closes the socket  |
+| `backpressureLimit`        | `number`         | `16777216` (16 MiB) | Bytes Bun queues before Netify holds sends       |
+| `closeOnBackpressureLimit` | `boolean`        | `false`             | Closes a socket past the limit                   |
+| `perMessageDeflate`        | `boolean`        | `false`             | Compresses messages                              |
+| `sendPings`                | `boolean`        | `true`              | Pings idle sockets                               |
+| `upgrade`                  | `UpgradeHandler` | Accepts everyone    | Checks each request before upgrading             |
+| `controlFrames`            | `boolean`        | `false`             | Passes pings and pongs to the pipeline           |
+| `pooled`                   | `boolean`        | `true`              | Reuses each channel's binary frame               |
+
+A closing socket gets `closeTimeout` from `ChannelOptions` to send its queue. Set it through `childOptions`.
 
 ### `WebSocketBindOptions`
 

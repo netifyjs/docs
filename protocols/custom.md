@@ -205,13 +205,79 @@ class ChatProtocol extends Protocol {
 
 `encode` returns null for anything that isn't one of its packets. The codec lets those through untouched, which keeps a `ByteBuf` written by another handler working.
 
-A protocol can skip the array `encode` returns for its busiest packets. Override `straight()` to return a `DirectWriter`. Its `measure(packet)` says the most bytes a packet needs, or -1 to leave it to `encode`. Its `write(packet, target, offset)` then writes into the socket's outbound buffer and returns how many bytes it used. SmartFoxServer Pro does this for raw extension replies.
-
 The `'server'` passed to `super` is the role. A protocol that reads different packets on each end takes the role in its constructor and registers the right formats for it. The ready-made ones do this with `SmartFoxPro.server()` and `SmartFoxPro.client()`.
+
+### Writing straight to the socket
+
+A protocol can skip the array `encode` returns for its busiest packets, like SmartFoxServer Pro does for raw extension replies. Override `straight()` to return a `DirectWriter`:
+
+- `measure(packet)` says the most bytes a packet needs, or -1 to leave it to `encode`.
+- `write(packet, target, offset)` writes the packet into `target` at `offset` and returns how many bytes it used, or -1.
+
+```ts twoslash
+declare class Chat {
+  public readonly text: string
+  private constructor()
+  public static of(text: string): Chat
+}
+// ---cut---
+import { type DirectWriter } from '@netifyjs/protocol'
+
+/**
+ * Writes chat lines without an array in between
+ * @class
+ */
+class ChatWriter implements DirectWriter {
+  /**
+   * Turns text into UTF-8
+   */
+  private readonly encoder: TextEncoder
+
+  /**
+   * Starts with its own encoder
+   */
+  public constructor() {
+    this.encoder = new TextEncoder()
+  }
+
+  /**
+   * Header plus the worst case for the text
+   * @param packet what's being sent
+   */
+  public measure(packet: unknown): number {
+    if (!(packet instanceof Chat)) return -1
+
+    return 3 + packet.text.length * 3
+  }
+
+  /**
+   * Writes the header and the text
+   * @param packet what's being sent
+   * @param target bytes to write into
+   * @param offset where the frame starts
+   */
+  public write(packet: unknown, target: Uint8Array, offset: number): number {
+    if (!(packet instanceof Chat)) return -1
+
+    const body = target.subarray(offset + 3, offset + this.measure(packet))
+    const { written } = this.encoder.encodeInto(packet.text, body)
+    const length = written + 1
+
+    target[offset] = length >> 8
+    target[offset + 1] = length & 0xff
+    target[offset + 2] = 2
+    return 3 + written
+  }
+}
+```
+
+`ChatProtocol` hands one out with `public override straight(): DirectWriter { return new ChatWriter() }`. Each codec asks for it once.
+
+The codec only writes this way when nothing outbound sits between it and the socket. It reserves `measure` bytes in the channel's staging buffer, calls `write`, and gives back what wasn't used. If there's no room, like for a packet over 4 KiB or on a WebSocket channel, or `write` returns -1, the packet goes through `encode` instead.
 
 ## The codec
 
-`PacketCodec` is a [`ByteToMessageDecoder`](/guide/codecs) with the outbound half already written. Writes go through `protocol.encode`. You write `decode`.
+`PacketCodec` is a [`ByteToMessageDecoder`](/guide/codecs) with the outbound half already written. One handler does both directions. Packets written to the channel go through the protocol's `DirectWriter` or `encode`. Bytes and `ByteBuf`s pass straight through. You write `decode`.
 
 ```ts twoslash
 import { Protocol } from '@netifyjs/protocol'
@@ -234,7 +300,7 @@ class ChatCodec extends PacketCodec<object> {
   /**
    * Knows the packets
    */
-  private readonly protocol: ChatProtocol
+  private readonly chat: ChatProtocol
 
   /**
    * @param protocol knows the packets
@@ -242,7 +308,7 @@ class ChatCodec extends PacketCodec<object> {
   public constructor(protocol: ChatProtocol) {
     super(protocol)
 
-    this.protocol = protocol
+    this.chat = protocol
   }
 
   /**
@@ -263,7 +329,7 @@ class ChatCodec extends PacketCodec<object> {
 
       input.skipBytes(2)
       const opcode = input.readUint8()
-      const packet = this.protocol.read(opcode, input.readSlice(length - 1))
+      const packet = this.chat.read(opcode, input.readSlice(length - 1))
       if (packet === null) throw new Error('Opcode is unknown')
 
       this.push(out, packet, start)
@@ -272,9 +338,15 @@ class ChatCodec extends PacketCodec<object> {
 }
 ```
 
-Call `this.push(out, packet, start)` with the reader index the frame began at. Don't push to `out` yourself. If the codec is taken out of the pipeline partway through a read, it uses those indexes to pass on the bytes of the packets nobody handled.
+The base class keeps `this.protocol` typed as a plain `Protocol`, which is why the codec keeps its own `chat` field for `read`.
 
-Half a frame is normal on TCP. Return without consuming it and `decode` runs again when more arrives. The second argument to `super` takes the usual decoder limits, like `maxCumulation`.
+Call `this.push(out, packet, start)` with the reader index the frame began at. Don't push to `out` yourself. If the codec is taken out of the pipeline partway through a read, its `rewind` uses those indexes to pass on the bytes of the packets nobody handled. Packets decoded while reads are paused wait in the codec and go on once reads resume.
+
+Half a frame is normal on TCP. Return without consuming it and `decode` runs again when more arrives. The second argument to `super` takes the usual decoder limits, like `maxCumulation`. A `decode` that throws closes the connection.
+
+A slice of `input` is a view of the decoder's buffer. Turn what you need into strings or numbers, like `read` does here, or copy the bytes if a packet keeps them after the read.
+
+`PacketCodec.on(channel)` finds the codec a channel was set up with, or null.
 
 ## Handling packets
 
@@ -370,20 +442,25 @@ await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-One dispatcher serves every connection. Add as many handler classes as you like. Two methods for the same packet throw `Packet is already handled` when the second is added. A packet with no method carries on down the pipeline. A method can return a promise, and the next packet on that connection waits for it.
+One dispatcher serves every connection. Add as many handler classes as you like. Two methods for the same packet throw `Packet is already handled` when the second is added. A packet with no method carries on down the pipeline. A subclass that overrides a decorated method gets its own version called.
+
+Methods run synchronously, inside the read that decoded the packet. `session.send` doesn't wait for anything, and every reply written during the read leaves in one write at the end of it.
+
+A method can be `async`. The dispatcher pauses reads on that connection until its promise settles. The next packet from that client waits for it. Other connections carry on. A rejection goes to `exceptionCaught`. [Async work](/guide/handlers#async-work) has more on pausing reads.
 
 ## Sessions
 
 Each connection has one `Session`. It's made on first use and kept on the channel.
 
-| Member    | What it does                                  |
-| --------- | --------------------------------------------- |
-| `user`    | Whatever you put there at login, or null      |
-| `channel` | The Netify channel underneath                 |
-| `send`    | Writes a packet and flushes, through `encode` |
-| `close`   | Hangs up                                      |
+| Member    | What it does                                                          |
+| --------- | --------------------------------------------------------------------- |
+| `user`    | Whatever you put there at login, or null                              |
+| `channel` | The Netify channel underneath                                         |
+| `moved`   | True for a session that came over from another worker                 |
+| `send`    | Writes a packet and flushes, going out at the end of the read or turn |
+| `close`   | Hangs up once queued bytes have gone, and settles once it's closed    |
 
-Outside a handler, `Session.of<Player>(channel)` gets the session for a channel.
+Outside a handler, `Session.of<Player>(channel)` gets the session for a channel. A send from outside a read, like a timer or another player's packet, goes out at the end of the current turn. To know a packet reached the socket, `await session.channel.flushed()`. The rest is in [Writing](/guide/how-it-works#writing).
 
 ## Connection events
 
@@ -425,7 +502,9 @@ class ChatRoom {
 }
 ```
 
-An event can have several listeners. They run in the order they were added.
+An event can have several listeners. They run in the order they were added. An `async` listener holds reads on that connection, and the next listener waits for it.
+
+`Opened` doesn't fire for a session that moved to another worker, since it already fired where the client connected. `Closed` fires on the worker the session lives on.
 
 ## Routing on a field
 

@@ -28,11 +28,8 @@ export class ChatHandler extends InboundHandlerAdapter<string> {
    * @param context where this handler sits
    * @param line one line of text
    */
-  public override channelRead(
-    context: HandlerContext,
-    line: string,
-  ): Promise<void> {
-    return context.writeAndFlush(`You said ${line}\n`)
+  public override channelRead(context: HandlerContext, line: string): void {
+    context.writeAndFlush(`You said ${line}\n`)
   }
 }
 
@@ -54,9 +51,7 @@ Incoming data runs top to bottom. `lines` splits the bytes into lines, `decoder`
 
 You'll use `addLast` for nearly everything. `addBefore` and `replace` are for changing a live pipeline, like swapping in a different codec after a handshake. All the methods are in the [reference](/reference/api#pipeline).
 
-The setup function runs once per connection and can be async. The channel reads nothing until it's done and `channelActive` has run, which lets `handlerAdded` load state without racing the first message. Clients work the same way with `new Bootstrap().handler(setup)`.
-
-Pass the bootstrap a handler object instead of a function and that one instance goes into every pipeline. [Sharing a handler](/guide/handlers#sharing-a-handler) covers when that's safe.
+The setup function runs once per connection, synchronously, before `channelActive`. If it throws, the error goes to `exceptionCaught` and the channel closes. Clients work the same way with `new Bootstrap().handler(setup)`. To put one handler instance in every pipeline, build it outside the function and add it inside. [Sharing a handler](/guide/handlers#sharing-a-handler) covers when that's safe.
 
 ## Where a write starts
 
@@ -81,11 +76,8 @@ export class GameHandler extends InboundHandlerAdapter<string> {
    * @param context where this handler sits
    * @param line what they typed
    */
-  public override channelRead(
-    context: HandlerContext,
-    line: string,
-  ): Promise<void> {
-    return context.writeAndFlush(`You said ${line}\n`)
+  public override channelRead(context: HandlerContext, line: string): void {
+    context.writeAndFlush(`You said ${line}\n`)
   }
 }
 
@@ -99,30 +91,23 @@ export class AuthHandler extends InboundHandlerAdapter<string> {
    * @param context where this handler sits
    * @param line what they typed
    */
-  public override async channelRead(
-    context: HandlerContext,
-    line: string,
-  ): Promise<void> {
+  public override channelRead(context: HandlerContext, line: string): void {
     if (line !== 'hunter2') {
-      await context.close()
+      void context.close()
       return
     }
 
-    context.pipeline.replace<GameHandler>(
-      context.name,
-      'game',
-      new GameHandler(),
-    )
-    await context.writeAndFlush('Welcome\n')
+    context.pipeline.replace(context.name, 'game', new GameHandler())
+    context.writeAndFlush('Welcome\n')
   }
 }
 ```
 
 `AuthHandler` can still write through its context after being replaced, which lets it finish the call it's in. The new handler's `handlerAdded` runs first, then the old one's `handlerRemoved`. Anything the old one passes on after that goes through the new one. A removed decoder hands any bytes it was holding to the handler after it.
 
-## Running work in line
+## Work from outside a read
 
-Inbound events on a channel run one at a time, but a timer or a message from another channel can fire mid-event. `channel.execute(task)` puts the task in the same queue as the events, and the two never overlap.
+A timer or a message from another channel can write to a channel at any time. Writes are synchronous and can't land in the middle of another handler's read. Flushes from outside a read go out at the end of the turn.
 
 ```ts twoslash
 import { type Channel } from '@netifyjs/netify'
@@ -133,7 +118,7 @@ import { type Channel } from '@netifyjs/netify'
  */
 export function tick(channel: Channel): void {
   const timer = setInterval((): void => {
-    void channel.execute((): Promise<void> => channel.writeAndFlush('tick\n'))
+    channel.writeAndFlush('tick\n')
   }, 50)
 
   void channel.closed.then((): void => {
@@ -142,7 +127,7 @@ export function tick(channel: Channel): void {
 }
 ```
 
-If the task throws, the error goes to `exceptionCaught` like any other handler error. `channel.closed` resolves after `channelInactive` has run, whichever side hung up. That makes it the easiest place to stop timers like this one.
+If a write throws on its way out, the error goes to `exceptionCaught` like any other handler error. `channel.closed` resolves after `channelInactive` has run, whichever side hung up. That makes it the easiest place to stop timers like this one.
 
 ## Attributes
 
@@ -182,18 +167,17 @@ export class LoginHandler extends InboundHandlerAdapter<string> {
    * @param context where this handler sits
    * @param line one line of text
    */
-  public override channelRead(
-    context: HandlerContext,
-    line: string,
-  ): Promise<void> {
+  public override channelRead(context: HandlerContext, line: string): void {
     const attributes = context.channel.attributes
 
     const session = attributes.get<Session>(SESSION)
-    if (session !== null)
-      return context.writeAndFlush(`${session.name}: ${line}\n`)
+    if (session !== null) {
+      context.writeAndFlush(`${session.name}: ${line}\n`)
+      return
+    }
 
     attributes.set<Session>(SESSION, { name: line })
-    return context.writeAndFlush(`Hello, ${line}\n`)
+    context.writeAndFlush(`Hello, ${line}\n`)
   }
 }
 ```
@@ -230,7 +214,7 @@ export class StreamHandler extends InboundHandlerAdapter<unknown> {
    * @param channel the new connection
    */
   private sendMore(channel: Channel): void {
-    while (channel.isWritable) channel.writeAndFlushSync(new Uint8Array(1024))
+    while (channel.isWritable) channel.writeAndFlush(new Uint8Array(1024))
   }
 }
 
@@ -242,13 +226,7 @@ const server = await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-The defaults are 64 KiB high and 32 KiB low, and at 64 MiB writes fail with `Write queue is full`. Most request and reply protocols never get close. Check `isWritable` when you stream lots of data or push to clients on a timer. The limits are under [ChannelOptions](/reference/options#channeloptions).
-
-## Writing without promises
-
-Every write has a `Sync` twin, like `writeAndFlushSync`, that skips the promise. A game server writing to thousands of channels every tick saves a lot of allocation this way. The catch is you hear nothing back, except for a full write queue, which still reaches `exceptionCaught`. Stick to promises by default and switch hot paths once you've measured them.
-
-`channel.writeEncoded(bytes)` goes further and puts bytes straight into the write queue, past every handler. Encode a message once and send the same bytes to many channels. The bytes need whatever framing the pipeline would add, like a length prefix.
+The defaults are 64 KiB high and 32 KiB low. Past `maxPendingBytes`, 4 MiB by default, the channel raises a `QueueFullError` and closes. Most request and reply protocols never get close. Check `isWritable` when you stream lots of data or push to clients on a timer, or `await channel.writable()` between chunks. The limits are under [ChannelOptions](/reference/options#channeloptions).
 
 ## ChannelGroup
 
@@ -285,10 +263,10 @@ export class RoomHandler extends InboundHandlerAdapter<string> {
    * Joins the room
    * @param context where this handler sits
    */
-  public override channelActive(context: HandlerContext): Promise<void> {
+  public override channelActive(context: HandlerContext): void {
     this.room.add(context.channel)
 
-    return context.fireChannelActive()
+    context.fireChannelActive()
   }
 
   /**
@@ -296,24 +274,17 @@ export class RoomHandler extends InboundHandlerAdapter<string> {
    * @param context where this handler sits
    * @param line one line of text
    */
-  public override async channelRead(
-    context: HandlerContext,
-    line: string,
-  ): Promise<void> {
-    const result = await this.room.writeAndFlush(
-      `${line}\n`,
-      ChannelGroup.except(context.channel),
-    )
-
-    if (result.failed.length > 0)
-      console.warn(`${String(result.failed.length)} sends failed`)
+  public override channelRead(context: HandlerContext, line: string): void {
+    this.room.writeAndFlush(`${line}\n`, ChannelGroup.except(context.channel))
   }
 }
 ```
 
-The second argument filters members. `ChannelGroup.except(channel)` leaves out the sender, and any function from channel to boolean works too. Leave it out to send to everyone. The result lists the channels that `succeeded` and those that `failed`, with each failure's error. A `ByteBuf` you pass is duplicated per channel, which keeps one channel's reads from moving another's indexes.
+The second argument filters members. `ChannelGroup.except(channel)` leaves out the sender, and any function from channel to boolean works too. Leave it out to send to everyone. `writeAndFlush` runs the message through each member's pipeline and returns nothing. A failure on one channel goes to that channel's `exceptionCaught`. A `ByteBuf` you pass is duplicated per channel, which keeps one channel's reads from moving another's indexes.
 
-For game state, `broadcast` and `broadcastSync` send the same encoded bytes to everyone. They skip the pipelines, which means the frame needs its length prefix already.
+A group is iterable, and `size`, `has` and `remove` work like a `Set`. `close()` closes every member, or those a matcher picks, and settles once they're all closed.
+
+For game state, `broadcast` takes bytes you've already encoded and sends them to every member with [`channel.send`](/guide/how-it-works#broadcasting). It says how many members it reached. It skips the pipelines, which means the frame needs its length prefix already.
 
 ```ts twoslash
 import { ByteBuf, ChannelGroup, type Channel } from '@netifyjs/netify'
@@ -326,7 +297,7 @@ import { ByteBuf, ChannelGroup, type Channel } from '@netifyjs/netify'
 export function sendTick(match: ChannelGroup, tick: number): number {
   const frame = ByteBuf.allocate(6).writeUint16(4).writeUint32(tick)
 
-  return match.broadcastSync(
+  return match.broadcast(
     frame,
     (channel: Channel): boolean => channel.isWritable,
   )

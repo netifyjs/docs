@@ -16,9 +16,11 @@ Starting TCP servers and clients. See [How it works](/guide/how-it-works) and [T
 | Export               | Kind  | What it is                                          |
 | -------------------- | ----- | --------------------------------------------------- |
 | `ServerBootstrap`    | Class | Builds and binds a TCP or Unix socket server        |
+| `ServerChannel`      | Class | A listening server and its child channels           |
 | `Bootstrap`          | Class | Builds and connects a TCP or Unix client            |
 | `ReconnectingClient` | Class | Client that reconnects with backoff                 |
 | `Dispatcher`         | Class | Bun socket handler that turns sockets into channels |
+| `ServerAddress`      | Type  | Host and port, or Unix path, of a server            |
 | `BindOptions`        | Type  | `TcpBindOptions \| UnixBindOptions`                 |
 | `TcpBindOptions`     | Type  | Host and port to listen on                          |
 | `UnixBindOptions`    | Type  | Unix socket path to listen on                       |
@@ -51,42 +53,45 @@ Reading and writing bytes. See [ByteBuf](/guide/bytebuf), and [Games](/scaling/g
 
 Connections, pipelines and the pieces under them. See [How it works](/guide/how-it-works) and [Pipeline](/guide/pipeline).
 
-| Export               | Kind  | What it is                                         |
-| -------------------- | ----- | -------------------------------------------------- |
-| `Channel`            | Class | One connection and its pipeline                    |
-| `ServerChannel`      | Class | A listening server and its child channels          |
-| `ShutdownEvent`      | Class | Fired on each channel by `shutdownGracefully`      |
-| `Pipeline`           | Class | Ordered chain of handlers on a channel             |
-| `HandlerContext`     | Class | A handler's link in the pipeline                   |
-| `ChannelInitializer` | Class | Handler that runs a setup function once            |
-| `ChannelGroup`       | Class | Set of channels for broadcasting                   |
-| `AttributeKey`       | Class | Typed key for per channel state                    |
-| `AttributeMap`       | Class | Per channel state store                            |
-| `ChannelOptions`     | Type  | Logger and write limits for a channel              |
-| `ChannelSetup`       | Type  | Function that builds a channel's pipeline          |
-| `ChannelMatcher`     | Type  | Picks channels in a `ChannelGroup`                 |
-| `GroupResult`        | Type  | Channels that succeeded and failed in a group call |
-| `GroupFailure`       | Type  | One failed channel and its error                   |
-| `ServerAddress`      | Type  | Host and port, or Unix path, of a server           |
-| `Transport`          | Type  | The socket under a channel                         |
+| Export            | Kind  | What it is                                               |
+| ----------------- | ----- | -------------------------------------------------------- |
+| `Channel`         | Class | One connection and its pipeline                          |
+| `ShutdownEvent`   | Class | Fired on each channel by `shutdownGracefully`            |
+| `Pipeline`        | Class | Ordered chain of handlers on a channel                   |
+| `HandlerContext`  | Class | A handler's link in the pipeline                         |
+| `ChannelGroup`    | Class | Set of channels for broadcasting                         |
+| `AttributeKey`    | Class | Typed key for per channel state                          |
+| `AttributeMap`    | Class | Per channel state store                                  |
+| `QueueFullError`  | Class | Raised once a channel holds more than `maxPendingBytes`  |
+| `SocketTransport` | Class | `Transport` over a Bun TCP or Unix socket                |
+| `StreamOutbound`  | Class | Outbound side of a stream socket, the default            |
+| `FlushScheduler`  | Class | Sends flushes at the end of a read or turn               |
+| `ChannelOptions`  | Type  | Logger, write limits and outbound side for a channel     |
+| `ChannelSetup`    | Type  | Function that builds a channel's pipeline                |
+| `ChannelMatcher`  | Type  | Picks channels in a `ChannelGroup`                       |
+| `Transport`       | Type  | The socket under a channel                               |
+| `Outbound`        | Type  | Where a channel's outgoing bytes wait for the socket     |
+| `OutboundFactory` | Type  | Builds an `Outbound` for a transport                     |
+| `OutboundLimits`  | Type  | Water marks, pending cap and flush delay for an outbound |
+| `OutboundEvents`  | Type  | Writability and failure callbacks an outbound reports to |
+| `Flushable`       | Type  | Anything with a `send` that `FlushScheduler` can call    |
 
 ### Handlers
 
 Handler types and the base classes to extend. See [Handlers](/guide/handlers).
 
-| Export                   | Kind  | What it is                                      |
-| ------------------------ | ----- | ----------------------------------------------- |
-| `InboundHandlerAdapter`  | Class | Base for inbound handlers, forwards every event |
-| `OutboundHandlerAdapter` | Class | Base for outbound handlers, forwards every call |
-| `DuplexHandlerAdapter`   | Class | Base for handlers that do both                  |
-| `SimpleInboundHandler`   | Class | Inbound base that only takes one message type   |
-| `pending`                | Const | Null if a handler's result is already done      |
-| `resolved`               | Const | The settled promise sync work hands back        |
-| `ChannelHandler`         | Type  | `InboundHandler \| OutboundHandler`             |
-| `InboundHandler`         | Type  | Callbacks for inbound events                    |
-| `OutboundHandler`        | Type  | Callbacks for write, flush and close            |
-| `DuplexHandler`          | Type  | `InboundHandler & OutboundHandler`              |
-| `LifecycleCallbacks`     | Type  | `handlerAdded` and `handlerRemoved`             |
+| Export                   | Kind  | What it is                                           |
+| ------------------------ | ----- | ---------------------------------------------------- |
+| `InboundHandlerAdapter`  | Class | Base for inbound handlers, forwards every event      |
+| `OutboundHandlerAdapter` | Class | Base for outbound handlers, forwards every call      |
+| `DuplexHandlerAdapter`   | Class | Base for handlers that do both                       |
+| `SimpleInboundHandler`   | Class | Inbound base that only takes one message type        |
+| `Outcome`                | Type  | `void \| Promise<void>`, what inbound methods return |
+| `ChannelHandler`         | Type  | `InboundHandler \| OutboundHandler`                  |
+| `InboundHandler`         | Type  | Callbacks for inbound events                         |
+| `OutboundHandler`        | Type  | Callbacks for write, flush and close                 |
+| `DuplexHandler`          | Type  | `InboundHandler & OutboundHandler`                   |
+| `LifecycleCallbacks`     | Type  | `handlerAdded` and `handlerRemoved`                  |
 
 ### Built in handlers
 
@@ -98,7 +103,7 @@ Timeouts, batching, rate limits, metrics, logging and offloading. See [Safety](/
 | `IdleStateEvent`               | Class | Which side went idle                        |
 | `ReadTimeoutHandler`           | Class | Closes a channel that stops reading         |
 | `ReadTimeoutError`             | Class | Raised by `ReadTimeoutHandler`              |
-| `WriteTimeoutHandler`          | Class | Closes a channel whose write takes too long |
+| `WriteTimeoutHandler`          | Class | Closes a channel whose flush takes too long |
 | `WriteTimeoutError`            | Class | Raised by `WriteTimeoutHandler`             |
 | `LoggingHandler`               | Class | Logs every event that passes                |
 | `MetricsHandler`               | Class | Counts connections, bytes and messages      |
@@ -291,6 +296,7 @@ Processes sharing a port. See [Clustering](/scaling/clustering).
 | Export           | Kind  | What it is                                  |
 | ---------------- | ----- | ------------------------------------------- |
 | `Cluster`        | Class | Starts, stops and reloads worker processes  |
+| `RestartPolicy`  | Class | Backoff for bringing crashed workers back   |
 | `ClusterOptions` | Type  | Script, worker count, restarts and timeouts |
 | `ClusterStats`   | Type  | Counts from `cluster.stats`                 |
 | `ReloadOrder`    | Type  | `'start-first' \| 'stop-first'`             |
@@ -315,13 +321,15 @@ Zones split over processes. See [Sharding](/scaling/sharding).
 
 ### Logging
 
-| Export          | Kind  | What it is                            |
-| --------------- | ----- | ------------------------------------- |
-| `ConsoleLogger` | Class | Default logger, writes to the console |
-| `Logger`        | Type  | `debug` and `warn` with fields        |
-| `LogFields`     | Type  | `Record<string, unknown>`             |
+| Export                 | Kind  | What it is                                   |
+| ---------------------- | ----- | -------------------------------------------- |
+| `ConsoleLogger`        | Class | Default logger, writes to the console        |
+| `Logger`               | Type  | `debug` and `warn` with fields               |
+| `LogFields`            | Type  | `Record<string, unknown>`                    |
+| `LogLevel`             | Type  | `'debug' \| 'info' \| 'warn' \| 'silent'`    |
+| `ConsoleLoggerOptions` | Type  | `level`, the quietest line that gets printed |
 
-Any logger with these two methods works, like pino. Pass it as `logger` in `ChannelOptions`.
+Any logger with these two methods works, like pino. Pass it as `logger` in `ChannelOptions`. `new ConsoleLogger({ level: 'debug' })` prints debug lines too. The default level is `'info'`, which hides them.
 
 ## Classes
 
@@ -329,112 +337,163 @@ Signatures leave out `public`. `get` marks a getter and `static` a static member
 
 ### Channel
 
-| Member                           | Signature                                            | What it does                            |
-| -------------------------------- | ---------------------------------------------------- | --------------------------------------- |
-| `id`                             | `readonly number`                                    | Unique id in this process               |
-| `pipeline`                       | `readonly Pipeline`                                  | The handler chain                       |
-| `attributes`                     | `readonly AttributeMap`                              | Per channel state                       |
-| `closed`                         | `readonly Promise<void>`                             | Resolves once the channel has shut down |
-| `isActive`                       | `get boolean`                                        | Connected and set up                    |
-| `isWritable`                     | `get boolean`                                        | False above the high water mark         |
-| `pendingBytes`                   | `get number`                                         | Bytes waiting for the socket            |
-| `remoteAddress`                  | `get string`                                         | Peer IP                                 |
-| `remotePort`                     | `get number`                                         | Peer port                               |
-| `write`                          | `(message: unknown): Promise<void>`                  | Writes through the pipeline             |
-| `flush`                          | `(): Promise<void>`                                  | Sends what's been written               |
-| `writeAndFlush`                  | `(message: unknown): Promise<void>`                  | Writes and flushes                      |
-| `writeSync`                      | `(message: unknown): void`                           | Write with no promise                   |
-| `writeAndFlushSync`              | `(message: unknown): void`                           | Write and flush with no promise         |
-| `writeEncoded`                   | `(bytes: Uint8Array \| ByteBuf): Promise<void>`      | Writes bytes past every handler         |
-| `writeAndFlushEncoded`           | `(bytes: Uint8Array \| ByteBuf): Promise<void>`      | `writeEncoded` plus a flush             |
-| `writeAndFlushEncodedSync`       | `(bytes: Uint8Array \| ByteBuf): void`               | Same with no promise                    |
-| `writeEncodedSync`               | `(bytes: Uint8Array \| ByteBuf): void`               | Queues encoded bytes, no flush          |
-| `reserve`                        | `(size: number): number`                             | Makes room in the outbound buffer, or -1|
-| `stagingBuffer`                  | `Uint8Array`                                         | Where `reserve` hands out room          |
-| `commitStaged`                   | `(unused?: number): void`                            | Finishes a reserved write               |
-| `close`                          | `(): Promise<void>`                                  | Closes through the outbound handlers    |
-| `execute`                        | `(task: () => void \| Promise<void>): Promise<void>` | Runs a task in line with inbound events |
-| `activate`                       | `(setup?: ChannelSetup \| null): Promise<void>`      | Runs setup and fires `channelActive`    |
-| `handleData`                     | `(bytes: Uint8Array): Promise<void>`                 | Transport hook for incoming bytes       |
-| `handleMessage`                  | `(message: unknown): Promise<void>`                  | Transport hook for incoming messages    |
-| `handleDrain`                    | `(): void`                                           | Transport hook for socket drain         |
-| `handleClose`                    | `(): Promise<void>`                                  | Transport hook for socket close         |
-| `handleError`                    | `(error: unknown): Promise<void>`                    | Transport hook for socket errors        |
-| `Channel.defaultHighWaterMark`   | `static number`                                      | `65536`                                 |
-| `Channel.defaultLowWaterMark`    | `static number`                                      | `32768`                                 |
-| `Channel.defaultMaxPendingBytes` | `static number`                                      | `67108864`                              |
+`new Channel(transport: Transport, options?: ChannelOptions)`. Bootstraps build channels for you. Every write method returns `void` and flushed bytes go out at the end of the read or turn. See [Writing](/guide/how-it-works#writing) and [Closing](/guide/how-it-works#closing).
+
+| Member                           | Signature                                | What it does                                       |
+| -------------------------------- | ---------------------------------------- | -------------------------------------------------- |
+| `id`                             | `readonly number`                        | Unique id in this process                          |
+| `pipeline`                       | `readonly Pipeline`                      | The handler chain                                  |
+| `attributes`                     | `readonly AttributeMap`                  | Per channel state                                  |
+| `closed`                         | `readonly Promise<void>`                 | Settles once it's closed and `channelInactive` ran |
+| `isActive`                       | `get boolean`                            | Connected and set up                               |
+| `isWritable`                     | `get boolean`                            | False above the high water mark                    |
+| `isReadPaused`                   | `get boolean`                            | Reads are on hold                                  |
+| `bytesRead`                      | `get number`                             | Bytes read so far                                  |
+| `bytesWritten`                   | `get number`                             | Bytes the socket has taken so far                  |
+| `pendingBytes`                   | `get number`                             | Bytes waiting for the socket                       |
+| `remoteAddress`                  | `get string`                             | Peer IP                                            |
+| `remotePort`                     | `get number`                             | Peer port                                          |
+| `write`                          | `(message: unknown): void`               | Writes through the pipeline from the tail          |
+| `flush`                          | `(): void`                               | Asks for what's been written to go out             |
+| `writeAndFlush`                  | `(message: unknown): void`               | Writes and flushes                                 |
+| `send`                           | `(bytes: Uint8Array \| ByteBuf): void`   | Sends encoded bytes past every handler and flushes |
+| `flushed`                        | `(): Promise<void>`                      | Settles once everything written so far is sent     |
+| `writable`                       | `(): Promise<void>`                      | Settles once it's below the high water mark        |
+| `close`                          | `(): Promise<void>`                      | Sends what's queued, then closes                   |
+| `abort`                          | `(): Promise<void>`                      | Drops anything queued and closes now               |
+| `pauseReads`                     | `(): void`                               | Holds reads back, counted                          |
+| `resumeReads`                    | `(): void`                               | Undoes one `pauseReads`                            |
+| `reserve`                        | `(size: number): number`                 | Makes room in the outbound bytes, or -1            |
+| `stagingBuffer`                  | `get Uint8Array`                         | Where `reserve` hands out room                     |
+| `commit`                         | `(unused?: number): void`                | Queues what was written into reserved room         |
+| `activate`                       | `(setup?: ChannelSetup \| null): void`   | Runs setup and fires `channelActive`               |
+| `receiveBytes`                   | `(bytes: Uint8Array): void`              | Transport hook for stream bytes                    |
+| `receive`                        | `(message: unknown, size: number): void` | Transport hook for one message                     |
+| `drained`                        | `(): void`                               | Transport hook for socket drain                    |
+| `failed`                         | `(error: unknown): void`                 | Transport hook for socket errors                   |
+| `ended`                          | `(): void`                               | Transport hook for socket close                    |
+| `deferRead`                      | `(resume: () => void): void`             | Carries a paused read on before later ones         |
+| `Channel.defaultHighWaterMark`   | `static number`                          | `65536`                                            |
+| `Channel.defaultLowWaterMark`    | `static number`                          | `32768`                                            |
+| `Channel.defaultMaxPendingBytes` | `static number`                          | `4194304`                                          |
+| `Channel.defaultMaxBacklogBytes` | `static number`                          | `1048576`                                          |
+| `Channel.defaultCloseTimeout`    | `static number`                          | `5000`                                             |
+
+`reserve`, `stagingBuffer` and `commit` are only safe from a handler whose `context.writesToSocket` is true. The transport hooks are for bootstraps and custom transports. Bytes handed to `receive` or `receiveBytes` belong to the channel from then on. Past `maxPendingBytes` the channel fails with a `QueueFullError` and closes.
 
 ### Pipeline
 
-| Member                          | Signature                                                          | What it does                            |
-| ------------------------------- | ------------------------------------------------------------------ | --------------------------------------- |
-| `channel`                       | `readonly Channel`                                                 | Channel it belongs to                   |
-| `logger`                        | `readonly Logger`                                                  | Logger for unhandled events             |
-| `tracker`                       | `readonly WriteTracker`                                            | Write and flush ordering                |
-| `syncing`                       | `boolean`                                                          | Set during a sync write                 |
-| `addFirst`                      | `<T>(name: string, handler: T): this`                              | Adds next to the head                   |
-| `addLast`                       | `<T>(name: string, handler: T): this`                              | Adds next to the tail                   |
-| `addBefore`                     | `<T>(base: string, name: string, handler: T): this`                | Adds on the head side of `base`         |
-| `addAfter`                      | `<T>(base: string, name: string, handler: T): this`                | Adds on the tail side of `base`         |
-| `remove`                        | `<T>(name: string): T`                                             | Removes and returns a handler           |
-| `replace`                       | `<T>(base: string, name: string, handler: T): ChannelHandler`      | Swaps a handler and returns the old one |
-| `get`                           | `<T>(name: string): T \| null`                                     | Handler by name                         |
-| `find`                          | `<T>(type: abstract new (...parameters: never[]) => T): T \| null` | Handler by class                        |
-| `context`                       | `(name: string): HandlerContext \| null`                           | Context by name                         |
-| `names`                         | `(): string[]`                                                     | Handler names in order                  |
-| `settle`                        | `(): Promise<void>`                                                | Waits for every add and remove hook     |
-| `fireChannelActive`             | `(): Promise<void>`                                                | Starts `channelActive` at the head      |
-| `fireChannelInactive`           | `(): Promise<void>`                                                | Starts `channelInactive` at the head    |
-| `fireChannelRead`               | `(message: unknown): Promise<void>`                                | Starts a read at the head               |
-| `fireChannelReadComplete`       | `(): Promise<void>`                                                | Starts `channelReadComplete`            |
-| `fireChannelWritabilityChanged` | `(): Promise<void>`                                                | Starts `channelWritabilityChanged`      |
-| `fireUserEventTriggered`        | `(event: unknown): Promise<void>`                                  | Sends a user event through              |
-| `fireExceptionCaught`           | `(error: unknown): Promise<void>`                                  | Sends an error through                  |
-| `write`                         | `(message: unknown): Promise<void>`                                | Writes from the tail                    |
-| `writeSync`                     | `(message: unknown): void`                                         | Write with no promise                   |
-| `flush`                         | `(): Promise<void>`                                                | Flushes from the tail                   |
-| `writeAndFlush`                 | `(message: unknown): Promise<void>`                                | Writes and flushes                      |
-| `writeAndFlushSync`             | `(message: unknown): void`                                         | Write and flush with no promise         |
-| `close`                         | `(): Promise<void>`                                                | Closes from the tail                    |
+| Member                          | Signature                                                               | What it does                            |
+| ------------------------------- | ----------------------------------------------------------------------- | --------------------------------------- |
+| `channel`                       | `readonly Channel`                                                      | Channel it belongs to                   |
+| `logger`                        | `readonly Logger`                                                       | Logger for unhandled events             |
+| `version`                       | `number`                                                                | Goes up on every change                 |
+| `addFirst`                      | `<T>(name: string, handler: T): this`                                   | Adds next to the head                   |
+| `addLast`                       | `<T>(name: string, handler: T): this`                                   | Adds next to the tail                   |
+| `addBefore`                     | `<T>(base: string, name: string, handler: T): this`                     | Adds on the head side of `base`         |
+| `addAfter`                      | `<T>(base: string, name: string, handler: T): this`                     | Adds on the tail side of `base`         |
+| `remove`                        | `(name: string): ChannelHandler`                                        | Removes and returns a handler           |
+| `replace`                       | `(base: string, name: string, handler: ChannelHandler): ChannelHandler` | Swaps a handler and returns the old one |
+| `get`                           | `(name: string): ChannelHandler \| null`                                | Handler by name                         |
+| `find`                          | `<T>(type: abstract new (...parameters: never[]) => T): T \| null`      | Handler by class                        |
+| `context`                       | `(name: string): HandlerContext \| null`                                | Context by name                         |
+| `names`                         | `(): string[]`                                                          | Handler names in order                  |
+| `fireChannelActive`             | `(): void`                                                              | Starts `channelActive` at the head      |
+| `fireChannelInactive`           | `(): void`                                                              | Starts `channelInactive` at the head    |
+| `fireChannelRead`               | `(message: unknown): void`                                              | Starts a read at the head               |
+| `fireChannelReadComplete`       | `(): void`                                                              | Starts `channelReadComplete`            |
+| `fireChannelWritabilityChanged` | `(): void`                                                              | Starts `channelWritabilityChanged`      |
+| `fireUserEventTriggered`        | `(event: unknown): void`                                                | Sends a user event through              |
+| `fireExceptionCaught`           | `(error: unknown): void`                                                | Sends an error through                  |
+| `write`                         | `(message: unknown): void`                                              | Writes from the tail                    |
+| `flush`                         | `(): void`                                                              | Flushes from the tail                   |
+| `writeAndFlush`                 | `(message: unknown): void`                                              | Writes and flushes                      |
+| `close`                         | `(): Promise<void>`                                                     | Closes from the tail                    |
 
-`T` extends `ChannelHandler` throughout.
+`T` extends `ChannelHandler` throughout. `get` hands back a plain `ChannelHandler`. Use `find` or `instanceof` for a typed one.
 
 ### HandlerContext
 
-| Member                          | Signature                           | What it does                       |
-| ------------------------------- | ----------------------------------- | ---------------------------------- |
-| `name`                          | `readonly string`                   | Name in the pipeline               |
-| `pipeline`                      | `readonly Pipeline`                 | Pipeline it belongs to             |
-| `previous`                      | `HandlerContext \| null`            | Neighbour towards the head         |
-| `next`                          | `HandlerContext \| null`            | Neighbour towards the tail         |
-| `handler`                       | `get ChannelHandler`                | The handler it wraps               |
-| `channel`                       | `get Channel`                       | The channel                        |
-| `fireChannelActive`             | `(): Promise<void>`                 | Passes `channelActive` on          |
-| `fireChannelInactive`           | `(): Promise<void>`                 | Passes `channelInactive` on        |
-| `fireChannelRead`               | `(message: unknown): Promise<void>` | Passes a message on                |
-| `fireChannelReadComplete`       | `(): Promise<void>`                 | Passes `channelReadComplete` on    |
-| `fireChannelWritabilityChanged` | `(): Promise<void>`                 | Passes a writability change on     |
-| `fireUserEventTriggered`        | `(event: unknown): Promise<void>`   | Passes a user event on             |
-| `fireExceptionCaught`           | `(error: unknown): Promise<void>`   | Passes an error on                 |
-| `write`                         | `(message: unknown): Promise<void>` | Writes from this point             |
-| `flush`                         | `(): Promise<void>`                 | Flushes from this point            |
-| `writeAndFlush`                 | `(message: unknown): Promise<void>` | Writes and flushes from this point |
-| `writeSync`                     | `(message: unknown): void`          | Write with no promise              |
-| `writeAndFlushSync`             | `(message: unknown): void`          | Write and flush with no promise    |
-| `close`                         | `(): Promise<void>`                 | Closes from this point             |
+| Member                          | Signature                  | What it does                                     |
+| ------------------------------- | -------------------------- | ------------------------------------------------ |
+| `name`                          | `readonly string`          | Name in the pipeline                             |
+| `pipeline`                      | `readonly Pipeline`        | Pipeline it belongs to                           |
+| `previous`                      | `HandlerContext \| null`   | Neighbour towards the head                       |
+| `next`                          | `HandlerContext \| null`   | Neighbour towards the tail                       |
+| `handler`                       | `get ChannelHandler`       | The handler it wraps                             |
+| `channel`                       | `get Channel`              | The channel                                      |
+| `writesToSocket`                | `get boolean`              | No outbound handler sits between it and the head |
+| `fireChannelActive`             | `(): void`                 | Passes `channelActive` on                        |
+| `fireChannelInactive`           | `(): void`                 | Passes `channelInactive` on                      |
+| `fireChannelRead`               | `(message: unknown): void` | Passes a message on                              |
+| `fireChannelReadComplete`       | `(): void`                 | Passes `channelReadComplete` on                  |
+| `fireChannelWritabilityChanged` | `(): void`                 | Passes a writability change on                   |
+| `fireUserEventTriggered`        | `(event: unknown): void`   | Passes a user event on                           |
+| `fireExceptionCaught`           | `(error: unknown): void`   | Passes an error on                               |
+| `write`                         | `(message: unknown): void` | Writes from this point                           |
+| `flush`                         | `(): void`                 | Flushes from this point                          |
+| `writeAndFlush`                 | `(message: unknown): void` | Writes and flushes from this point               |
+| `close`                         | `(): Promise<void>`        | Closes from this point, settles once closed      |
+
+### Handler methods
+
+Inbound methods return `Outcome`, which is `void | Promise<void>`. The core doesn't wait on a returned promise. It only sends a rejection to `exceptionCaught`. Outbound `write`, `flush` and `close` return `void`, and anything they throw goes to `exceptionCaught`. `handlerAdded` and `handlerRemoved` return `void`. See [Async work](/guide/handlers#async-work).
+
+### Codec bases
+
+Members are `protected`, for subclasses.
+
+| Class                  | Member         | Signature                                                   | What it does                                             |
+| ---------------------- | -------------- | ----------------------------------------------------------- | -------------------------------------------------------- |
+| `ByteToMessageDecoder` | `decode`       | `(context: HandlerContext, input: ByteBuf, out: O[]): void` | Reads every whole message the input holds                |
+| `ByteToMessageDecoder` | `decodeLast`   | `(context: HandlerContext, input: ByteBuf, out: O[]): void` | Reads what's left once the peer is gone                  |
+| `ByteToMessageDecoder` | `rewind`       | `(input: ByteBuf, message: O): boolean`                     | Moves the reader back to a message not handed on         |
+| `ByteToMessageDecoder` | `takeFrame`    | `(input: ByteBuf, size: number): ByteBuf`                   | Next bytes as a frame, pooled at the outer level         |
+| `ByteToMessageDecoder` | `frameOf`      | `(input: ByteBuf, index: number, size: number): ByteBuf`    | A frame anywhere in the input                            |
+| `ByteToMessageDecoder` | `pendingBytes` | `get number`                                                | Bytes waiting for the rest of a message                  |
+| `MessageToByteEncoder` | `accepts`      | `(message: unknown): message is T`                          | Picks the messages it encodes                            |
+| `MessageToByteEncoder` | `encode`       | `(context: HandlerContext, message: T): ByteBuf`            | Turns a message into bytes                               |
+| `MessageToByteEncoder` | `measure`      | `(message: T): number`                                      | Most bytes it takes written in place, or -1              |
+| `MessageToByteEncoder` | `encodeInto`   | `(message: T, target: Uint8Array, offset: number): number`  | Writes a measured message in place, returns bytes used   |
+| `MessageToByteEncoder` | `encodeTo`     | `(context: HandlerContext, message: T): void`               | Encodes and writes on, override to write several buffers |
+
+Pooled frames from a `ByteToMessageDecoder` go back to the pool once `fireChannelRead` returns. Call `retain()` on one you keep. `measure` and `encodeInto` are optional. When both are there and `context.writesToSocket` is true, the encoder writes straight into the channel's staging bytes.
+
+### Outbound
+
+The `Outbound` type is the outbound side of a channel. `ChannelOptions.outbound` takes an `OutboundFactory`, `(transport, limits, events) => Outbound`. `StreamOutbound.of` is the default for TCP.
+
+| Member          | Signature                  | What it does                                           |
+| --------------- | -------------------------- | ------------------------------------------------------ |
+| `isWritable`    | `readonly boolean`         | Below the high water mark                              |
+| `pendingBytes`  | `readonly number`          | Bytes waiting to go out                                |
+| `writtenBytes`  | `readonly number`          | Bytes the socket has taken                             |
+| `stagingBuffer` | `readonly Uint8Array`      | Where reserved room points                             |
+| `write`         | `(message: unknown): void` | Queues a message, throws a `TypeError` for other kinds |
+| `reserve`       | `(size: number): number`   | Makes room to write into, or -1                        |
+| `commit`        | `(unused?: number): void`  | Queues what was written into reserved room             |
+| `flush`         | `(): void`                 | Asks for everything queued to go out                   |
+| `send`          | `(): void`                 | Sends now what a flush asked for                       |
+| `drain`         | `(): void`                 | Carries on after the socket emptied                    |
+| `flushed`       | `(): Promise<void>`        | Settles once everything queued so far is out           |
+| `reading`       | `(reading: boolean): void` | Notes the channel's own read starting or ending        |
+| `fail`          | `(error: Error): void`     | Drops what's waiting and refuses later writes          |
+
+`StreamOutbound.stagingSize` is `65536`, the size of each shared staging slab. `StreamOutbound.stagingLimit` is `4096`, the largest write copied into staging. Bigger ones are queued by reference. `FlushScheduler.shared` is the scheduler every channel in a thread uses.
 
 ### ByteBuf
 
 #### Creating
 
-| Member                       | Signature                                                                                       | What it does               |
-| ---------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------- |
-| `ByteBuf.allocate`           | `static (capacity?: number, maxCapacity?: number): ByteBuf`                                     | Empty buffer               |
-| `ByteBuf.wrap`               | `static (bytes: Uint8Array): ByteBuf`                                                           | Buffer over existing bytes |
-| `ByteBuf.fromString`         | `static (value: string): ByteBuf`                                                               | Buffer holding UTF-8 text  |
-| `ByteBuf.copyBytes`          | `static (source: Uint8Array, from: number, target: Uint8Array, to: number, size: number): void` | Copies between arrays      |
-| `ByteBuf.defaultCapacity`    | `static number`                                                                                 | `256`                      |
-| `ByteBuf.defaultMaxCapacity` | `static number`                                                                                 | `67108864`                 |
+| Member                       | Signature                                                                                       | What it does                      |
+| ---------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------- |
+| `ByteBuf.allocate`           | `static (capacity?: number, maxCapacity?: number): ByteBuf`                                     | Empty buffer                      |
+| `ByteBuf.wrap`               | `static (bytes: Uint8Array): ByteBuf`                                                           | Buffer over existing bytes        |
+| `ByteBuf.wrapInto`           | `static (bytes: Uint8Array, target: ByteBuf): ByteBuf`                                          | Points `target` at existing bytes |
+| `ByteBuf.fromString`         | `static (value: string): ByteBuf`                                                               | Buffer holding UTF-8 text         |
+| `ByteBuf.copyBytes`          | `static (source: Uint8Array, from: number, target: Uint8Array, to: number, size: number): void` | Copies between arrays             |
+| `ByteBuf.defaultCapacity`    | `static number`                                                                                 | `256`                             |
+| `ByteBuf.defaultMaxCapacity` | `static number`                                                                                 | `67108864`                        |
 
 #### Indexes and capacity
 
@@ -494,14 +553,15 @@ Each number type comes in four forms. `getX(index)` and `setX(index, value)` wor
 
 See [Pooled frames](/guide/bytebuf#pooled-frames).
 
-| Member            | Signature                             | What it does                              |
-| ----------------- | ------------------------------------- | ----------------------------------------- |
-| `retain`          | `(): this`                            | Adds an owner                             |
-| `release`         | `(): boolean`                         | Drops an owner, true if it was the last   |
-| `refCnt`          | `number`                              | Owners it has                             |
-| `pooled`          | `boolean`                             | Whether `release` hands it back to a pool |
-| `detach`          | `(): this`                            | Leaves its pool for good                  |
-| `ByteBuf.forPool` | `static (pool: ByteBufPool): ByteBuf` | Empty buffer that belongs to a pool       |
+| Member                | Signature                             | What it does                                                 |
+| --------------------- | ------------------------------------- | ------------------------------------------------------------ |
+| `retain`              | `(): this`                            | Adds an owner                                                |
+| `release`             | `(): boolean`                         | Drops an owner, true if it was the last                      |
+| `refCnt`              | `get number`                          | Owners it has                                                |
+| `pooled`              | `get boolean`                         | Whether `release` hands it back to a pool                    |
+| `detach`              | `(): this`                            | Leaves its pool for good                                     |
+| `ByteBuf.forPool`     | `static (pool: ByteBufPool): ByteBuf` | Empty buffer that belongs to a pool                          |
+| `ByteBuf.debugFrames` | `static boolean`                      | Released frames throw on use, set by `NETIFY_DEBUG_FRAMES=1` |
 
 ### ByteBufPool
 
@@ -514,28 +574,26 @@ See [Pooled frames](/guide/bytebuf#pooled-frames).
 
 ### ChannelGroup
 
-| Member                | Signature                                                                        | What it does                            |
-| --------------------- | -------------------------------------------------------------------------------- | --------------------------------------- |
-| `size`                | `get number`                                                                     | Member count                            |
-| `[Symbol.iterator]`   | `(): Iterator<Channel>`                                                          | Iterates the members                    |
-| `add`                 | `(channel: Channel): this`                                                       | Adds a channel until it closes          |
-| `remove`              | `(channel: Channel): boolean`                                                    | Removes without closing                 |
-| `has`                 | `(channel: Channel): boolean`                                                    | Checks membership                       |
-| `find`                | `(id: number): Channel \| null`                                                  | Member by id                            |
-| `write`               | `(message: unknown, matcher?: ChannelMatcher): Promise<GroupResult>`             | Writes to each match                    |
-| `flush`               | `(matcher?: ChannelMatcher): Promise<GroupResult>`                               | Flushes each match                      |
-| `writeAndFlush`       | `(message: unknown, matcher?: ChannelMatcher): Promise<GroupResult>`             | Writes and flushes each match           |
-| `broadcast`           | `(bytes: Uint8Array \| ByteBuf, matcher?: ChannelMatcher): Promise<GroupResult>` | Sends encoded bytes past the pipelines  |
-| `broadcastSync`       | `(bytes: Uint8Array \| ByteBuf, matcher?: ChannelMatcher \| null): number`       | Same with no promise, returns the count |
-| `close`               | `(matcher?: ChannelMatcher): Promise<GroupResult>`                               | Closes each match                       |
-| `ChannelGroup.all`    | `static (): ChannelMatcher`                                                      | Matches everyone                        |
-| `ChannelGroup.except` | `static (excluded: Channel): ChannelMatcher`                                     | Matches everyone but one                |
+See [Broadcasting](/guide/how-it-works#broadcasting).
+
+| Member                | Signature                                                                  | What it does                                               |
+| --------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `size`                | `get number`                                                               | Member count                                               |
+| `[Symbol.iterator]`   | `(): Iterator<Channel>`                                                    | Iterates the members                                       |
+| `add`                 | `(channel: Channel): this`                                                 | Adds a channel until it closes                             |
+| `remove`              | `(channel: Channel): boolean`                                              | Removes without closing                                    |
+| `has`                 | `(channel: Channel): boolean`                                              | Checks membership                                          |
+| `writeAndFlush`       | `(message: unknown, matcher?: ChannelMatcher \| null): void`               | Writes through each match's pipeline and flushes           |
+| `broadcast`           | `(bytes: Uint8Array \| ByteBuf, matcher?: ChannelMatcher \| null): number` | Sends encoded bytes with `channel.send`, returns the count |
+| `close`               | `(matcher?: ChannelMatcher \| null): Promise<void>`                        | Closes each match, settles once they're closed             |
+| `ChannelGroup.except` | `static (excluded: Channel): ChannelMatcher`                               | Matches everyone but one                                   |
+
+`writeAndFlush` hands each channel its own `duplicate()` of a `ByteBuf`. `broadcast` reads the bytes once and every member shares them. Don't change them afterwards.
 
 ### ServerBootstrap
 
 | Member                            | Signature                                        | What it does                 |
 | --------------------------------- | ------------------------------------------------ | ---------------------------- |
-| `childHandler`                    | `<T extends ChannelHandler>(handler: T): this`   | Handler for each connection  |
 | `childHandler`                    | `(setup: ChannelSetup): this`                    | Setup for each connection    |
 | `options`                         | `(options: ServerOptions): this`                 | Listening socket settings    |
 | `childOptions`                    | `(options: SocketOptions): this`                 | Settings for each connection |
@@ -544,61 +602,67 @@ See [Pooled frames](/guide/bytebuf#pooled-frames).
 
 #### ServerChannel
 
-| Member     | Signature                | What it does                         |
-| ---------- | ------------------------ | ------------------------------------ |
-| `closed`   | `readonly Promise<void>` | Resolves once every child has closed |
-| `address`  | `get ServerAddress`      | Host and port, or Unix path          |
-| `hostname` | `get string`             | Bound host, throws on Unix sockets   |
-| `port`     | `get number`             | Bound port, throws on Unix sockets   |
-| `isOpen`   | `get boolean`            | False once closing starts            |
-| `channels` | `get readonly Channel[]` | Snapshot of open connections         |
-| `close`    | `(): Promise<void>`      | Stops listening and closes children  |
+Every server returns one, `WebSocketServer` included.
+
+| Member               | Signature                           | What it does                                                                                |
+| -------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------- |
+| `closed`             | `readonly Promise<void>`            | Settles once it stopped and every child closed                                              |
+| `address`            | `get ServerAddress`                 | Host and port, or Unix path                                                                 |
+| `hostname`           | `get string`                        | Bound host, throws on Unix sockets                                                          |
+| `port`               | `get number`                        | Bound port, throws on Unix sockets                                                          |
+| `isOpen`             | `get boolean`                       | False once closing starts                                                                   |
+| `connections`        | `get number`                        | Open connections                                                                            |
+| `channels`           | `get readonly Channel[]`            | Snapshot of open connections                                                                |
+| `shutdownGracefully` | `(timeout?: number): Promise<void>` | Stops accepting, fires `ShutdownEvent`, closes the rest after `timeout`, `10000` by default |
+| `close`              | `(): Promise<void>`                 | Stops listening and closes children                                                         |
 
 ### Bootstrap
 
-| Member    | Signature                                      | What it does            |
-| --------- | ---------------------------------------------- | ----------------------- |
-| `handler` | `<T extends ChannelHandler>(handler: T): this` | Handler for the channel |
-| `handler` | `(setup: ChannelSetup): this`                  | Setup for the channel   |
-| `options` | `(options: ClientOptions): this`               | Socket settings         |
-| `connect` | `(address: ConnectOptions): Promise<Channel>`  | Connects                |
+| Member    | Signature                                     | What it does          |
+| --------- | --------------------------------------------- | --------------------- |
+| `handler` | `(setup: ChannelSetup): this`                 | Setup for the channel |
+| `options` | `(options: ClientOptions): this`              | Socket settings       |
+| `connect` | `(address: ConnectOptions): Promise<Channel>` | Connects              |
 
 #### ReconnectingClient
 
 `new ReconnectingClient(bootstrap: Bootstrap, address: ConnectOptions, options?: ReconnectOptions, events?: ReconnectEvents)`
 
-| Member           | Signature              | What it does                    |
-| ---------------- | ---------------------- | ------------------------------- |
-| `channel`        | `get Channel \| null`  | Current channel, or null        |
-| `isRunning`      | `get boolean`          | Started and not given up        |
-| `start`          | `(): Promise<Channel>` | Connects and keeps reconnecting |
-| `waitForChannel` | `(): Promise<Channel>` | Resolves on the next connection |
-| `stop`           | `(): Promise<void>`    | Stops retrying and closes       |
+| Member           | Signature              | What it does                     |
+| ---------------- | ---------------------- | -------------------------------- |
+| `channel`        | `get Channel \| null`  | Current channel, or null         |
+| `isRunning`      | `get boolean`          | Started and not given up         |
+| `start`          | `(): Promise<Channel>` | Connects and keeps reconnecting  |
+| `waitForChannel` | `(): Promise<Channel>` | Current channel, or the next one |
+| `stop`           | `(): Promise<void>`    | Stops retrying and closes        |
 
 ### DatagramBootstrap
 
-| Member                              | Signature                                                     | What it does                |
-| ----------------------------------- | ------------------------------------------------------------- | --------------------------- |
-| `handler`                           | `<T extends ChannelHandler>(handler: T): this`                | Handler for the channel     |
-| `handler`                           | `(setup: ChannelSetup<DatagramChannel>): this`                | Setup for the channel       |
-| `options`                           | `(options: ChannelOptions): this`                             | Channel settings            |
-| `bind`                              | `(options?: DatagramBindOptions): Promise<DatagramChannel>`   | Binds a socket for any peer |
-| `connect`                           | `(options: DatagramConnectOptions): Promise<DatagramChannel>` | Binds a socket for one peer |
-| `DatagramBootstrap.defaultHostname` | `static string`                                               | `'0.0.0.0'`                 |
+| Member                               | Signature                                                     | What it does                |
+| ------------------------------------ | ------------------------------------------------------------- | --------------------------- |
+| `handler`                            | `(setup: ChannelSetup<DatagramChannel>): this`                | Setup for the channel       |
+| `options`                            | `(options: ChannelOptions): this`                             | Channel settings            |
+| `bind`                               | `(options?: DatagramBindOptions): Promise<DatagramChannel>`   | Binds a socket for any peer |
+| `connect`                            | `(options: DatagramConnectOptions): Promise<DatagramChannel>` | Binds a socket for one peer |
+| `DatagramBootstrap.defaultHostname`  | `static string`                                               | `'0.0.0.0'`                 |
+| `DatagramBootstrap.defaultHostname6` | `static string`                                               | `'::'`                      |
 
 ### DatagramChannel
 
-Extends `Channel`. Writes take a `DatagramPacket`, or bytes on a connected channel.
+Extends `Channel`. Writes take a `DatagramPacket`, or bytes on a connected channel. A flush sends the queued packets in one batch. Packets past `maxPendingBytes` are dropped and counted, and the channel stays open.
 
-| Member         | Signature                                                                        | What it does                             |
-| -------------- | -------------------------------------------------------------------------------- | ---------------------------------------- |
-| `localAddress` | `get PacketAddress`                                                              | Bound host and port                      |
-| `isConnected`  | `get boolean`                                                                    | Tied to one peer                         |
-| `sendMany`     | `(content: ByteBuf \| Uint8Array, recipients: readonly PacketAddress[]): number` | One payload to many peers in one syscall |
-| `setBroadcast` | `(enabled: boolean): this`                                                       | Allows broadcast addresses               |
-| `setTtl`       | `(ttl: number): this`                                                            | Sets the hop limit                       |
-| `joinGroup`    | `(group: string, interfaceAddress?: string \| null): boolean`                    | Joins a multicast group                  |
-| `leaveGroup`   | `(group: string, interfaceAddress?: string \| null): boolean`                    | Leaves a multicast group                 |
+| Member           | Signature                                                                        | What it does                                         |
+| ---------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `localAddress`   | `get PacketAddress`                                                              | Bound host and port                                  |
+| `isConnected`    | `get boolean`                                                                    | Tied to one peer                                     |
+| `droppedPackets` | `get number`                                                                     | Packets thrown away on a full queue or a failed send |
+| `sendMany`       | `(content: ByteBuf \| Uint8Array, recipients: readonly PacketAddress[]): number` | One payload to many peers in one syscall             |
+| `setBroadcast`   | `(enabled: boolean): this`                                                       | Allows broadcast addresses                           |
+| `setTtl`         | `(ttl: number): this`                                                            | Sets the hop limit                                   |
+| `joinGroup`      | `(group: string, interfaceAddress?: string \| null): boolean`                    | Joins a multicast group                              |
+| `leaveGroup`     | `(group: string, interfaceAddress?: string \| null): boolean`                    | Leaves a multicast group                             |
+
+`DatagramPacket` is `new DatagramPacket(content: ByteBuf | Uint8Array | string, recipient?: PacketAddress | null, sender?: PacketAddress | null)`, with `content`, `recipient`, `sender` and `reply(content)`, which addresses a new packet to the sender.
 
 ### ReliableBootstrap
 
@@ -617,76 +681,76 @@ Extends `Channel`. Writes take a `DatagramPacket`, or bytes on a connected chann
 | `connected`                       | `get Promise<ReliablePeer>`     | Server peer, on a client                 |
 | `peers`                           | `get ReadonlySet<ReliablePeer>` | Every known peer                         |
 | `publicKey`                       | `get Uint8Array \| null`        | Own public key, or null                  |
+| `snapshot`                        | `(): HandlerSnapshot`           | Totals so far                            |
 | `ReliableHandler.generateKeyPair` | `static (): KeyPair`            | New key pair for a fixed server identity |
 | `ReliableHandler.defaultLanes`    | `static readonly LaneOptions[]` | Reliable ordered, then unreliable        |
 | `ReliableHandler.connectInterval` | `static number`                 | `100` ms between connect packets         |
 
 ### ReliablePeer
 
-| Member           | Signature                                                        | What it does                     |
-| ---------------- | ---------------------------------------------------------------- | -------------------------------- |
-| `address`        | `readonly PacketAddress`                                         | Peer address                     |
-| `salt`           | `readonly number`                                                | Handshake salt                   |
-| `session`        | `number`                                                         | Session id                       |
-| `state`          | `PeerState`                                                      | Where it is in its life          |
-| `stats`          | `readonly PeerStats`                                             | Packet and resend counters       |
-| `lastReceivedAt` | `number`                                                         | Last packet in                   |
-| `lastSentAt`     | `number`                                                         | Last packet out                  |
-| `failed`         | `boolean`                                                        | A message ran out of resends     |
-| `closing`        | `boolean`                                                        | Set by `close`                   |
-| `data`           | `unknown`                                                        | Your own data                    |
-| `cipher`         | `PacketCipher \| null`                                           | Packet cipher, or null           |
-| `rtt`            | `get number`                                                     | Smoothed round trip in ms        |
-| `send`           | `(lane: number, content: ByteBuf \| Uint8Array \| string): void` | Queues a message on a lane       |
-| `close`          | `(): void`                                                       | Hangs up on the next tick        |
-| `receive`        | `(bytes: Uint8Array, now: number, out: ReliableMessage[]): void` | Handler hook for a data packet   |
-| `pack`           | `(now: number, out: Uint8Array[], force: boolean): void`         | Handler hook that builds packets |
-| `isDue`          | `(now: number): boolean`                                         | Has work on this tick            |
-| `hasWork`        | `get boolean`                                                    | Has something to send now        |
-| `owesAck`        | `get boolean`                                                    | Waiting to send an ack           |
+| Member           | Signature                                                        | What it does                         |
+| ---------------- | ---------------------------------------------------------------- | ------------------------------------ |
+| `address`        | `readonly PacketAddress`                                         | Peer address                         |
+| `salt`           | `readonly number`                                                | Handshake salt                       |
+| `session`        | `number`                                                         | Session id                           |
+| `state`          | `PeerState`                                                      | Where it is in its life              |
+| `stats`          | `readonly PeerStats`                                             | Packet and resend counters           |
+| `lastReceivedAt` | `number`                                                         | Last packet in                       |
+| `lastSentAt`     | `number`                                                         | Last packet out                      |
+| `restingIn`      | `number`                                                         | Slot the handler wakes it in, or -1  |
+| `failed`         | `boolean`                                                        | A message ran out of resends         |
+| `closing`        | `boolean`                                                        | Set by `close`                       |
+| `data`           | `unknown`                                                        | Your own data                        |
+| `cipher`         | `PacketCipher \| null`                                           | Packet cipher, or null               |
+| `rtt`            | `get number`                                                     | Smoothed round trip in ms            |
+| `send`           | `(lane: number, content: ByteBuf \| Uint8Array \| string): void` | Queues a message on a lane           |
+| `close`          | `(): void`                                                       | Hangs up on the next tick            |
+| `snapshot`       | `(): PeerSnapshot`                                               | Current counters and send state      |
+| `receive`        | `(bytes: Uint8Array, now: number, out: ReliableMessage[]): void` | Handler hook for a data packet       |
+| `pack`           | `(now: number, out: Uint8Array[], force: boolean): void`         | Handler hook that builds packets     |
+| `isDue`          | `(now: number): boolean`                                         | Has work on this tick                |
+| `quietUntil`     | `get number`                                                     | When a tick next has work, 0 for now |
+| `hasWork`        | `get boolean`                                                    | Has something to send now            |
+| `owesAck`        | `get boolean`                                                    | Waiting to send an ack               |
 
 `ReliableMessage` has `peer`, `lane`, `content` and `reply(content)`, which sends back on the same lane.
 
 ### WebSocketBootstrap
 
-| Member                                       | Signature                                                   | What it does              |
-| -------------------------------------------- | ----------------------------------------------------------- | ------------------------- |
-| `childHandler`                               | `<T extends ChannelHandler>(handler: T): this`              | Handler for each socket   |
-| `childHandler`                               | `(setup: ChannelSetup<WebSocketChannel>): this`             | Setup for each socket     |
-| `options`                                    | `(options: WebSocketBootstrapOptions): this`                | Server settings           |
-| `childOptions`                               | `(options: ChannelOptions): this`                           | Settings for each channel |
-| `bind`                                       | `(address: WebSocketBindOptions): Promise<WebSocketServer>` | Starts listening          |
-| `WebSocketBootstrap.defaultMaxPayloadLength` | `static number`                                             | `1048576`                 |
+| Member                                        | Signature                                                   | What it does              |
+| --------------------------------------------- | ----------------------------------------------------------- | ------------------------- |
+| `childHandler`                                | `(setup: ChannelSetup<WebSocketChannel>): this`             | Setup for each socket     |
+| `options`                                     | `(options: WebSocketBootstrapOptions): this`                | Server settings           |
+| `childOptions`                                | `(options: ChannelOptions): this`                           | Settings for each channel |
+| `bind`                                        | `(address: WebSocketBindOptions): Promise<WebSocketServer>` | Starts listening          |
+| `WebSocketBootstrap.defaultMaxPayloadLength`  | `static number`                                             | `1048576`                 |
+| `WebSocketBootstrap.defaultBackpressureLimit` | `static number`                                             | `16777216`                |
 
 ### WebSocketServer
 
-| Member            | Signature                                                           | What it does                   |
-| ----------------- | ------------------------------------------------------------------- | ------------------------------ |
-| `server`          | `readonly Server<WebSocketState>`                                   | The Bun server                 |
-| `port`            | `get number`                                                        | Bound port                     |
-| `hostname`        | `get string`                                                        | Bound host                     |
-| `channels`        | `get ReadonlySet<WebSocketChannel>`                                 | Every open channel             |
-| `publish`         | `(topic: string, content: ByteBuf \| Uint8Array \| string): number` | Sends to everyone on a topic   |
-| `subscriberCount` | `(topic: string): number`                                           | Sockets on a topic             |
-| `close`           | `(): Promise<void>`                                                 | Stops and closes every channel |
+Extends `ServerChannel` and has `address`, `hostname`, `port`, `isOpen`, `connections`, `closed`, `shutdownGracefully` and `close` too.
+
+| Member            | Signature                                                           | What it does                 |
+| ----------------- | ------------------------------------------------------------------- | ---------------------------- |
+| `channels`        | `get readonly WebSocketChannel[]`                                   | Snapshot of open channels    |
+| `publish`         | `(topic: string, content: ByteBuf \| Uint8Array \| string): number` | Sends to everyone on a topic |
+| `subscriberCount` | `(topic: string): number`                                           | Sockets on a topic           |
 
 ### WebSocketChannel
 
-Extends `Channel`. Writes take frames, strings, `Uint8Array` or `ByteBuf`.
+Extends `Channel`. Writes take frames, strings, `Uint8Array` or `ByteBuf`. Queued messages count towards `maxPendingBytes` like on any channel.
 
 | Member           | Signature                                                           | What it does                        |
 | ---------------- | ------------------------------------------------------------------- | ----------------------------------- |
-| `socket`         | `readonly ServerWebSocket<WebSocketState>`                          | The Bun socket                      |
 | `data`           | `get unknown`                                                       | Data from the upgrade hook, or null |
 | `uri`            | `get string`                                                        | Requested path and query            |
-| `isWritable`     | `get boolean`                                                       | False while Bun is backed up        |
-| `pendingBytes`   | `get number`                                                        | Bytes queued in Netify              |
 | `bufferedAmount` | `get number`                                                        | Bytes queued in Bun                 |
 | `subscribe`      | `(topic: string): boolean`                                          | Joins a topic                       |
 | `unsubscribe`    | `(topic: string): boolean`                                          | Leaves a topic                      |
 | `isSubscribed`   | `(topic: string): boolean`                                          | Checks a topic                      |
 | `publish`        | `(topic: string, content: ByteBuf \| Uint8Array \| string): number` | Sends to everyone else on a topic   |
-| `sendNative`     | `(message: OutgoingMessage): SendResult`                            | Sends now or queues in order        |
+| `receiveText`    | `(text: string): void`                                              | Transport hook for a text message   |
+| `receiveBinary`  | `(bytes: Uint8Array): void`                                         | Transport hook for a binary message |
 
 ### Gateway
 
@@ -697,4 +761,7 @@ Extends `Channel`. Writes take frames, strings, `Uint8Array` or `ByteBuf`.
 | `unsubscribe`     | `(channel: Channel, topic: string): boolean`            | Takes it off again                                    |
 | `isSubscribed`    | `(channel: Channel, topic: string): boolean`            | Checks a local channel                                |
 | `subscriberCount` | `(topic: string): number`                               | Local channels on a topic                             |
+| `topicCount`      | `get number`                                            | Topics with local subscribers                         |
+| `stats`           | `get GatewayStats`                                      | Counts since it was made                              |
 | `publish`         | `(topic: string, bytes: Uint8Array \| ByteBuf): number` | Sends to shards on the topic, returns the local count |
+| `close`           | `(): void`                                              | Stops listening and frees the link                    |

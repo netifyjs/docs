@@ -1,6 +1,6 @@
 ---
 title: Game servers in JavaScript
-description: 'Build a multiplayer game server on Bun with Netify. The tick loop, sync writes, packed state, picking a transport and sharding zones.'
+description: 'Build a multiplayer game server on Bun with Netify. The tick loop, broadcasts, packed state, picking a transport and sharding zones.'
 ---
 
 # Game servers
@@ -73,7 +73,7 @@ class Zone {
     }
     bits.finish()
 
-    this.group.broadcastSync(snapshot)
+    this.group.broadcast(snapshot)
   }
 }
 
@@ -218,13 +218,15 @@ One `GameHandler` serves every pipeline, and each player lives in their channel'
 
 Input gets clamped before it moves anyone. The framer catches oversized frames, but only the game knows how far a player can move in one step. [Safety limits](/scaling/safety) covers the rest of what to check.
 
-`broadcastSync` writes finished bytes straight to the socket and skips the pipeline, encoders included. That's why `broadcast` writes the `uint16` length prefix itself.
+`ChannelGroup.broadcast` sends finished bytes straight to each socket and skips the pipeline, encoders included. That's why `Zone.broadcast` writes the `uint16` length prefix itself. The bytes are queued by reference, and you mustn't change them after sending.
 
-## Sync writes
+## Writes in a tick
 
-`write` and `writeAndFlush` return a promise for every message. Send to thousands of players in a tick and you get thousands of promises nobody awaits. Use the sync versions in a game loop: `writeSync`, `writeAndFlushSync`, `writeAndFlushEncodedSync` for bytes that skip the pipeline, and `ChannelGroup.broadcastSync` for a whole group. `broadcastSync` returns how many channels it sent to. Pass it a matcher such as `ChannelGroup.except(channel)` to leave someone out.
+Writes don't return anything, and a tick can send to thousands of players without making a promise. Flushes from a timer go out together at the end of the event loop turn. [How it works](/guide/how-it-works#writing) has the details.
 
-With no promise to reject, a sync write sends its errors to `exceptionCaught`. The one you'll see is a channel over `maxPendingBytes`, usually a player whose connection has died. For replies to input, call `writeSync` in `channelRead` and flush once in `channelReadComplete`. [Performance](/scaling/performance#flush-once-per-read-batch) shows how.
+For bytes you've already encoded, `channel.send` writes them straight to one socket and `ChannelGroup.broadcast` sends them to a whole group. `broadcast` returns how many channels it sent to. Pass it a matcher such as `ChannelGroup.except(channel)` to leave someone out. [Broadcasting](/guide/how-it-works#broadcasting) covers both.
+
+Write errors go to `exceptionCaught`. The one you'll see is `QueueFullError`, from a channel with more than `maxPendingBytes` waiting to go out. That's usually a player whose connection has died, and Netify closes the channel for you. Replies to input written in `channelRead` go out in one write at the end of the read.
 
 With thousands of players a server spends most of its time in socket writes. Netify already sends each socket once per event loop turn. Set `flushDelay` in `childOptions` to hold writes a few milliseconds longer. Fewer, bigger writes go out, and every message waits up to that long.
 
@@ -447,7 +449,7 @@ A player can be on several topics at once, for example their grid cell plus the 
 
 Start it with a `Cluster`. Worker 0 runs the world and doesn't listen on anything. The others share port 7000, so a zone's players get scattered across all the gateways. Gateways tell each other which topics they have subscribers on, and `publish` only goes to the ones that want it. It copies the frame, and you can reuse your buffer right after. Call `unsubscribe` when a player leaves a zone. Closed channels drop out by themselves. Each link can have one gateway. `gateway.stats` counts topics, channels, publishes and deliveries.
 
-Like `broadcastSync`, snapshots skip the pipelines. Add the length prefix yourself. Leave the bytes alone after publishing, because they only go out to the other shards at the end of the tick.
+Like `ChannelGroup.broadcast`, snapshots skip the pipelines. Add the length prefix yourself.
 
 For inputs, have each gateway gather its players' moves and send the batch with `link.send(0, 'moves', batch)` once a tick. That's far cheaper than a message per input.
 

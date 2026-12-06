@@ -43,11 +43,11 @@ setInterval((): void => {
 | `averageTime`               | Microseconds per message in the handlers after this one |
 | `slowestTime`               | The slowest message since the last snapshot, in µs      |
 
-Byte counts come from the channel. They include writes that skip the pipeline, like `ChannelGroup.broadcastSync` and native WebSocket topics. The rates, `averageTime` and `slowestTime` cover the time since the last `snapshot`, which is why you read them on a timer. Each channel also has its own `bytesRead`, `bytesWritten` and `pendingBytes`.
+Byte counts come from the channel. They include writes that skip the pipeline, like `channel.send`, `ChannelGroup.broadcast` and native WebSocket topics. The rates, `averageTime` and `slowestTime` cover the time since the last `snapshot`, which is why you read them on a timer. Each channel also has its own `bytesRead`, `bytesWritten` and `pendingBytes`.
 
 ## Timing handlers
 
-With `timing: true` the handler measures how long the rest of the pipeline takes per message, including any promise a handler returns. That's two clock reads per message, which is why it's off by default. If `averageTime` keeps rising, your handlers are the bottleneck. [Worker threads](/scaling/workers) or more [shards](/scaling/sharding) will help. Rising `pendingBytes` with a low `averageTime` points at slow clients or a saturated network instead.
+With `timing: true` the handler measures how long the rest of the pipeline takes per message. That's the synchronous part only, and async work a handler starts isn't counted. That's two clock reads per message, which is why it's off by default. If `averageTime` keeps rising, your handlers are the bottleneck. [Worker threads](/scaling/workers) or more [shards](/scaling/sharding) will help. Rising `pendingBytes` with a low `averageTime` points at slow clients or a saturated network instead.
 
 ## In a cluster
 

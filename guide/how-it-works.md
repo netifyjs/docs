@@ -1,6 +1,6 @@
 ---
 title: How Netify works
-description: "What happens between Bun's socket and your handler. Channels, the event queue, pipelines and where each message spends its time."
+description: "What happens between Bun's socket and your handler. Channels, pipelines, synchronous handlers, writes, flushes and closing."
 ---
 
 # How it works
@@ -31,9 +31,13 @@ When you add a handler, Netify records which callbacks it overrides and events s
 
 ### Errors
 
-If a handler throws or its promise rejects, the error goes to `exceptionCaught`, starting at that handler and moving towards the tail until one overrides it. Unhandled errors get logged as a warning and the connection stays open. Give the last handler in each pipeline an `exceptionCaught` and decide there whether to close.
+If a handler throws, or a promise it returned rejects, the error goes to `exceptionCaught`, starting at that handler and moving towards the tail until one overrides it. Errors thrown by an outbound `write`, `flush` or `close` end up there too. Unhandled errors get logged as a warning and the connection stays open. A peer that resets the connection is the exception. Netify logs that at debug level and closes the channel. Give the last handler in each pipeline an `exceptionCaught` and decide there whether to close.
 
-## The event queue
+## Handlers run synchronously
+
+Netify calls handlers the way Netty does. Bun hands the channel a chunk of bytes, the channel runs it through the pipeline, and every handler method has returned before the next chunk goes in. Two messages from one client never run at once, and nothing is awaited between one handler and the next.
+
+An inbound method may return a promise. Netify doesn't wait for it. It only catches a rejection and passes it to `exceptionCaught`. Once your method returns, the next message can arrive, even if your async work hasn't finished. [Async work](/guide/handlers#async-work) shows how to hold later messages back until it has.
 
 ```ts twoslash
 import { SimpleInboundHandler, type HandlerContext } from '@netifyjs/netify'
@@ -55,13 +59,12 @@ export type Players = {
  */
 export class LoginHandler extends SimpleInboundHandler<string> {
   /**
-   * The players
+   * Where players are looked up
    */
   private readonly players: Players
 
   /**
-   * Creates the handler
-   * @param players everyone to send to
+   * @param players where players are looked up
    */
   public constructor(players: Players) {
     super()
@@ -86,84 +89,93 @@ export class LoginHandler extends SimpleInboundHandler<string> {
     context: HandlerContext,
     name: string,
   ): Promise<void> {
-    const player = await this.players.find(name)
-    if (player === null) return context.close()
+    const channel = context.channel
+    channel.pauseReads()
 
-    await context.writeAndFlush(`Welcome back, ${player}\n`)
+    try {
+      const player = await this.players.find(name)
+      if (player === null) {
+        void channel.close()
+        return
+      }
+
+      context.writeAndFlush(`Welcome back, ${player}\n`)
+    } finally {
+      channel.resumeReads()
+    }
   }
 }
 ```
 
-The next line from this client won't reach `LoginHandler` until the lookup is done and the welcome has gone out. Each channel has an `EventQueue` that delivers events one at a time and waits on any promise a handler returns. Two messages from one client never run at once, which means no locks and no "logging in" flag. Other channels carry on meanwhile.
+`pauseReads` runs before the first `await`, while the read is still going. The next line from this client waits until `resumeReads`, and other channels carry on meanwhile. Pauses are counted, which lets two handlers pause the same channel without stepping on each other.
 
-If data keeps arriving while a handler is busy, the queue holds it and the channel stops reading from the socket until the backlog drains. TCP flow control then slows the client down, and unread input can't pile up in memory.
+While reads are paused the socket stops reading where Bun allows it, and TCP flow control slows the client down. Anything that still arrives waits in a backlog, in order. If the backlog passes `maxBacklogBytes` (1 MiB by default) the channel fails with `Read backlog is full` and closes. A decoder that has already split a chunk into several frames keeps the rest back and hands them on after the resume.
 
-The setup function runs inside the queue too. The pipeline is always complete before the first `channelActive` or `channelRead`, even when setup is async.
+The setup function is synchronous too. The pipeline is complete before `channelActive` or the first `channelRead`.
 
-Code outside the pipeline, like a timer, can join the queue with `execute`. The task runs after the current event and before the next one.
+## Writing
+
+`write`, `flush` and `writeAndFlush` return nothing. A write runs through the outbound handlers and lands in the channel's outbound buffer. A flush marks the buffer to go out, and Netify sends it in one system call a little later.
+
+- A flush during the channel's own read goes out once the read is done, after `channelReadComplete`.
+- A flush from anywhere else, like a timer or another channel's read, goes out at the end of the current turn.
+
+If a socket chunk holds fifty messages and the handler answers each one with `writeAndFlush`, the fifty replies still leave in one write. You don't need to batch by hand. A write with no flush stays in the buffer until something flushes it. Set `flushDelay` on the channel and flushes wait that many milliseconds to go out together.
+
+Small writes are copied into a staging slab shared by every channel. Big ones are queued by reference, which means you shouldn't change a `Uint8Array` after writing it. A `ByteBuf` you write counts as borrowed, and Netify copies it if it's still waiting when the read ends. You can write a pooled frame straight back without retaining it.
+
+A write that reaches the socket end of the pipeline as something other than bytes, like a string with no encoder in front of it, throws `Message type is not supported` into `exceptionCaught`.
+
+### Waiting for the socket
+
+Writes don't hand back promises. When you need to know the bytes went out, ask the channel.
 
 ```ts twoslash
 import { type Channel } from '@netifyjs/netify'
 
 declare const channel: Channel
 // ---cut---
-await channel.execute(async (): Promise<void> => {
-  await channel.writeAndFlush(new Uint8Array([1, 2, 3]))
-})
+channel.writeAndFlush(new TextEncoder().encode('Saved\n'))
+await channel.flushed()
 ```
 
-## The synchronous fast path
+`flushed()` settles once everything written so far is on the socket. Calls that wait for the same point share one promise. It rejects if the channel closes first. Being on the socket means Bun has taken the bytes. The peer may not have read them yet.
 
-While handlers stay synchronous the queue is free. On an idle channel a new event runs straight away inside Bun's socket callback, and if no handler returns a promise, none is created or awaited. A backlog only forms when a handler is still busy as the next event arrives.
+### Backpressure
 
-On hot paths like game state updates, keep `channelRead` synchronous and save `async` for handlers that really wait. An `async` handler only pays when it awaits.
-
-## Writing
+If you send faster than the client reads, bytes pile up. Past the high water mark (64 KiB by default) `channel.isWritable` goes false and `channelWritabilityChanged` fires. Below the low water mark (32 KiB) it goes true again. When you stream a lot of data, stop while `isWritable` is false, or wait for `writable()`.
 
 ```ts twoslash
-import { InboundHandlerAdapter, type HandlerContext } from '@netifyjs/netify'
+import { type Channel } from '@netifyjs/netify'
 
-/**
- * Replies to each message and flushes once per batch
- * @class
- */
-export class BatchedHandler extends InboundHandlerAdapter<unknown> {
-  /**
-   * Queues the reply
-   * @param context where this handler sits
-   * @param message what came in
-   */
-  public override channelRead(context: HandlerContext, message: unknown): void {
-    context.writeSync(message)
-  }
-
-  /**
-   * Sends the batch
-   * @param context where this handler sits
-   */
-  public override channelReadComplete(context: HandlerContext): Promise<void> {
-    return context.flush()
-  }
+declare const channel: Channel
+declare const chunks: Uint8Array[]
+// ---cut---
+for (const chunk of chunks) {
+  channel.writeAndFlush(chunk)
+  if (!channel.isWritable) await channel.writable()
 }
 ```
 
-A write goes through the outbound handlers into the channel's outbound buffer. A flush hands the whole queue to the socket at once, copying small writes into one buffer. If a socket chunk holds fifty messages, this handler sees fifty `channelRead` calls and one `channelReadComplete`, and the fifty replies leave in one system call.
+Writes still queue past the high water mark. Past `maxPendingBytes` (4 MiB by default) the channel gives up on the reader. It raises a `QueueFullError`, passes it to `exceptionCaught` and closes the connection without sending the rest. The defaults are in [Options](/reference/options#channeloptions).
 
-Use this pattern for request and reply protocols, and `writeAndFlush` for a one-off message outside a read.
+### Broadcasting
 
-A write's promise settles when its bytes reach the socket, which only happens on a flush. An unflushed `write` stays pending forever.
+`channel.send(bytes)` takes bytes that are already encoded, skips the handlers and puts them straight in the outbound buffer, then flushes. Encode a message once and send the same array to every channel that needs it. Each channel queues a reference, and none of them copies it. The bytes go out as they are, which means they need any framing your encoders would add, like a length prefix. Don't change the array after you've sent it.
 
-`writeSync` and `writeAndFlushSync` skip the promise, for hot paths where you'd throw it away anyway. If one fails, you'll see it in `exceptionCaught`.
+`ChannelGroup.broadcast` does this for every member and says how many it reached. A matcher picks some of them.
 
-::: warning
-A failed write only shows up through its promise. Drop the promise or use a sync form and you'll never see it. The usual culprit is a `string` written into a pipeline with no encoder for it. Await writes while you build a pipeline, then switch to the sync forms once it works.
-:::
+```ts twoslash
+import { ChannelGroup, type Channel } from '@netifyjs/netify'
 
-Sending the same bytes to many channels? Encode them once and send them with `writeEncoded` or `writeAndFlushEncoded`, which skip the pipeline.
+declare const room: ChannelGroup
+declare const sender: Channel
+// ---cut---
+const line = new TextEncoder().encode('Someone joined\n')
+const reached = room.broadcast(line, ChannelGroup.except(sender))
+```
 
-### Backpressure on writes
-
-If a handler sends faster than the client reads, bytes pile up. Past the high water mark (64 KiB by default) `channel.isWritable` goes false and `channelWritabilityChanged` fires. Below the low water mark it goes true again. If you stream a lot of data, stop producing while `isWritable` is false. Past `maxPendingBytes`, writes fail outright. The defaults are in [Options](/reference/options#channeloptions).
+`room.writeAndFlush(message)` sends a message through each member's pipeline instead, which encodes it once per channel. That's the one to use when members have different encoders.
 
 ## Closing
 
@@ -172,11 +184,10 @@ import { type Channel } from '@netifyjs/netify'
 
 declare const channel: Channel
 // ---cut---
-await channel.writeAndFlush(new TextEncoder().encode('Bye\n'))
+channel.writeAndFlush(new TextEncoder().encode('Bye\n'))
 await channel.close()
-await channel.closed
 ```
 
-Closing rejects any queued writes, runs `channelInactive` through the queue, then resolves `closed`. It works the same when the client hangs up first. If the last `writeAndFlush` has to arrive, await it before you close.
+`close()` is graceful. It stops reading, sends what's queued, ends the socket and fires `channelInactive`, then settles. The goodbye above goes out first, with no wait needed before the close. If the queue hasn't emptied after `closeTimeout` (5 seconds by default), the socket is cut anyway. `abort()` drops whatever's queued and ends the socket straight away.
 
-`close()` resolves once the socket's been told to end, before `channelInactive` runs. Await `closed` when cleanup has to be done, say before checking a player's state was saved. Put that cleanup in `channelInactive`, since closing never calls `handlerRemoved`.
+Both settle together with `channel.closed`, after `channelInactive` has run. It works the same when the client hangs up first. Put cleanup in `channelInactive`, since closing never calls `handlerRemoved`.

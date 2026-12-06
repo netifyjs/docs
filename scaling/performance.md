@@ -149,7 +149,7 @@ In the 4000 peer run, each echoed message cost 7.3 µs of CPU, about 40% of it i
 
 ## Game ticks
 
-The `mmo` benchmark runs 5000 TCP players in zones of 50 at 20 Hz. Every tick builds a snapshot per zone and sends it with `broadcastSync`.
+The `mmo` benchmark runs 5000 TCP players in zones of 50 at 20 Hz. Every tick builds a snapshot per zone and sends it with `ChannelGroup.broadcast`.
 
 | Shards | Median tick |
 | ------ | ----------- |
@@ -235,7 +235,7 @@ Each of these rules came out of a profile. Netify's own code sticks to them, and
 
 ### Flush once per read batch
 
-Every flush is a syscall, and one read from Bun often carries several messages. Queue replies in `channelRead` and flush them together in `channelReadComplete`.
+One read from Bun often carries several messages. Flushes asked for during a read already go out in a single write at the end of it. Queuing replies in `channelRead` and flushing once in `channelReadComplete` saves a little bookkeeping on top.
 
 ```ts twoslash
 import { InboundHandlerAdapter, type HandlerContext } from '@netifyjs/netify'
@@ -251,24 +251,20 @@ class EchoHandler extends InboundHandlerAdapter<unknown> {
    * @param message what came in
    */
   public override channelRead(context: HandlerContext, message: unknown): void {
-    context.writeSync(message)
+    context.write(message)
   }
 
   /**
    * Sends the batch
    * @param context the connection
    */
-  public override channelReadComplete(context: HandlerContext): Promise<void> {
-    return context.flush()
+  public override channelReadComplete(context: HandlerContext): void {
+    context.flush()
   }
 }
 ```
 
-Flushes made during one read go out in a single write anyway. A handler that flushes per message isn't far behind.
-
-### Use sync writes
-
-`write` and `writeAndFlush` create a promise for every message. If nothing's going to await it, use `writeSync`, `writeAndFlushSync` or `writeAndFlushEncodedSync`. Errors still reach `exceptionCaught`.
+A handler that flushes per message isn't far behind.
 
 ## Forwarding frames unchanged
 
@@ -276,9 +272,7 @@ Most servers read a message, do something with it and send back a different one.
 
 Some servers only pass messages along. A proxy in front of your game servers is the usual case. It takes bytes from a player and sends the same bytes to a backend. It doesn't care what's inside a message, but it does care where one ends and the next begins. That's what lets it move a player to another backend between two messages and never halfway through one.
 
-If you encode small messages yourself, you can write them straight into the outbound buffer. `channel.reserve(size)` returns an offset into `channel.stagingBuffer`, or -1 if there's no room and you should write the normal way. Fill the bytes in, then call `channel.commitStaged()`. If you reserved more than you used, pass the unused count: `channel.commitStaged(unused)`.
-
-A server like that doesn't need to copy anything. Leave the length field on with `initialBytesToStrip: 0` and hand each frame to `channel.writeEncodedSync`. Frames that sit next to each other in the read are joined and go to the socket in one write, straight from the buffer they arrived in.
+A server like that doesn't need to copy anything. Leave the length field on with `initialBytesToStrip: 0` and hand each frame to `channel.send`. Frames that sit next to each other in the read are joined and go to the socket in one write at the end of the read, straight from the buffer they arrived in.
 
 ```ts twoslash
 import {
@@ -293,20 +287,12 @@ import {
  */
 class RelayHandler extends InboundHandlerAdapter<ByteBuf> {
   /**
-   * Queues the frame untouched
+   * Sends the frame on untouched
    * @param context the connection
    * @param frame one whole frame, length field included
    */
   public override channelRead(context: HandlerContext, frame: ByteBuf): void {
-    context.channel.writeEncodedSync(frame)
-  }
-
-  /**
-   * Sends the lot in one write
-   * @param context the connection
-   */
-  public override channelReadComplete(context: HandlerContext): void {
-    context.channel.flushEncoded()
+    context.channel.send(frame)
   }
 }
 ```
@@ -325,11 +311,17 @@ const decoder = new LengthFieldBasedFrameDecoder({
 
 On the framed echo benchmark, copying and re-framing each message runs at about 84% of a bare `Bun.listen` server on one core and 75% on four. Forwarding frame by frame is about 92% and 82%. With `joinFrames` it's level with bare Bun on one core and at 94% on four.
 
-The bytes are queued by reference and skip your outbound handlers, so don't use this for anything that changes the message. `joinFrames` also needs the length field left on. That's how whoever reads the bytes next tells the frames apart.
+The bytes are queued by reference for the rest of the read and copied only if they're still waiting once it ends. They skip your outbound handlers. Don't use this for anything that changes the message. `joinFrames` also needs the length field left on. That's how whoever reads the bytes next tells the frames apart.
+
+### Encode straight into the outbound buffer
+
+If you encode small messages yourself, you can write them straight into the channel's outbound buffer and skip a copy. Give your `MessageToByteEncoder` a `measure` that returns the most bytes a message can take, or -1, and an `encodeInto` that writes it at an offset and returns the bytes it used. The encoder takes that path on its own if `context.writesToSocket` is true. That's the case if no outbound handler sits between it and the socket.
+
+Outside an encoder you can do the same by hand. `channel.reserve(size)` returns an offset into `channel.stagingBuffer`, or -1 if there's no room and you should write the normal way. Fill the bytes in, then call `channel.commit()`. If you reserved more than you used, pass the unused count: `channel.commit(unused)`. Only do this from a handler whose `context.writesToSocket` is true.
 
 ### Stay synchronous
 
-When a handler returns without awaiting, Netify passes the message on without creating a promise. An `async` method creates one on every call, even if it never awaits anything. Return `void` where you can. Save `async` for handlers that do real I/O.
+Handlers run synchronously and the core never waits on a promise they return. An `async` method still creates one on every call, even if it never awaits anything. Return `void` where you can. Save `async` for handlers that do real I/O, and hold reads around them as [Handlers](/guide/handlers#async-work) shows.
 
 ### Read sizes without copying
 
@@ -341,7 +333,7 @@ A `subarray` call on Bun takes about 25 to 30 ns. That's longer than allocating 
 
 ### Fan out once
 
-Encode a broadcast once and send the same bytes to everyone. On TCP that's `ChannelGroup.broadcastSync`, and on native WebSocket topics it's `server.publish`. Calling `writeAndFlush` in a loop runs the encoder and creates a promise for every player.
+Encode a broadcast once and send the same bytes to everyone. On TCP that's `ChannelGroup.broadcast`, and on native WebSocket topics it's `server.publish`. Calling `writeAndFlush` in a loop runs the encoder once for every player.
 
 ### Shard across cores
 

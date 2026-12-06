@@ -34,10 +34,7 @@ class HelloHandler extends InboundHandlerAdapter<unknown> {
    * @param context where the response goes
    * @param message the aggregated request
    */
-  public override async channelRead(
-    context: HandlerContext,
-    message: unknown,
-  ): Promise<void> {
+  public override channelRead(context: HandlerContext, message: unknown): void {
     if (!(message instanceof FullHttpRequest)) return
 
     const response = new FullHttpResponse(
@@ -47,9 +44,9 @@ class HelloHandler extends InboundHandlerAdapter<unknown> {
     response.headers.set('Content-Type', 'text/plain; charset=utf-8')
     response.setContentLength(response.content.readableBytes)
     response.setKeepAlive(message.isKeepAlive())
-    await context.writeAndFlush(response)
+    context.writeAndFlush(response)
 
-    if (!message.isKeepAlive()) await context.close()
+    if (!message.isKeepAlive()) void context.close()
   }
 
   /**
@@ -57,12 +54,9 @@ class HelloHandler extends InboundHandlerAdapter<unknown> {
    * @param context the connection
    * @param error what went wrong
    */
-  public override async exceptionCaught(
-    context: HandlerContext,
-    error: unknown,
-  ): Promise<void> {
+  public override exceptionCaught(context: HandlerContext, error: unknown): void {
     console.error(error)
-    await context.close()
+    void context.close()
   }
 }
 
@@ -81,9 +75,9 @@ await new ServerBootstrap()
 
 `HttpServerCodec` decodes requests and encodes responses. `HttpObjectAggregator` joins each request's head and body into one `FullHttpRequest`. Its argument is the largest body it'll accept. Anything bigger gets a `413` and the connection closes. Keep the limit as small as you can.
 
-The encoder only writes the headers you set, which means every response needs `setContentLength` or a chunked body. The codec also never closes a connection by itself. If a request isn't keep-alive, close the channel once the response is written.
+The encoder only writes the headers you set, which means every response needs `setContentLength` or a chunked body. The codec also never closes a healthy connection by itself. If a request isn't keep-alive, close the channel after writing the response. `close()` sends what's queued before it ends the socket.
 
-Bad input reaches `exceptionCaught` as a `DecoderError`. The decoder ignores the rest of the connection after that, so close the channel there.
+Bad input reaches `exceptionCaught` as a `DecoderError`, and the channel closes after that whatever your handler does.
 
 ## A client
 
@@ -132,7 +126,7 @@ const channel = await new Bootstrap()
 
 const request = new FullHttpRequest(HttpMethod.GET, '/greeting')
 request.headers.set('Host', '127.0.0.1:8080')
-await channel.writeAndFlush(request)
+channel.writeAndFlush(request)
 ```
 
 The client codec remembers each request's method. That's how it copes with a `HEAD` response that has a `Content-Length` and no body. You can pipeline requests on one connection, and responses match up in order. The encoder doesn't add a `Host` header for you.
@@ -156,18 +150,20 @@ import {
  * Streams a body in three chunks
  * @param context where the response goes
  */
-export const stream = async (context: HandlerContext): Promise<void> => {
+export const stream = (context: HandlerContext): void => {
   const head = new HttpResponse(HttpResponseStatus.OK)
   head.headers.set('Transfer-Encoding', 'chunked')
 
-  await context.write(head)
-  await context.write(new HttpContent('one '))
-  await context.write(new HttpContent('two '))
-  await context.writeAndFlush(new LastHttpContent('three'))
+  context.write(head)
+  context.write(new HttpContent('one '))
+  context.write(new HttpContent('two '))
+  context.writeAndFlush(new LastHttpContent('three'))
 }
 ```
 
 With `Transfer-Encoding: chunked` on the head, each `HttpContent` goes out as a chunk and `LastHttpContent` ends the body. Without it, the pieces go out back to back and the head needs a `Content-Length`.
+
+For a body too big to queue at once, `writeAndFlush` a chunk and `await context.channel.writable()` before the next one. The channel holds at most `maxPendingBytes` and closes past that. See [Backpressure](/guide/how-it-works#backpressure).
 
 ## Messages and headers
 

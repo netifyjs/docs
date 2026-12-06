@@ -19,6 +19,7 @@ A `node:net` server gives you a `data` event with whatever came off the socket. 
 | `socket.on('error')`    | `exceptionCaught`                    |
 | `socket.setTimeout(ms)` | `IdleStateHandler`                   |
 | `socket.end()`          | `context.close()`                    |
+| `socket.pause()`        | `channel.pauseReads()`               |
 | `net.connect(port)`     | `new Bootstrap().connect({ port })`  |
 | `node:cluster`          | [`Cluster`](/scaling/clustering)     |
 
@@ -84,7 +85,7 @@ class MessageHandler extends SimpleInboundHandler<ByteBuf> {
     context: HandlerContext,
     message: ByteBuf,
   ): void {
-    context.writeAndFlushSync(
+    context.writeAndFlush(
       ByteBuf.fromString(`got ${String(message.readableBytes)} bytes`),
     )
   }
@@ -94,11 +95,11 @@ class MessageHandler extends SimpleInboundHandler<ByteBuf> {
    * @param context the connection
    * @param event a user event
    */
-  public override async userEventTriggered(
+  public override userEventTriggered(
     context: HandlerContext,
     event: unknown,
-  ): Promise<void> {
-    if (event instanceof IdleStateEvent) await context.close()
+  ): void {
+    if (event instanceof IdleStateEvent) void context.close()
   }
 }
 
@@ -126,7 +127,7 @@ await new ServerBootstrap()
   .bind({ port: 9000 })
 ```
 
-`maxFrameLength` matters. The hand written version above buffers forever if a client claims a 60 KB message and never sends it. The decoder rejects anything over the limit and sends a `DecoderError` to `exceptionCaught`.
+`maxFrameLength` matters. The hand written version above buffers forever if a client claims a 60 KB message and never sends it. The decoder rejects anything over the limit, sends a `DecoderError` to `exceptionCaught` and closes the connection.
 
 Line based and delimited protocols work the same way with `LineBasedFrameDecoder` and `DelimiterBasedFrameDecoder`. [Your first server](/guide/first-server#lines-of-text) has a line example.
 
@@ -137,6 +138,6 @@ Line based and delimited protocols work the same way with `LineBasedFrameDecoder
 ## Things to know
 
 - Netify runs on Bun, on `Bun.listen` and `Bun.connect`. It doesn't run on Node.
-- TLS is a bind option, not a separate `tls` module. [TCP](/transports/tcp) shows the settings.
+- TLS goes in the bootstrap's `options`, with no separate `tls` module. [TCP](/transports/tcp) shows the settings.
 - Unix sockets use the same bootstraps with a `unix` path.
-- There's no `pause()`. Reads stop on their own while a connection's handlers are behind, and start again once they catch up.
+- `channel.pauseReads()` and `resumeReads()` stand in for `pause()` and `resume()`. Calls are counted, and reads start again once every pause has been resumed. [Handlers](/guide/handlers#async-work) shows how to hold reads around async work.

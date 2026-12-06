@@ -88,11 +88,11 @@ A buffer that grows moves to a new array and stops sharing memory with anything.
 
 ## Pooled frames
 
-The framing decoders don't allocate a new `ByteBuf` per frame. Each keeps a pool and takes a frame back once your `channelRead` returns, or once its promise settles. The native WebSocket server does the same with each channel's binary frames, where the object to retain is `frame.content`. At tens of thousands of messages a second this saves the garbage collector a lot of work.
+The framing decoders don't allocate a new `ByteBuf` per frame. Each keeps a pool and takes a frame back as soon as your `channelRead` returns. The native WebSocket server does the same with each channel's binary frames, where the object to retain is `frame.content`. At tens of thousands of messages a second this saves the garbage collector a lot of work.
 
-Most handlers never notice. Reading the frame and returning is safe, and so is an async handler, because the decoder waits for its promise. Writing the frame on is safe too. An encoder that copies the bytes out straight away, like `LengthFieldPrepender`, lets the frame go back to the pool. Any other write takes it out of the pool for good. A queued write never points at a reused object.
+Most handlers never notice. Reading the frame and returning is safe. Writing the frame on is safe too. The outbound buffer copies its bytes if they're still waiting when the read ends, and a queued write never points at a reused object.
 
-Keeping a frame after `channelRead` finishes needs care. Call `retain()` to hold it and `release()` when you're done.
+Keeping a frame after `channelRead` returns needs care, and that includes reading it after an `await`. An async handler returns at its first `await`, and the frame goes back to the pool right then. Read what you need before the `await`, or call `retain()` to hold the frame and `release()` when you're done.
 
 ```ts twoslash
 import {
@@ -137,10 +137,12 @@ export class Batcher extends InboundHandlerAdapter<unknown> {
    */
   public override channelReadComplete(context: HandlerContext): void {
     for (const frame of this.frames) {
-      context.writeSync(frame.copy())
+      context.write(frame.copy())
       frame.release()
     }
+
     this.frames.length = 0
+    context.flush()
   }
 }
 ```

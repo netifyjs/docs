@@ -67,7 +67,7 @@ new WorkerService<Route, number[]>((route: Route): number[] => [
 
 :::
 
-Jobs and results cross between threads by structured clone. To hand over a buffer you're done with without copying it, pass it in the second argument: `pool.run(input, [input.buffer])`. If the task throws, `run` rejects with the same message. If the input or output can't be cloned, it rejects with `Input is invalid` or `Output is invalid`. A thread that dies fails its jobs with `Worker failed`, and the pool starts a new one. It waits longer between tries if they keep dying. Each thread is handed two jobs at a time and the rest wait in the pool. Once it holds `maxQueued` jobs (1024 by default), running or waiting, `run` rejects with `Pool is full`. `pool.isFull` tells you beforehand, and `await pool.room()` resolves when there's space again. The other options are under [`WorkerPoolOptions`](/reference/options#workerpooloptions).
+Jobs and results cross between threads by structured clone. To hand over a buffer you're done with without copying it, pass it in the second argument: `pool.run(input, [input.buffer])`. If the task throws, `run` rejects with the same message. If the input or output can't be cloned, it rejects with `Input is invalid` or `Output is invalid`. A thread that dies fails its jobs with `Worker failed`, and the pool starts a new one. Set `jobTimeout` to give each job a limit in milliseconds. A thread that runs past it gets replaced, and its jobs fail with `Job timed out`. It waits longer between tries if they keep dying. Each thread is handed two jobs at a time and the rest wait in the pool. Once it holds `maxQueued` jobs (1024 by default), running or waiting, `run` rejects with `Pool is full`. `pool.isFull` tells you beforehand, and `await pool.room()` resolves when there's space again. The other options are under [`WorkerPoolOptions`](/reference/options#workerpooloptions).
 
 `pool.stats` counts jobs running, queued, completed and failed, and threads replaced.
 
@@ -98,13 +98,13 @@ class BytesHandler extends InboundHandlerAdapter<unknown> {
    * @param context where to pass it
    * @param message a frame
    */
-  public override channelRead(
-    context: HandlerContext,
-    message: unknown,
-  ): void | Promise<void> {
-    if (!(message instanceof ByteBuf)) return context.fireChannelRead(message)
+  public override channelRead(context: HandlerContext, message: unknown): void {
+    if (!(message instanceof ByteBuf)) {
+      context.fireChannelRead(message)
+      return
+    }
 
-    return context.fireChannelRead(message.readBytes(message.readableBytes))
+    context.fireChannelRead(message.readBytes(message.readableBytes))
   }
 }
 
@@ -119,15 +119,15 @@ class ReplyHandler extends InboundHandlerAdapter<unknown> {
    * @param message what the thread sent back
    */
   public override channelRead(context: HandlerContext, message: unknown): void {
-    context.writeSync(message)
+    context.write(message)
   }
 
   /**
    * One flush per batch
    * @param context the connection
    */
-  public override channelReadComplete(context: HandlerContext): Promise<void> {
-    return context.flush()
+  public override channelReadComplete(context: HandlerContext): void {
+    context.flush()
   }
 }
 
@@ -222,10 +222,10 @@ class CountHandler extends InboundHandlerAdapter<unknown> {
    * Bumps the shared counter and says hello
    * @param context the connection
    */
-  public override channelActive(context: HandlerContext): Promise<void> {
+  public override channelActive(context: HandlerContext): void {
     Atomics.add(counter, 0, 1)
 
-    return context.writeAndFlush(
+    context.writeAndFlush(
       ByteBuf.fromString(`thread ${String(Cluster.workerId)}\n`),
     )
   }

@@ -23,20 +23,12 @@ import {
  */
 class EchoHandler extends InboundHandlerAdapter<unknown> {
   /**
-   * Queues the bytes without flushing yet
+   * Writes the bytes straight back
    * @param context where to write back
    * @param message the raw buffer that came in
    */
   public override channelRead(context: HandlerContext, message: unknown): void {
-    context.writeSync(message)
-  }
-
-  /**
-   * Flushes once per read batch
-   * @param context the connection to flush
-   */
-  public override channelReadComplete(context: HandlerContext): Promise<void> {
-    return context.flush()
+    context.writeAndFlush(message)
   }
 }
 
@@ -51,15 +43,15 @@ const server = await new ServerBootstrap()
 console.log(`Listening on ${server.hostname}:${String(server.port)}`)
 ```
 
-The `childHandler` function runs for each accepted connection and builds its pipeline. `options` sets up the listening socket and `childOptions` sets up each connection. `bind` gives you a `ServerChannel`, and `server.close()` stops listening and waits for open connections to close.
+The `childHandler` function runs for each accepted connection and builds its pipeline. `options` sets up the listening socket and `childOptions` sets up each connection. `bind` gives you a `ServerChannel`. `server.close()` stops listening and closes every open connection, and `server.shutdownGracefully(timeout)` gives them time to finish first.
 
-The handler queues reads with `writeSync` and flushes once per read batch. Flushes made during one read go out in a single write either way, and flushing once skips the bookkeeping. `writeSync` returns no promise. Use `write` or `writeAndFlush` when you need to know the bytes went out.
+Writes return nothing. A flush asked for during a read goes out when that read ends, which means every reply to one socket chunk leaves in a single write. Await `channel.flushed()` when you need to know the bytes reached the socket. [How it works](/guide/how-it-works#writing) has the details.
 
 If the server faces the internet, set `maxConnections` and `maxConnectionsPerAddress`. Connections over either limit are dropped before a channel exists, and your handlers never see them. You'll usually want an `idleTimeout` too. `noDelay` is on by default. Bun counts idle time in whole seconds and Netify rounds up. For finer timing, use `IdleStateHandler` from [Handlers](/guide/handlers).
 
-A second call to `options` or `childOptions` replaces the first object instead of merging with it. All the settings are in [`ServerOptions`](/reference/options#serveroptions) and [`SocketOptions`](/reference/options#socketoptions).
+`childOptions` also takes the channel settings, like the water marks and `maxPendingBytes`. A second call to `options` or `childOptions` replaces the first object instead of merging with it. All the settings are in [`ServerOptions`](/reference/options#serveroptions) and [`SocketOptions`](/reference/options#socketoptions).
 
-`childHandler` also takes a `ChannelInitializer` or a handler instance. An instance is shared by every connection, which is only safe if it keeps no state. You'll almost always pass a function.
+`childHandler` takes a setup function and nothing else. Make fresh handlers inside it, unless one is meant to be shared, like a handler that owns a room's `ChannelGroup`.
 
 ## A client
 
@@ -93,7 +85,8 @@ const channel = await new Bootstrap()
   })
   .connect({ hostname: '127.0.0.1', port: 7000 })
 
-await channel.writeAndFlush(ByteBuf.fromString('hello'))
+channel.writeAndFlush(ByteBuf.fromString('hello'))
+await channel.flushed()
 ```
 
 On the client it's `handler` instead of `childHandler`. `connect` resolves once the channel is active and your setup has run. If either fails, it rejects with `Connection failed`. `options` takes the same socket settings as `childOptions`, plus `tls`.
@@ -138,7 +131,8 @@ const client = new ReconnectingClient(
 )
 
 const channel = await client.start()
-await channel.writeAndFlush('hello')
+channel.writeAndFlush('hello')
+await channel.flushed()
 await client.stop()
 ```
 
@@ -193,7 +187,7 @@ const channel = await new Bootstrap()
   .options({
     tls: {
       /**
-       * Trust our own certificate
+       * Self-signed certificate to trust
        */
       ca: Bun.file('cert.pem'),
       /**
@@ -207,7 +201,8 @@ const channel = await new Bootstrap()
   })
   .connect({ hostname: '127.0.0.1', port: 7443 })
 
-await channel.writeAndFlush('encrypted hello\n')
+channel.writeAndFlush('encrypted hello\n')
+await channel.flushed()
 ```
 
 :::

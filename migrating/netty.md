@@ -11,18 +11,21 @@ Netify keeps Netty's model. A connection is a channel, the channel has a pipelin
 
 Most class names carry over. Here's what changed:
 
-| Netty                           | Netify                      |
-| ------------------------------- | --------------------------- |
-| `ChannelPipeline`               | `Pipeline`                  |
-| `ChannelHandlerContext`         | `HandlerContext`            |
-| `ChannelInboundHandlerAdapter`  | `InboundHandlerAdapter`     |
-| `ChannelOutboundHandlerAdapter` | `OutboundHandlerAdapter`    |
-| `ChannelDuplexHandler`          | `DuplexHandlerAdapter`      |
-| `SimpleChannelInboundHandler`   | `SimpleInboundHandler`      |
-| `ChannelFuture`                 | `Promise<void>`             |
-| `EventLoop`                     | Each channel's `EventQueue` |
+| Netty                           | Netify                   |
+| ------------------------------- | ------------------------ |
+| `ChannelPipeline`               | `Pipeline`               |
+| `ChannelHandlerContext`         | `HandlerContext`         |
+| `ChannelInboundHandlerAdapter`  | `InboundHandlerAdapter`  |
+| `ChannelOutboundHandlerAdapter` | `OutboundHandlerAdapter` |
+| `ChannelDuplexHandler`          | `DuplexHandlerAdapter`   |
+| `SimpleChannelInboundHandler`   | `SimpleInboundHandler`   |
+| `ChannelInitializer`            | A setup function         |
+| `ChannelFuture` from a write    | `channel.flushed()`      |
+| `closeFuture()`                 | `channel.closed`         |
+| `config().setAutoRead(false)`   | `channel.pauseReads()`   |
+| `EventLoop`                     | Bun's event loop         |
 
-`ServerBootstrap`, `Bootstrap`, `ChannelInitializer`, `ChannelGroup`, `ByteBuf`, `AttributeKey`, `IdleStateHandler` and the frame decoders keep their Netty names.
+`ServerBootstrap`, `Bootstrap`, `ChannelGroup`, `ByteBuf`, `AttributeKey`, `IdleStateHandler` and the frame decoders keep their Netty names.
 
 ## A handler, side by side
 
@@ -79,15 +82,15 @@ class EchoHandler extends InboundHandlerAdapter<unknown> {
    * @param message one whole frame
    */
   public override channelRead(context: HandlerContext, message: unknown): void {
-    context.writeSync(message)
+    context.write(message)
   }
 
   /**
    * Sends the batch
    * @param context the connection
    */
-  public override channelReadComplete(context: HandlerContext): Promise<void> {
-    return context.flush()
+  public override channelReadComplete(context: HandlerContext): void {
+    context.flush()
   }
 }
 
@@ -114,25 +117,28 @@ await new ServerBootstrap()
 Worth noticing:
 
 - There's no `group` or `channel` call. Bun owns the event loop and the socket type comes from the bootstrap.
+- `childHandler` takes a plain function in place of a `ChannelInitializer`.
 - Codecs take an options object in place of positional arguments.
 - Every handler gets a name, like Netty's `addLast(name, handler)` overload.
 - `bind` returns a promise, so there's no `sync()`.
 
 ## Threads
 
-Bun runs your code on one thread, which is why event loop groups are gone. Each channel keeps its own events in order through its `EventQueue`. For more cores, use [`Cluster`](/scaling/clustering) for processes or [`WorkerGroup`](/scaling/workers) for threads.
+Bun runs your code on one thread, which is why event loop groups are gone. Handlers run on it one event at a time, the way a Netty channel's handlers run on its event loop. For more cores, use [`Cluster`](/scaling/clustering) for processes or [`WorkerGroup`](/scaling/workers) for threads.
 
 Nothing needs to be thread safe inside one process. A `Map` shared by every handler is fine.
 
-## Async handlers
+## Async work
 
-Handlers can be `async`. If `channelRead` awaits a database call, the next message on that connection waits for it. Other connections carry on. In Netty you'd hand that work to another executor to keep the event loop free.
+Handlers are synchronous, as in Netty. A handler that returns a promise gets its rejection sent to `exceptionCaught`, and nothing else waits for it. The next message on that connection goes straight on.
 
-Synchronous handlers pay nothing for this. [How it works](/guide/how-it-works#the-event-queue) explains why.
+If later messages have to wait for a database call, do what you'd do with `setAutoRead(false)`. Call `context.channel.pauseReads()` before the call and `resumeReads()` once it's done. [Handlers](/guide/handlers#async-work) shows the pattern.
 
 ## Writes
 
-`write`, `flush` and `writeAndFlush` work as in Netty and return a promise in place of a `ChannelFuture`. When you don't need to know the write finished, `writeSync` and `writeAndFlushSync` skip the promise. Errors still reach `exceptionCaught`.
+`write`, `flush` and `writeAndFlush` work as in Netty and return nothing. A flush made while the channel handles a read goes out when that read ends. One made anywhere else goes out at the end of the event loop turn. Netty users would reach for `FlushConsolidationHandler` to get that.
+
+There's no `ChannelFuture` to listen on. `await channel.flushed()` settles once everything written so far is on the socket, and `await channel.writable()` waits for the channel to drop below its low water mark. A write that fails goes to `exceptionCaught`. A channel with more than `maxPendingBytes` queued (4 MiB by default) fails with `QueueFullError` and closes. See [Writing](/guide/how-it-works#writing) and [Backpressure](/guide/how-it-works#backpressure).
 
 ## Buffers
 
@@ -141,6 +147,8 @@ Buffers are garbage collected. Ignore `retain` and `release` until you keep a de
 There's no direct and heap split. Every `ByteBuf` wraps a `Uint8Array`.
 
 ## Closing
+
+`close()` returns a promise that settles once the channel is closed, like `closeFuture()`. It stops reading, sends what's queued, then ends the socket. `abort()` hangs up without waiting.
 
 One thing catches Netty users out: closing a channel doesn't call `handlerRemoved`. Put per connection cleanup in `channelInactive`.
 

@@ -82,6 +82,8 @@ link.broadcast('chat', { text: 'server restarting soon' })
 
 Data is copied with structured clone. Plain objects, arrays, `Uint8Array` and `Map` arrive intact, and class instances turn into plain objects.
 
+A listener that throws doesn't stop the others. The link logs `Shard listener failed` and carries on. Pass a `logger` to `ShardLink.open` to send those reports somewhere other than the console.
+
 A message for a shard that's down, or one with more than `maxBacklog` bytes waiting, is dropped. `send` returns false when that happens, and `broadcast` returns how many shards it went to. Check them if a lost message would leave the two sides out of step.
 
 ## Raw bytes

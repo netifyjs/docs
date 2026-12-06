@@ -235,7 +235,13 @@ If your whole game is one zone, stay on one process until it's the bottleneck. I
 | `reach(channel)`   | Says how a session takes a broadcast                           |
 | `encode(packet)`   | A packet as bytes every session can share, or null             |
 
-`reach` returns `'socket'` if the encoded bytes can go straight to the socket, `'pipeline'` if they have to pass through the connection's handlers first, or `'packet'` if each session needs its own encoding.
+`reach` says how a session takes a broadcast:
+
+| `reach`      | What the session gets                                                         |
+| ------------ | ----------------------------------------------------------------------------- |
+| `'socket'`   | The shared bytes through `channel.send`, skipping its handlers                |
+| `'pipeline'` | The shared bytes as a `ByteBuf` through its handlers, like a WebSocket framer |
+| `'packet'`   | The packet itself through `writeAndFlush`, encoded for that session alone     |
 
 ```ts twoslash
 import {
@@ -354,7 +360,7 @@ declare const protocol: { encode(packet: unknown): Uint8Array | null }
 
 class Rooms {
   private readonly protocol = protocol
-  private readonly mesh!: Mesh<string>
+  declare private readonly mesh: Mesh<string>
   private enter(session: Session<Player>, room: string): void {}
   // ---cut---
   @on<Join>(Join)
@@ -368,6 +374,16 @@ class Rooms {
   // ---cut-after---
 }
 ```
+
+`mesh.owns(scope)` and `mesh.ownerOf(scope)` tell you where a scope lives without moving anything. `mesh.frontOf(channel)` is the worker a session's client is connected to.
+
+### What a moved session looks like
+
+On the worker the client connected to, `move` takes every handler `retires` picks out of the pipeline and adds a `TunnelRelay` at the end. The handlers left in front, like an `IdleStateHandler` or a WebSocket codec, keep working. The relay passes the bytes that come through to the owner.
+
+On the owner, the session gets a plain `Channel` built with `setup`. Its transport is a `TunnelTransport` and its outbound side comes from `TunnelOutbound.factory(sink)`, which hands each frame back towards the client. Your codec writes into it like it writes to a socket, `DirectWriter` included. `adopt` runs straight after `setup`, then the channel reads the bytes you gave `move`.
+
+`session.moved` is true on that channel. The dispatcher doesn't fire `Opened` for it, since it already fired where the client connected. `Closed` fires once the client hangs up or the session ends. Frames for clients on another worker are batched per worker and cross the link at the end of the turn.
 
 ### Broadcasting
 
@@ -389,6 +405,16 @@ mesh.courier.answer('who', (name: unknown): string | null =>
 
 const found = await mesh.courier.seek<string>('who', 'ada')
 ```
+
+### Sending a player to another worker
+
+With ports per worker, you can send a client to the owner's port instead of moving its session. `Handoff.of<S>(Courier.of(link, 'chat:handoff'))` keeps a player's state on the link while they reconnect. Give it a courier of its own, with a topic no other part uses.
+
+- `await handoff.depart(shard, key, state)` stores the state for `shard` and gives the token to hand the client, or null if that worker is down.
+- `await handoff.arrive(key)` on the new worker takes the state back, or null.
+- `handoff.tokenOf(key)` is the token a player was given.
+
+A player who never arrives is passed to the function you give `Handoff.of` as its second argument, with their key and state.
 
 Call `await mesh.shutdown()` before the link closes.
 

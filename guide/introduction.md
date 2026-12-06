@@ -33,7 +33,7 @@ class EchoHandler extends InboundHandlerAdapter<unknown> {
    * @param message bytes that came in
    */
   public override channelRead(context: HandlerContext, message: unknown): void {
-    context.writeAndFlushSync(message)
+    context.writeAndFlush(message)
   }
 }
 
@@ -44,7 +44,7 @@ const server = await new ServerBootstrap()
   .bind({ port: 9000 })
 ```
 
-Each connection has a pipeline of small handler classes, and every read, write and state change goes through it. This one has a single handler that echoes. A real server puts codecs in front to turn bytes into lines, frames or objects. [Your first server](./first-server) builds this up step by step.
+Each connection has a pipeline of small handler classes, and every read, write and state change goes through it. This one has a single handler that echoes. Handlers run synchronously, as they do in Netty, and replies from one read leave together in one socket write. A real server puts codecs in front to turn bytes into lines, frames or objects. [Your first server](./first-server) builds this up step by step.
 
 It's TypeScript on Bun's own sockets, with no runtime dependencies. It's at <code>{{ version ?? 'alpha' }}</code> and the API may still change before 1.0.
 
@@ -52,7 +52,7 @@ It's TypeScript on Bun's own sockets, with no runtime dependencies. It's at <cod
 
 Most people start with TCP or Unix sockets, with or without TLS, through `ServerBootstrap` and `Bootstrap`. There's also UDP, reliable UDP with per lane delivery modes for games, and WebSocket as either TCP codecs or a `Bun.serve` server with rooms. HTTP/1.1 is codecs only, with no router. The [transport pages](/transports/tcp) cover each one.
 
-Codecs cover the usual framing (lines, delimiters, fixed length and length fields) plus strings, MessagePack and Protobuf. Built-in handlers deal with idle detection, timeouts, flush batching and logging. `Cluster` and `WorkerGroup` spread a server across cores.
+Codecs cover the usual framing (lines, delimiters, fixed length and length fields) plus strings, MessagePack and Protobuf. Built-in handlers deal with idle detection, timeouts, traffic shaping, metrics and logging. `Cluster` and `WorkerGroup` spread a server across cores.
 
 ## Who it's for
 

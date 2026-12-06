@@ -14,7 +14,7 @@ description: 'Port a ws WebSocket server to Netify on Bun. Connections, messages
 | `new WebSocketServer({ port })`       | `new WebSocketBootstrap().bind({ port })` |
 | `wss.on('connection')`                | `childHandler`, then `channelActive`      |
 | `ws.on('message')`                    | `channelRead`                             |
-| `ws.send(data)`                       | `context.writeAndFlushSync(data)`         |
+| `ws.send(data)`                       | `context.writeAndFlush(data)`             |
 | `ws.on('close')`                      | `channelInactive`                         |
 | `ws.on('error')`                      | `exceptionCaught`                         |
 | `ws.close()`                          | `context.close()`                         |
@@ -83,7 +83,7 @@ class EchoHandler extends InboundHandlerAdapter<unknown> {
 
     const text = message.text()
 
-    context.writeAndFlushSync(`echo: ${text}`)
+    context.writeAndFlush(`echo: ${text}`)
     context.channel.publish('everyone', `someone said ${text}`)
   }
 }
@@ -101,7 +101,7 @@ The loop over `wss.clients` becomes one `publish`. Bun sends it to every subscri
 ## Things to know
 
 - Messages arrive as `TextWebSocketFrame` or `BinaryWebSocketFrame`, never as a raw `Buffer`.
-- Bun answers pings itself. There's no `ws.ping()` to call.
+- Bun answers pings itself and pings idle sockets for you. To send one yourself, write a `PingWebSocketFrame`.
 - `WebSocketBootstrap` is server only. For a client, use Bun's built in `WebSocket`.
 - `ws` runs on Node. Netify needs Bun.
 
