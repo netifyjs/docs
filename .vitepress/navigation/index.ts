@@ -130,6 +130,9 @@ export const SIDEBAR: DefaultTheme.Sidebar = [
       { text: 'From Socket.IO', link: '/migrating/socketio' },
       { text: 'From ws', link: '/migrating/ws' },
       { text: 'From node:net', link: '/migrating/net' },
+      { text: 'From SmartFoxServer 2X', link: '/migrating/smartfox-2x' },
+      { text: 'From SmartFoxServer Pro', link: '/migrating/smartfox-pro' },
+      { text: 'From Photon', link: '/migrating/photon' },
     ],
   },
   {

@@ -11,9 +11,9 @@
   --nf-bar: #dad9d6;
   --nf-shadow: none;
 
-  --nf-accent: #3e63dd;
-  --nf-accent-strong: #3451b2;
-  --nf-accent-soft: rgb(62 99 221 / 0.14);
+  --nf-accent: #000000;
+  --nf-accent-strong: #000000;
+  --nf-accent-soft: rgb(0 0 0 / 0.06);
   --nf-warning: #ab6400;
   --nf-warning-line: #f5e1a3;
   --nf-danger: #ce2c31;
@@ -48,7 +48,7 @@
   --vp-c-text-3: var(--nf-faint);
 
   --vp-code-font-size: 0.875em;
-  --vp-code-line-height: 2;
+  --vp-code-line-height: 1.7;
   --vp-code-bg: var(--nf-sunken-strong);
   --vp-code-color: var(--nf-fg);
   --vp-code-block-bg: transparent;
@@ -70,6 +70,10 @@
 
   --twoslash-border-color: var(--nf-line-strong);
   --twoslash-popup-bg: var(--nf-surface);
+  --twoslash-tag-color: var(--nf-fg);
+  --twoslash-tag-bg: var(--nf-sunken-strong);
+  --twoslash-tag-annotate-color: var(--nf-fg);
+  --twoslash-tag-annotate-bg: var(--nf-sunken-strong);
 }
 
 .dark {
@@ -85,9 +89,9 @@
   --nf-bar: #2b2b2b;
   --nf-shadow: none;
 
-  --nf-accent: #849dff;
-  --nf-accent-strong: #9eb1ff;
-  --nf-accent-soft: rgb(132 157 255 / 0.16);
+  --nf-accent: #ffffff;
+  --nf-accent-strong: #ffffff;
+  --nf-accent-soft: rgb(255 255 255 / 0.08);
   --nf-warning: #ffca16;
   --nf-warning-line: #4f3422;
   --nf-danger: #ff9592;
@@ -97,6 +101,18 @@
   --vp-nav-bg-color: rgb(0 0 0 / 0.8);
   --vp-button-brand-text: #000000;
   --vp-button-brand-hover-bg: #e5e5e5;
+}
+
+:root,
+.dark {
+  --vp-c-indigo-1: var(--nf-fg);
+  --vp-c-indigo-2: var(--nf-fg);
+  --vp-c-indigo-3: var(--nf-fg);
+  --vp-c-indigo-soft: var(--nf-accent-soft);
+  --vp-c-purple-1: var(--nf-fg);
+  --vp-c-purple-2: var(--nf-fg);
+  --vp-c-purple-3: var(--nf-fg);
+  --vp-c-purple-soft: var(--nf-accent-soft);
 }
 
 body {
@@ -386,17 +402,18 @@ body {
 }
 
 .vp-doc a {
-  color: var(--nf-accent);
+  color: var(--nf-fg);
   font-weight: 500;
-  text-decoration: none;
-  transition: color 0.15s;
+  text-decoration: underline;
+  text-decoration-color: var(--nf-faint);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 0.15s;
 }
 
 .vp-doc a:hover {
-  color: var(--nf-accent-strong);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  color: var(--nf-fg);
+  text-decoration-color: var(--nf-fg);
 }
 
 .vp-doc .header-anchor {
@@ -558,7 +575,7 @@ body {
 }
 
 .vp-doc .custom-block a {
-  color: var(--nf-accent);
+  color: var(--nf-fg);
   font-weight: 500;
 }
 

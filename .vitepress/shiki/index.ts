@@ -119,16 +119,16 @@ const themeOf = (
 })
 
 /**
- * Dark mode, soft colours on black
+ * Dark mode, white and greys on black with two soft accents
  */
 export const THEME_DARK: ThemeRegistration = themeOf('netify-dark', 'dark', {
-  text: '#e4e4e7',
-  comment: '#6b7280',
-  accent: '#f47ba0',
-  soft: '#6cb6ff',
-  string: '#7fd49a',
-  name: '#c8a2ff',
-  punctuation: '#8b8b93',
+  text: '#ffffff',
+  comment: '#6b6b6b',
+  accent: '#a0a0a0',
+  soft: '#ffc799',
+  string: '#99ffe4',
+  name: '#ffc799',
+  punctuation: '#a0a0a0',
   background: '#0a0a0a',
 })
 
@@ -136,12 +136,12 @@ export const THEME_DARK: ThemeRegistration = themeOf('netify-dark', 'dark', {
  * Light mode, the same colours darkened for white
  */
 export const THEME_LIGHT: ThemeRegistration = themeOf('netify-light', 'light', {
-  text: '#27272a',
-  comment: '#8b8b93',
-  accent: '#c81e5b',
-  soft: '#0b62c4',
-  string: '#157a45',
-  name: '#7a3fd1',
-  punctuation: '#71717a',
+  text: '#0a0a0a',
+  comment: '#a1a1aa',
+  accent: '#737373',
+  soft: '#b45309',
+  string: '#0f766e',
+  name: '#b45309',
+  punctuation: '#737373',
   background: '#ffffff',
 })
