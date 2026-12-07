@@ -1,14 +1,14 @@
 ---
 title: Create a project
-description: 'Start a new Netify server or client with bun create netify. Pick a starter and the extras you want, like strict TypeScript, ESLint, Prettier and tests.'
+description: 'Start a new Netify server or client with bun create @netifyjs. Pick a starter and the extras you want, like strict TypeScript, ESLint, Prettier and tests.'
 ---
 
 # Create a project
 
-`bun create netify` writes a new server or client from one of the [starters](/cli/starters), installs it and makes the first git commit.
+`bun create @netifyjs` writes a new server or client from one of the [starters](/cli/starters), installs it and makes the first git commit.
 
 ```sh
-bun create netify
+bun create @netifyjs
 ```
 
 It asks you a few things, one at a time:
@@ -61,7 +61,7 @@ Netify comes in at the newest version on npm. The SmartFox, Photon and sharded s
 A flag answers its question, and the CLI only asks about what's left. With no terminal attached, nothing gets asked. Anything missing then falls back to a server, every extra, an install and a git repository.
 
 ```sh
-bun create netify my-bot --kind client --template smartfox --no-prettier --no-git
+bun create @netifyjs my-bot --kind client --template smartfox --no-prettier --no-git
 ```
 
 | Option                  | What it does                          |

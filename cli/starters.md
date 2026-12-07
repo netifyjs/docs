@@ -1,11 +1,11 @@
 ---
 title: Starters
-description: 'The servers and clients bun create netify can write, from a TCP chat room to SmartFoxServer Pro and Photon bots, with their ports and settings.'
+description: 'The servers and clients bun create @netifyjs can write, from a TCP chat room to SmartFoxServer Pro and Photon bots, with their ports and settings.'
 ---
 
 # Starters
 
-Pick one when `bun create netify` asks, or pass `--kind` and `--template`.
+Pick one when `bun create @netifyjs` asks, or pass `--kind` and `--template`.
 
 ## Servers
 
