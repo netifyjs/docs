@@ -14,6 +14,8 @@ bun add -d @types/bun typescript
 
 Bun 1.2.0 or newer is required, and there are no runtime dependencies. The MessagePack and Protobuf codecs each lean on a library, so if you want them later, install `msgpackr` or `protobufjs` yourself and hand Netify the packer or message type.
 
+For a new project, `bun create netify` sets all of this up from a [starter](/cli/create).
+
 There's no build output in the package, only TypeScript source. Bun runs it as is and your type checker compiles it alongside your own files.
 
 ## TypeScript settings

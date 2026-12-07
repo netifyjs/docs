@@ -167,9 +167,7 @@ Cluster.onStop((): Promise<void> => server.shutdownGracefully(5_000))
 
 `onStop` runs your callback, waits for its promise and exits the worker. `stop` turns off restarts before anything else, so a worker that exits during shutdown stays down. A worker still running after `stopTimeout` gets killed. The same sum applies here: keep the graceful timeout plus `closeTimeout` under `stopTimeout`.
 
-::: warning
-Ctrl+C in a terminal sends `SIGINT` to the workers too, and `onStop` only listens for `SIGTERM`. Workers stopped that way exit at once without saying goodbye. To try the graceful path locally, send `SIGTERM` to the parent with `kill`.
-:::
+Ctrl+C in a terminal sends `SIGINT` to the workers too. A worker with `onStop` ignores it and waits for the parent's `SIGTERM`. If the parent dies without sending one, the worker runs `onStop` anyway once it loses the parent.
 
 To deploy new code without stopping at all, `cluster.reload()` swaps the workers one at a time and uses the same `onStop` on each old worker, as described in [Deploying new code](/scaling/clustering#deploying-new-code).
 

@@ -72,7 +72,7 @@ Cluster.onStop((): Promise<void> => server.shutdownGracefully(8000))
 
 `PORT` and `LOG_LEVEL` come from the environment, with defaults for local runs. Bun also loads a `.env` file from the working directory if there is one.
 
-`Cluster.onStop` runs its callback when the process gets `SIGTERM`, then exits. It works whether or not the file runs under [`Cluster`](/scaling/clustering), and `Cluster.ready()` does nothing outside one. With both in place the same file runs as a plain process, in a container, under systemd or as a cluster worker. `shutdownGracefully` stops accepting connections, fires a `ShutdownEvent` on every channel and closes whatever's left once the timeout runs out. To warn players before that, add a handler like the one in [Shut down cleanly](/recipes/shutdown).
+`Cluster.onStop` runs its callback when the process gets `SIGTERM`, or when a cluster worker loses its parent, then exits. It works whether or not the file runs under [`Cluster`](/scaling/clustering), and `Cluster.ready()` does nothing outside one. With both in place the same file runs as a plain process, in a container, under systemd or as a cluster worker. `shutdownGracefully` stops accepting connections, fires a `ShutdownEvent` on every channel and closes whatever's left once the timeout runs out. To warn players before that, add a handler like the one in [Shut down cleanly](/recipes/shutdown).
 
 The server binds `0.0.0.0` unless you pass a `hostname`, which is what you want in a container. Bind `127.0.0.1` when a proxy on the same machine sits in front.
 

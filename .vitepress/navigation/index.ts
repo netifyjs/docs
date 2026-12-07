@@ -30,6 +30,14 @@ export const SIDEBAR: DefaultTheme.Sidebar = [
     ],
   },
   {
+    text: 'CLI',
+    collapsed: false,
+    items: [
+      { text: 'Create a project', link: '/cli/create' },
+      { text: 'Starters', link: '/cli/starters' },
+    ],
+  },
+  {
     text: 'Tutorial',
     collapsed: false,
     items: [

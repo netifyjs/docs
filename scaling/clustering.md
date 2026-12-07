@@ -84,9 +84,7 @@ While you're developing, set `restart: false` and you'll see the first error onc
 
 `stop` sends each worker `SIGTERM`, then kills any that are still running after `stopTimeout` (10 seconds by default). A worker finds out through `Cluster.onStop`, and that's the place to call `shutdownGracefully`. It stops taking new connections and fires a `ShutdownEvent` on every channel, which gives your handlers a chance to warn players. Anything still open when the time runs out gets closed.
 
-::: warning
-`Cluster.onStop` only listens for `SIGTERM`. Pressing Ctrl+C in the terminal sends `SIGINT` to the workers too, and they exit straight away without the graceful step.
-:::
+Pressing Ctrl+C in the terminal sends `SIGINT` to the workers too. Workers with `Cluster.onStop` ignore it and leave the stopping to the parent. A worker whose parent dies runs its `onStop` callback as well.
 
 ```ts twoslash
 import {
