@@ -352,7 +352,9 @@ const mesh = Mesh.of<string>({
 
 ### Moving a session
 
-A scope is whatever your protocol calls a zone or a room. When a packet asks to enter one, call `move` with the packet's bytes. If this worker owns the scope it returns false and you handle the packet here. If not, the session moves and the owner handles the same packet.
+A scope is whatever your protocol calls a zone or a room. When a packet asks to enter one, call `move` with the packet's bytes. If this worker owns the scope it resolves to false and you handle the packet here. If not, the session moves and the owner handles the same packet. When the scope is halfway through moving between workers, `move` waits for it to land first.
+
+`PacketDispatcher` holds a session's later packets back while an async handler runs, which keeps them in order behind the move. If you call `move` from a handler of your own, call `channel.pauseReads()` before it and `channel.resumeReads()` once you're done.
 
 ```ts twoslash
 import { type Session, on } from '@netifyjs/protocol'
@@ -371,10 +373,10 @@ class Rooms {
   private enter(session: Session<Player>, room: string): void {}
   // ---cut---
   @on<Join>(Join)
-  public join(session: Session<Player>, packet: Join): void {
+  public async join(session: Session<Player>, packet: Join): Promise<void> {
     const bytes = this.protocol.encode(packet)
-    if (bytes !== null && this.mesh.move(session.channel, packet.room, bytes))
-      return
+    if (bytes === null) return
+    if (await this.mesh.move(session.channel, packet.room, bytes)) return
 
     this.enter(session, packet.room)
   }
@@ -382,7 +384,7 @@ class Rooms {
 }
 ```
 
-To find where a scope lives without moving anything, use `mesh.owns(scope)` or `mesh.ownerOf(scope)`. `mesh.frontOf(channel)` is the worker a session's client is connected to.
+To find where a scope lives without moving anything, use `mesh.owns(scope)` or `mesh.ownerOf(scope)`. `ownerOf` is null while the scope is moving, and `mesh.settled(scope)` waits up to 5 seconds for it to land. `mesh.frontOf(channel)` is the worker a session's client is connected to.
 
 ### What a moved session looks like
 
@@ -424,6 +426,66 @@ With a port per worker, you can also tell a client to reconnect to the owner's p
 If a player never arrives, their key and state go to the function you passed as the second argument to `Handoff.of`.
 
 Call `await mesh.shutdown()` before the link closes.
+
+## Adding and removing shards
+
+With [discovery](/scaling/membership), shards can join and leave while the server runs. Scopes then live in [slots](/scaling/membership#slots) that move between shards, and the players inside a scope move with it. Their sockets stay where they are, and the bytes go to the scope's new shard from then on.
+
+The SmartFox and Photon servers already do this. With a dynamic link, SmartFox zones and Photon applications and rooms move on their own. On fixed shards they stay on the shard their name hashes to, as before. Pass `slots` to `Zones.of`, or to Photon's `scaling` config, and they move and balance there too. A fixed placement rule and `slots` can't be used together.
+
+A SmartFox 2X zone can only move if everything in its user properties can travel. Plain values, arrays, maps and sets always can. If you keep your own classes in there, list them in the `properties` option with `PropertyType.of` and the zone can pack and rebuild them. A zone holding a class you didn't list stays where it is.
+
+Before you stop a shard, call `await zones.drain()`, or `await server.drain()` for Photon. It waits up to 30 seconds by default, and you can pass your own limit in milliseconds.
+
+### Moving your own scopes
+
+For a protocol of your own, give the mesh a `keeper`. It's a `ScopeKeeper`, which packs a scope's state into bytes and rebuilds it on another shard.
+
+```ts twoslash
+import { type Channel } from '@netifyjs/netify'
+import { type ScopeKeeper } from '@netifyjs/protocol/scale'
+
+type Room = { readonly players: Channel[]; topic: string }
+
+declare const rooms: Map<string, Room>
+declare const slotOf: (room: string) => number
+// ---cut---
+const keeper: ScopeKeeper = {
+  scopesIn: (slot: number): string[] =>
+    [...rooms.keys()].filter((room: string): boolean => slotOf(room) === slot),
+  sessionsOf: (room: string): readonly Channel[] =>
+    rooms.get(room)?.players ?? [],
+  pack: (room: string): Uint8Array =>
+    new TextEncoder().encode(rooms.get(room)?.topic ?? ''),
+  unpack: (
+    room: string,
+    bytes: Uint8Array,
+    players: readonly Channel[],
+  ): void => {
+    rooms.set(room, {
+      players: [...players],
+      topic: new TextDecoder().decode(bytes),
+    })
+  },
+  forget: (room: string): void => {
+    rooms.delete(room)
+  },
+}
+```
+
+`ShardSlots.slotOf(room)` gives a room's slot. `pack` gets the scope's live sessions in a fixed order, and `unpack` gets the same sessions in the same order on the new shard, already set up with your pipeline and `adopt`. Anything a session carries on its own, like a login, travels through `carry` and `adopt` as it does for a moved session.
+
+Pass the keeper to `Mesh.of` along with `setup`, and leave `placement` out. A fixed `placement` and a keeper can't be used together.
+
+A keeper has to follow these rules, or items and rooms can end up on two shards.
+
+- `pack` has to cover everything the scope owns. A player shouldn't be able to tell their room moved.
+- `unpack` checks everything before it changes anything, and throws to turn the move down. The scope then carries on where it was.
+- `forget` lets go without telling anyone. The old shard's handlers still see the moved sessions close, and they mustn't announce that anyone left.
+- Once `pack` has run, the scope mustn't change on the old shard. If a handler awaits something, like a password check, look at `mesh.owns(scope)` again before it changes the scope.
+- If a scope is halfway through something, give the keeper an `isBusy(scope, sessions)` that returns true. The move waits and tries again shortly. Sessions with paused reads count as busy already.
+
+`mesh.drain()` sends every scope this shard serves to the others. Call it before `mesh.shutdown()` and the scopes carry on elsewhere with their state. Players whose sockets are on the stopping shard still lose their connection, but they log back in to a scope that's still there.
 
 ## Across machines
 

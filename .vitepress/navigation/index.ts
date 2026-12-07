@@ -96,6 +96,7 @@ export const SIDEBAR: DefaultTheme.Sidebar = [
       { text: 'Game servers', link: '/scaling/games' },
       { text: 'Clustering', link: '/scaling/clustering' },
       { text: 'Sharding', link: '/scaling/sharding' },
+      { text: 'Adding and removing shards', link: '/scaling/membership' },
       { text: 'Worker threads', link: '/scaling/workers' },
       { text: 'Metrics', link: '/scaling/metrics' },
       { text: 'Performance', link: '/scaling/performance' },

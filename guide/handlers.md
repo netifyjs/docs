@@ -51,7 +51,7 @@ Every inbound callback is optional.
 | --------------------------- | -------------------------------------------------------------- |
 | `channelActive`             | Once, after the pipeline is set up and the connection is ready |
 | `channelRead`               | Once for each message                                          |
-| `channelReadComplete`       | After the messages from one socket chunk have all been read    |
+| `channelReadComplete`       | After one socket chunk, or one burst of UDP packets, is read   |
 | `channelWritabilityChanged` | When `channel.isWritable` flips                                |
 | `userEventTriggered`        | When a handler fires an event of its own, like an idle notice  |
 | `exceptionCaught`           | When a handler throws or rejects                               |

@@ -48,6 +48,8 @@ console.log(`UDP on port ${String(server.localAddress.port)}`)
 
 Every packet knows its `sender`, and `reply` builds a new packet addressed back to it. To build one yourself, pass the content and a recipient, as in `new DatagramPacket('hi', { hostname, port })`. The content can be a string, a `Uint8Array` or a `ByteBuf`.
 
+Bun hands over packets in bursts, and `channelReadComplete` runs once after each burst. A busy server answers faster if it writes replies in `channelRead` and flushes once in `channelReadComplete`, since the whole burst then goes back in one `sendMany` call. A flush inside `channelRead` sends that reply on its own.
+
 A socket made with `bind` talks to anyone, so each packet you write needs a recipient. Leave it out and `exceptionCaught` gets `Recipient is missing`.
 
 ## A client

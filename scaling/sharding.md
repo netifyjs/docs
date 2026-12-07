@@ -248,7 +248,7 @@ const link = await ShardLink.open({
 })
 ```
 
-`send`, `request` and `handoff` work as they do on one machine. Requests to a shard that can't be reached fail with `Shard is down`, and the next message tries to connect again.
+`send`, `request` and `handoff` work as they do on one machine. Requests to a shard that can't be reached fail with `Shard is down`, and the next message tries to connect again. If nothing listens at its address, the error is a `ShardStoppedError`.
 
 ### Securing the links
 
@@ -260,7 +260,11 @@ Inside one `Cluster` you don't need to set a secret yourself. The cluster makes 
 
 ### Versions
 
-When a link connects, it says which version of the link protocol it speaks. Two shards on different versions can't talk, and requests between them fail with `Link version does not match`. Upgrade all of a cluster's shards together, or drain the old ones first.
+When two shards connect, they agree on the newest version of the link protocol they both speak, which lets you upgrade shards one at a time. See [Rolling upgrades](/scaling/membership#rolling-upgrades).
+
+### Shards that come and go
+
+A fixed `peers` list suits a cluster you size once. To add and remove shards while it runs, and move zones between them with their players still connected, see [Adding and removing shards](/scaling/membership).
 
 ## Watching it
 
