@@ -29,14 +29,14 @@ const STRUCTURED = JSON.stringify({
       '@type': 'WebSite',
       '@id': `${SITE}/#website`,
       name: 'NetifyJS',
-      alternateName: ['Netify', 'netify.js'],
+      alternateName: ['netifyjs', 'Netify', 'netify.js'],
       url: `${SITE}/`,
     },
     {
       '@type': 'SoftwareSourceCode',
       '@id': `${SITE}/#software`,
       name: 'NetifyJS',
-      alternateName: ['Netify', 'netify.js', '@netifyjs/netify'],
+      alternateName: ['netifyjs', 'Netify', 'netify.js', '@netifyjs/netify'],
       description:
         'A Netty-inspired networking framework for Bun, for TCP, UDP, reliable UDP and WebSocket servers, with ready-made SmartFoxServer and Photon protocols.',
       keywords:

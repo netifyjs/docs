@@ -51,8 +51,9 @@ const copy = async (): Promise<void> => {
         game servers on Bun
       </h1>
       <p class="lead">
-        Channels, pipelines and codecs for TCP, UDP and WebSocket, built for
-        game servers. SmartFoxServer and Photon protocols come ready-made.
+        NetifyJS gives you channels, pipelines and codecs for TCP, UDP and
+        WebSocket, built for game servers. SmartFoxServer and Photon protocols
+        come ready-made.
       </p>
       <div class="actions">
         <a class="button primary" :href="withBase('/guide/introduction')">

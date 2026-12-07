@@ -12,7 +12,7 @@ const version = LatestRelease.use(release.version)
 
 # Introduction
 
-Netify is for writing network servers and clients in TypeScript on Bun, over TCP, UDP or WebSocket. It sits directly on Bun's sockets and has no runtime dependencies.
+NetifyJS is for writing network servers and clients in TypeScript on Bun, over TCP, UDP or WebSocket. It sits directly on Bun's sockets and has no runtime dependencies.
 
 This is a complete TCP echo server:
 
