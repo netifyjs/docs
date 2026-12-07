@@ -5,13 +5,13 @@ description: 'Every export of @netifyjs/netify grouped by area, with the main cl
 
 # API
 
-Everything here imports from the package root, `@netifyjs/netify`. Exports come first, grouped by area with a line on each, and then the main classes member by member. Settings types have their own tables in [Options](/reference/options).
+Everything imports from `@netifyjs/netify`. Settings types are in [Options](/reference/options).
 
 ## Exports
 
 ### Bootstraps
 
-For starting TCP servers and clients. [How it works](/guide/how-it-works) and [TCP](/transports/tcp) show them in use.
+See [How it works](/guide/how-it-works) and [TCP](/transports/tcp).
 
 | Export               | Kind  | What it is                                          |
 | -------------------- | ----- | --------------------------------------------------- |
@@ -37,7 +37,7 @@ For starting TCP servers and clients. [How it works](/guide/how-it-works) and [T
 
 ### Buffers
 
-For reading and writing bytes. [ByteBuf](/guide/bytebuf) explains buffers, and [Game servers](/scaling/games#packing-state) covers packing values into bits.
+See [ByteBuf](/guide/bytebuf) and [Game servers](/scaling/games#packing-state).
 
 | Export             | Kind  | What it is                                     |
 | ------------------ | ----- | ---------------------------------------------- |
@@ -51,7 +51,7 @@ For reading and writing bytes. [ByteBuf](/guide/bytebuf) explains buffers, and [
 
 ### Channels
 
-Connections, their pipelines, and the parts that carry bytes to and from the socket. [How it works](/guide/how-it-works) and [Pipeline](/guide/pipeline) explain how they fit together.
+See [How it works](/guide/how-it-works) and [Pipeline](/guide/pipeline).
 
 | Export            | Kind  | What it is                                               |
 | ----------------- | ----- | -------------------------------------------------------- |
@@ -78,7 +78,7 @@ Connections, their pipelines, and the parts that carry bytes to and from the soc
 
 ### Handlers
 
-The handler types, and the base classes you extend to write your own. [Handlers](/guide/handlers) walks through them.
+See [Handlers](/guide/handlers).
 
 | Export                   | Kind  | What it is                                           |
 | ------------------------ | ----- | ---------------------------------------------------- |
@@ -95,7 +95,7 @@ The handler types, and the base classes you extend to write your own. [Handlers]
 
 ### Built in handlers
 
-Ready-made handlers you add to a pipeline. [Safety limits](/scaling/safety) covers the timeouts and rate limits, [Metrics](/scaling/metrics) the counters, and [Worker threads](/scaling/workers) offloading.
+See [Safety limits](/scaling/safety), [Metrics](/scaling/metrics) and [Worker threads](/scaling/workers).
 
 | Export                         | Kind  | What it is                                  |
 | ------------------------------ | ----- | ------------------------------------------- |
@@ -120,7 +120,7 @@ Ready-made handlers you add to a pipeline. [Safety limits](/scaling/safety) cove
 
 ### Codecs
 
-Decoders that split bytes into messages, and encoders that turn messages back into bytes. See [Codecs](/guide/codecs) for how to use them.
+See [Codecs](/guide/codecs).
 
 | Export                         | Kind  | What it is                                          |
 | ------------------------------ | ----- | --------------------------------------------------- |
@@ -152,7 +152,7 @@ Decoders that split bytes into messages, and encoders that turn messages back in
 
 ### HTTP codecs
 
-HTTP/1.1 codecs and the message classes they produce, with examples on the [HTTP](/transports/http) page.
+HTTP/1.1 codecs and messages. See [HTTP](/transports/http).
 
 | Export                   | Kind  | What it is                                       |
 | ------------------------ | ----- | ------------------------------------------------ |
@@ -187,7 +187,7 @@ HTTP/1.1 codecs and the message classes they produce, with examples on the [HTTP
 
 ### WebSocket codecs
 
-WebSocket frames and protocol handlers for a TCP pipeline. [WebSocket](/transports/websocket#the-websocket-codec) has examples.
+For a TCP pipeline. See [WebSocket](/transports/websocket#the-websocket-codec).
 
 | Export                           | Kind     | What it is                                        |
 | -------------------------------- | -------- | ------------------------------------------------- |
@@ -219,7 +219,7 @@ WebSocket frames and protocol handlers for a TCP pipeline. [WebSocket](/transpor
 
 ### Datagrams
 
-UDP sockets and packets. [UDP](/transports/udp) has examples.
+See [UDP](/transports/udp).
 
 | Export                   | Kind  | What it is                            |
 | ------------------------ | ----- | ------------------------------------- |
@@ -232,7 +232,7 @@ UDP sockets and packets. [UDP](/transports/udp) has examples.
 
 ### Reliable UDP
 
-UDP with delivery guarantees per lane and optional encryption. [Reliable UDP](/transports/reliable) explains it.
+See [Reliable UDP](/transports/reliable).
 
 | Export              | Kind  | What it is                                                                             |
 | ------------------- | ----- | -------------------------------------------------------------------------------------- |
@@ -260,7 +260,7 @@ UDP with delivery guarantees per lane and optional encryption. [Reliable UDP](/t
 
 ### WebSocket server
 
-The native WebSocket server, built on `Bun.serve` and covered in [WebSocket](/transports/websocket).
+Built on `Bun.serve`. See [WebSocket](/transports/websocket).
 
 | Export                      | Kind  | What it is                                |
 | --------------------------- | ----- | ----------------------------------------- |
@@ -274,7 +274,7 @@ The native WebSocket server, built on `Bun.serve` and covered in [WebSocket](/tr
 
 ### Workers
 
-Thread pools and servers on several threads. [Worker threads](/scaling/workers) explains when to use each.
+See [Worker threads](/scaling/workers).
 
 | Export               | Kind  | What it is                                |
 | -------------------- | ----- | ----------------------------------------- |
@@ -291,7 +291,7 @@ Thread pools and servers on several threads. [Worker threads](/scaling/workers) 
 
 ### Cluster
 
-Several processes sharing one port. See [Clustering](/scaling/clustering) for running them.
+See [Clustering](/scaling/clustering).
 
 | Export           | Kind  | What it is                                  |
 | ---------------- | ----- | ------------------------------------------- |
@@ -303,7 +303,7 @@ Several processes sharing one port. See [Clustering](/scaling/clustering) for ru
 
 ### Sharding
 
-A game world split over processes, explained in [Sharding](/scaling/sharding).
+See [Sharding](/scaling/sharding).
 
 | Export               | Kind  | What it is                                |
 | -------------------- | ----- | ----------------------------------------- |
@@ -321,17 +321,15 @@ A game world split over processes, explained in [Sharding](/scaling/sharding).
 
 ### Logging
 
-Where channels send their warnings and debug lines.
-
 | Export                 | Kind  | What it is                                                |
 | ---------------------- | ----- | --------------------------------------------------------- |
 | `ConsoleLogger`        | Class | Default logger, writes to the console                     |
 | `Logger`               | Type  | Anything with `debug` and `warn` methods that take fields |
 | `LogFields`            | Type  | `Record<string, unknown>`                                 |
 | `LogLevel`             | Type  | `'debug' \| 'info' \| 'warn' \| 'silent'`                 |
-| `ConsoleLoggerOptions` | Type  | `level`, the least important line that still gets printed |
+| `ConsoleLoggerOptions` | Type  | `level`, the quietest line printed                        |
 
-Any logger with these two methods works, pino included. Pass it as `logger` in `ChannelOptions`. The default level is `'info'`, which hides debug lines, and `new ConsoleLogger({ level: 'debug' })` prints them too.
+Pino works too. Pass it as `logger` in `ChannelOptions`. The default level `'info'` hides debug lines.
 
 ## Classes
 
@@ -339,7 +337,7 @@ The signatures below leave out `public`. `get` marks a getter and `static` a sta
 
 ### Channel
 
-`new Channel(transport: Transport, options?: ChannelOptions)`. You won't usually call this yourself, since the bootstraps build channels. Every write method returns `void`, and flushed bytes go out at the end of the current read or event loop turn. [Writing](/guide/how-it-works#writing) and [Closing](/guide/how-it-works#closing) explain the details.
+`new Channel(transport: Transport, options?: ChannelOptions)`. The bootstraps usually build it. Flushed bytes go out at the end of the current read or event loop turn. See [Writing](/guide/how-it-works#writing) and [Closing](/guide/how-it-works#closing).
 
 | Member                           | Signature                                | What it does                                       |
 | -------------------------------- | ---------------------------------------- | -------------------------------------------------- |
@@ -381,7 +379,7 @@ The signatures below leave out `public`. `get` marks a getter and `static` a sta
 | `Channel.defaultMaxBacklogBytes` | `static number`                          | `1048576`                                          |
 | `Channel.defaultCloseTimeout`    | `static number`                          | `5000`                                             |
 
-`reserve`, `stagingBuffer` and `commit` are only safe from a handler whose `context.writesToSocket` is true. The transport hooks are there for bootstraps and custom transports, and bytes handed to `receive` or `receiveBytes` belong to the channel from then on. Once more than `maxPendingBytes` is waiting, the channel fails with a `QueueFullError` and closes.
+`reserve`, `stagingBuffer` and `commit` are only safe where `context.writesToSocket` is true. Bytes handed to `receive` or `receiveBytes` belong to the channel from then on. Past `maxPendingBytes` the channel fails with a `QueueFullError` and closes.
 
 ### Pipeline
 
@@ -412,7 +410,7 @@ The signatures below leave out `public`. `get` marks a getter and `static` a sta
 | `writeAndFlush`                 | `(message: unknown): void`                                              | Writes and flushes                                 |
 | `close`                         | `(): Promise<void>`                                                     | Closes from the tail                               |
 
-`T` extends `ChannelHandler` throughout. `get` hands back a plain `ChannelHandler`. Use `find` or `instanceof` when you need the real type.
+`T` extends `ChannelHandler`. `get` returns a plain `ChannelHandler`, so use `find` or `instanceof` for the real type.
 
 ### HandlerContext
 
@@ -439,31 +437,31 @@ The signatures below leave out `public`. `get` marks a getter and `static` a sta
 
 ### Handler methods
 
-Inbound methods return `Outcome`, which is `void | Promise<void>`. Netify doesn't wait on a returned promise, but if it rejects, the error goes to `exceptionCaught`. Outbound `write`, `flush` and `close` return `void`, and anything they throw goes to `exceptionCaught` too. `handlerAdded` and `handlerRemoved` return `void`. For a message that has to wait on something, see [Async work](/guide/handlers#async-work).
+Inbound methods return `Outcome`. Netify doesn't wait on the promise, but a rejection goes to `exceptionCaught`. Outbound `write`, `flush` and `close` return `void`, and their throws go to `exceptionCaught` too. `handlerAdded` and `handlerRemoved` return `void`. See [Async work](/guide/handlers#async-work).
 
 ### Codec bases
 
-These members are `protected`, for your own subclasses to use or override.
+These members are `protected`.
 
-| Class                  | Member         | Signature                                                   | What it does                                                     |
-| ---------------------- | -------------- | ----------------------------------------------------------- | ---------------------------------------------------------------- |
-| `ByteToMessageDecoder` | `decode`       | `(context: HandlerContext, input: ByteBuf, out: O[]): void` | Reads every whole message the input holds                        |
-| `ByteToMessageDecoder` | `decodeLast`   | `(context: HandlerContext, input: ByteBuf, out: O[]): void` | Reads what's left once the peer is gone                          |
-| `ByteToMessageDecoder` | `rewind`       | `(input: ByteBuf, message: O): boolean`                     | Moves the reader back to a decoded message that wasn't handed on |
-| `ByteToMessageDecoder` | `takeFrame`    | `(input: ByteBuf, size: number): ByteBuf`                   | Takes the next `size` bytes as a frame                           |
-| `ByteToMessageDecoder` | `frameOf`      | `(input: ByteBuf, index: number, size: number): ByteBuf`    | A frame from any position in the input                           |
-| `ByteToMessageDecoder` | `pendingBytes` | `get number`                                                | Bytes held until a message is complete                           |
-| `MessageToByteEncoder` | `accepts`      | `(message: unknown): message is T`                          | Picks the messages it encodes                                    |
-| `MessageToByteEncoder` | `encode`       | `(context: HandlerContext, message: T): ByteBuf`            | Turns a message into bytes                                       |
-| `MessageToByteEncoder` | `measure`      | `(message: T): number`                                      | Most bytes a message can take, or -1 to skip writing in place    |
-| `MessageToByteEncoder` | `encodeInto`   | `(message: T, target: Uint8Array, offset: number): number`  | Writes a measured message in place, returns bytes used           |
-| `MessageToByteEncoder` | `encodeTo`     | `(context: HandlerContext, message: T): void`               | Encodes and writes on, override it to write several buffers      |
+| Class                  | Member         | Signature                                                   | What it does                                                  |
+| ---------------------- | -------------- | ----------------------------------------------------------- | ------------------------------------------------------------- |
+| `ByteToMessageDecoder` | `decode`       | `(context: HandlerContext, input: ByteBuf, out: O[]): void` | Reads every whole message the input holds                     |
+| `ByteToMessageDecoder` | `decodeLast`   | `(context: HandlerContext, input: ByteBuf, out: O[]): void` | Reads what's left once the peer is gone                       |
+| `ByteToMessageDecoder` | `rewind`       | `(input: ByteBuf, message: O): boolean`                     | Moves the reader back to a decoded message not yet handed on  |
+| `ByteToMessageDecoder` | `takeFrame`    | `(input: ByteBuf, size: number): ByteBuf`                   | Takes the next `size` bytes as a frame                        |
+| `ByteToMessageDecoder` | `frameOf`      | `(input: ByteBuf, index: number, size: number): ByteBuf`    | A frame from any position in the input                        |
+| `ByteToMessageDecoder` | `pendingBytes` | `get number`                                                | Bytes held until a message is complete                        |
+| `MessageToByteEncoder` | `accepts`      | `(message: unknown): message is T`                          | Picks the messages it encodes                                 |
+| `MessageToByteEncoder` | `encode`       | `(context: HandlerContext, message: T): ByteBuf`            | Turns a message into bytes                                    |
+| `MessageToByteEncoder` | `measure`      | `(message: T): number`                                      | Most bytes a message can take, or -1 to skip writing in place |
+| `MessageToByteEncoder` | `encodeInto`   | `(message: T, target: Uint8Array, offset: number): number`  | Writes a measured message in place, returns bytes used        |
+| `MessageToByteEncoder` | `encodeTo`     | `(context: HandlerContext, message: T): void`               | Encodes and writes on, override to write several buffers      |
 
-Pooled frames from a `ByteToMessageDecoder` go back to the pool once `fireChannelRead` returns, so call `retain()` on any you keep. `measure` and `encodeInto` are optional. When you've written both and `context.writesToSocket` is true, the encoder writes straight into the channel's staging bytes.
+Pooled frames go back to the pool once `fireChannelRead` returns. `retain()` any you keep. `measure` and `encodeInto` are optional. With both, and `context.writesToSocket` true, the encoder writes straight into the staging bytes.
 
 ### Outbound
 
-An `Outbound` holds a channel's outgoing bytes until the socket takes them. You only need this for a custom transport. `ChannelOptions.outbound` takes an `OutboundFactory`, `(transport, limits, events) => Outbound`, and `StreamOutbound.of` is the default for TCP.
+Only for custom transports. `ChannelOptions.outbound` takes an `OutboundFactory`, `(transport, limits, events) => Outbound`. `StreamOutbound.of` is the TCP default.
 
 | Member          | Signature                  | What it does                                           |
 | --------------- | -------------------------- | ------------------------------------------------------ |
@@ -481,7 +479,7 @@ An `Outbound` holds a channel's outgoing bytes until the socket takes them. You 
 | `reading`       | `(reading: boolean): void` | Tells it a read started or ended                       |
 | `fail`          | `(error: Error): void`     | Drops what's waiting and refuses later writes          |
 
-`StreamOutbound.stagingSize` is `65536`, the size of each shared staging block. `StreamOutbound.stagingLimit` is `4096`, the largest write that gets copied into staging, and bigger ones are queued by reference. `FlushScheduler.shared` is the scheduler every channel in a thread uses.
+`StreamOutbound.stagingSize` is `65536`, the size of each shared staging block. `StreamOutbound.stagingLimit` is `4096`, the largest write copied into staging. Bigger ones are queued by reference. `FlushScheduler.shared` is the scheduler for every channel in a thread.
 
 ### ByteBuf
 
@@ -519,7 +517,7 @@ An `Outbound` holds a channel's outgoing bytes until the socket takes them. You 
 
 #### Reading and writing
 
-Each number type comes in four forms. `getX(index)` and `setX(index, value)` work at a fixed position and leave the reader and writer indexes alone, while `readX()` and `writeX(value)` move them on. Forms that take more than one byte accept an optional `endian`, which is `'big'` by default.
+Each type has `getX(index)` and `setX(index, value)`, which leave the indexes alone, and `readX()` and `writeX(value)`, which move them. Multi-byte forms take an optional `endian`, `'big'` by default.
 
 | Type               | Value    | Bytes |
 | ------------------ | -------- | ----- |
@@ -590,7 +588,7 @@ See [Broadcasting](/guide/how-it-works#broadcasting).
 | `close`               | `(matcher?: ChannelMatcher \| null): Promise<void>`                        | Closes each match, settles once they're closed             |
 | `ChannelGroup.except` | `static (excluded: Channel): ChannelMatcher`                               | Matches everyone but one                                   |
 
-`writeAndFlush` hands each channel its own `duplicate()` of a `ByteBuf`. `broadcast` reads the bytes once and every member shares them, so don't change them afterwards.
+`writeAndFlush` gives each channel its own `duplicate()` of a `ByteBuf`. `broadcast` shares one copy, so don't change it afterwards.
 
 ### ServerBootstrap
 
@@ -604,7 +602,7 @@ See [Broadcasting](/guide/how-it-works#broadcasting).
 
 #### ServerChannel
 
-Every `bind` on a server resolves to one of these, `WebSocketServer` included.
+Every server `bind` resolves to one, `WebSocketServer` included.
 
 | Member               | Signature                           | What it does                                                                                |
 | -------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -651,7 +649,7 @@ Every `bind` on a server resolves to one of these, `WebSocketServer` included.
 
 ### DatagramChannel
 
-Extends `Channel`. Writes take a `DatagramPacket`, or plain bytes on a connected channel, and a flush sends the queued packets in one batch. Packets over `maxPendingBytes` are dropped and counted, and the channel stays open.
+Extends `Channel`. Writes take a `DatagramPacket`, or bytes on a connected channel. A flush sends queued packets in one batch. Packets over `maxPendingBytes` are dropped and counted, and the channel stays open.
 
 | Member           | Signature                                                                        | What it does                                         |
 | ---------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------- |
@@ -664,7 +662,7 @@ Extends `Channel`. Writes take a `DatagramPacket`, or plain bytes on a connected
 | `joinGroup`      | `(group: string, interfaceAddress?: string \| null): boolean`                    | Joins a multicast group                              |
 | `leaveGroup`     | `(group: string, interfaceAddress?: string \| null): boolean`                    | Leaves a multicast group                             |
 
-`DatagramPacket` is `new DatagramPacket(content: ByteBuf | Uint8Array | string, recipient?: PacketAddress | null, sender?: PacketAddress | null)`, with `content`, `recipient`, `sender` and `reply(content)`, which addresses a new packet to the sender.
+`new DatagramPacket(content: ByteBuf | Uint8Array | string, recipient?: PacketAddress | null, sender?: PacketAddress | null)` has `content`, `recipient`, `sender` and `reply(content)`, which addresses a packet to the sender.
 
 ### ReliableBootstrap
 
@@ -715,7 +713,7 @@ Extends `Channel`. Writes take a `DatagramPacket`, or plain bytes on a connected
 | `hasWork`        | `get boolean`                                                    | Has something to send now                         |
 | `owesAck`        | `get boolean`                                                    | Waiting to send an ack                            |
 
-`ReliableMessage` has `peer`, `lane`, `content` and `reply(content)`, which sends back on the same lane.
+`ReliableMessage` has `peer`, `lane`, `content` and `reply(content)`, which answers on the same lane.
 
 ### WebSocketBootstrap
 
@@ -730,7 +728,7 @@ Extends `Channel`. Writes take a `DatagramPacket`, or plain bytes on a connected
 
 ### WebSocketServer
 
-Extends `ServerChannel` and has everything listed there as well as these.
+Extends `ServerChannel`.
 
 | Member            | Signature                                                           | What it does                 |
 | ----------------- | ------------------------------------------------------------------- | ---------------------------- |
@@ -740,7 +738,7 @@ Extends `ServerChannel` and has everything listed there as well as these.
 
 ### WebSocketChannel
 
-Extends `Channel`. Writes take frames, strings, `Uint8Array` or `ByteBuf`, and queued messages count towards `maxPendingBytes` as on any channel.
+Extends `Channel`. Writes take frames, strings, `Uint8Array` or `ByteBuf`. Queued messages count towards `maxPendingBytes`.
 
 | Member           | Signature                                                           | What it does                        |
 | ---------------- | ------------------------------------------------------------------- | ----------------------------------- |

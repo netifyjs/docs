@@ -5,7 +5,7 @@ description: 'Stop a Netify server without dropping players. Warn clients, give 
 
 # Shut down cleanly
 
-When you deploy, the old server gets a signal and a few seconds before it's killed. In that time it should stop taking new players and warn the ones it has, then close their connections properly so nobody loses the last thing they did. The server below does that on `SIGTERM` and Ctrl+C, and the last section covers a cluster.
+This server stops taking players, warns the ones it has and closes their connections on `SIGTERM` or Ctrl+C.
 
 ## The server
 
@@ -84,42 +84,42 @@ Connect with `nc localhost 7000`, then press Ctrl+C on the server. The client ge
 
 `server.shutdownGracefully(timeout)` runs in three steps:
 
-1. It stops accepting connections. Players already connected carry on as normal.
-2. It fires a `ShutdownEvent` down every open channel's pipeline, the same way `IdleStateHandler` fires its idle events.
-3. It waits until every channel has closed or `timeout` milliseconds have passed, whichever comes first, then closes whatever's still open.
+1. It stops accepting connections.
+2. It fires a `ShutdownEvent` down every open channel's pipeline.
+3. It waits until every channel has closed or `timeout` milliseconds have passed, then closes whatever's still open.
 
-The promise settles once every connection is gone. Without a timeout it waits 10 seconds.
+The promise settles once every connection is gone. The timeout is 10 seconds by default.
 
-`GoodbyeHandler` closes straight away, which suits a chat server. A game might save the player's progress first, let a match that's nearly over finish, or tell the client how long it has left. `event.remaining` is the number of milliseconds left before the server closes the connection anyway, and `event.deadline` is the same moment as a `Date.now()` timestamp.
+`GoodbyeHandler` closes straight away. A game might save progress first or let a match finish. `event.remaining` is the milliseconds left before the server closes the connection anyway, and `event.deadline` is that moment as a `Date.now()` timestamp.
 
 ```ts
 const seconds = Math.ceil(event.remaining / 1000)
 context.writeAndFlush(`Server restarts in ${String(seconds)} seconds\n`)
 ```
 
-Handlers that don't recognise the event have to pass it on with `fireUserEventTriggered`, as `GoodbyeHandler` does. If one in front swallows it, the handlers after it never hear about the shutdown.
+Handlers that don't recognise the event pass it on with `fireUserEventTriggered`. If one swallows it, the handlers after it never hear about the shutdown.
 
 ## Signals
 
-`SIGTERM` is what Docker, Kubernetes, systemd and most process managers send first. `SIGINT` is Ctrl+C. Both run `stop` here.
+`SIGTERM` is what Docker, Kubernetes, systemd and most process managers send. `SIGINT` is Ctrl+C. Both run `stop` here.
 
-The listeners use `process.once`, which removes them after the first signal. A second Ctrl+C gets Bun's default behaviour and kills the process at once. If a shutdown hangs while you're testing, press it again.
+The listeners use `process.once`, so a second Ctrl+C kills the process at once.
 
-`process.exit(0)` runs after the shutdown settles. Without it the process can stay up for anything else still holding it open, like a database pool or an interval.
+`process.exit(0)` runs after the shutdown settles. Without it, something like a database pool or an interval can keep the process up.
 
 ## How long it can take
 
-A close sends whatever's queued for that client before it ends the socket. A client that has stopped reading would hold that up forever. `closeTimeout` cuts the socket after a set time, 5 seconds by default (the sample sets 2 in `childOptions`).
+A close sends what's queued for that client first. `closeTimeout` cuts the socket of a client that has stopped reading, after 5 seconds by default. The sample sets 2 in `childOptions`.
 
-The worst case is the graceful timeout plus `closeTimeout`, 7 seconds in the sample. Keep that under the time your platform waits before it kills the process. `docker stop` waits 10 seconds by default, and Kubernetes waits 30.
+The worst case is the graceful timeout plus `closeTimeout`, 7 seconds in the sample. Keep that under your platform's limit. `docker stop` waits 10 seconds by default, and Kubernetes waits 30.
 
 ::: tip
-`WebSocketServer` from `WebSocketBootstrap` has the same `shutdownGracefully`. Each WebSocket closes with code 1000 once its queue has gone out.
+`WebSocketServer` has the same `shutdownGracefully`. Each WebSocket closes with code 1000 once its queue has gone out.
 :::
 
 ## In a cluster
 
-In a [cluster](/scaling/clustering), the parent process owns the signals and each worker shuts its own server down. The parent calls `cluster.stop()`, which sends `SIGTERM` to every worker. A worker hears it through `Cluster.onStop`.
+In a [cluster](/scaling/clustering), the parent owns the signals. `cluster.stop()` sends `SIGTERM` to every worker, and a worker hears it through `Cluster.onStop`.
 
 ::: code-group
 
@@ -165,11 +165,11 @@ Cluster.onStop((): Promise<void> => server.shutdownGracefully(5_000))
 
 :::
 
-`onStop` runs your callback, waits for its promise and exits the worker. `stop` turns off restarts before anything else, so a worker that exits during shutdown stays down. A worker still running after `stopTimeout` gets killed. The same sum applies here: keep the graceful timeout plus `closeTimeout` under `stopTimeout`.
+`onStop` runs your callback, waits for its promise and exits the worker. `stop` turns off restarts first. A worker still running after `stopTimeout` gets killed, so keep the graceful timeout plus `closeTimeout` under it.
 
-Ctrl+C in a terminal sends `SIGINT` to the workers too. A worker with `onStop` ignores it and waits for the parent's `SIGTERM`. If the parent dies without sending one, the worker runs `onStop` anyway once it loses the parent.
+A worker with `onStop` ignores the `SIGINT` from Ctrl+C and waits for the parent's `SIGTERM`. If the parent dies without sending one, the worker runs `onStop` once it loses the parent.
 
-To deploy new code without stopping at all, `cluster.reload()` swaps the workers one at a time and uses the same `onStop` on each old worker, as described in [Deploying new code](/scaling/clustering#deploying-new-code).
+`cluster.reload()` swaps workers one at a time and runs `onStop` on each old one. See [Deploying new code](/scaling/clustering#deploying-new-code).
 
 ## Next
 

@@ -5,9 +5,9 @@ description: 'Turn bytes into messages with length field, line, delimiter and fi
 
 # Codecs
 
-A codec turns bytes into messages on the way in and messages back into bytes on the way out. Put the right ones in front of your handler and it only ever sees whole messages.
+A codec turns bytes into messages on the way in and back into bytes on the way out.
 
-TCP has no message boundaries. One read can hold half a message, or three and the start of a fourth. The first job is framing: working out where each message starts and ends. Binary protocols usually put a length prefix on every message.
+TCP has no message boundaries. Framing finds where each message starts and ends. Binary protocols usually put a length prefix on every message.
 
 ```ts twoslash
 import {
@@ -37,13 +37,13 @@ export function useFrames(channel: Channel): void {
 }
 ```
 
-The framer reads the two byte length and waits for the whole frame, then strips the length and passes the body on as a `ByteBuf`. For each `ByteBuf` or `Uint8Array` you write, the prepender does the reverse. Handlers after these two get one whole message per `channelRead`.
+The framer waits for a whole frame, strips the length and passes the body on as a `ByteBuf`. The prepender adds a length to each `ByteBuf` or `Uint8Array` you write.
 
-Codecs are ordinary [handlers](/guide/handlers) keeping state for one connection, so create them in the setup function to give every channel its own.
+Codecs are [handlers](/guide/handlers) with per-connection state. Create them in the setup function.
 
 ## Framing
 
-`LengthFieldBasedFrameDecoder` fits most binary protocols, including ones with a header before the length. Some common layouts:
+`LengthFieldBasedFrameDecoder` fits most binary protocols:
 
 | Wire format                                | Options                                                              |
 | ------------------------------------------ | -------------------------------------------------------------------- |
@@ -52,11 +52,11 @@ Codecs are ordinary [handlers](/guide/handlers) keeping state for one connection
 | `[type u8][length u16][body]`              | `lengthFieldOffset: 1, lengthFieldLength: 2`                         |
 | `[length u32][body]`, length counts itself | `lengthFieldLength: 4, lengthAdjustment: -4, initialBytesToStrip: 4` |
 
-Set `maxFrameLength` to the largest message you actually send. Anything bigger raises a `DecoderError` with `Frame is too large`, which reaches `exceptionCaught` before the connection closes.
+Set `maxFrameLength` to your largest message. Anything bigger raises a `DecoderError` with `Frame is too large` and the connection closes.
 
-Frames are [pooled](/guide/bytebuf#pooled-frames) and go back as soon as your `channelRead` returns. Reading one and returning is always safe, but call `retain()` first if you want to keep the frame for later or read it after an `await`.
+Frames are [pooled](/guide/bytebuf#pooled-frames) and go back when `channelRead` returns. Call `retain()` to keep one for later or read it after an `await`.
 
-For protocols that split messages some other way:
+Other framers:
 
 | Decoder                      | Splits on                        |
 | ---------------------------- | -------------------------------- |
@@ -64,11 +64,9 @@ For protocols that split messages some other way:
 | `DelimiterBasedFrameDecoder` | Delimiter bytes you choose       |
 | `FixedLengthFrameDecoder`    | One fixed size for every message |
 
-`DelimiterBasedFrameDecoder` throws if one delimiter appears inside another, like `abc` and `b`. Which one matched would otherwise depend on how the bytes happened to arrive. The [options reference](/reference/options#codecs) lists every setting.
+`DelimiterBasedFrameDecoder` throws if one delimiter appears inside another, like `abc` and `b`. The [options reference](/reference/options#codecs) lists every setting.
 
 ## Strings
-
-A line protocol needs a framer plus a string decoder and encoder.
 
 ```ts twoslash
 import {
@@ -93,11 +91,11 @@ export function useLines(channel: Channel): void {
 }
 ```
 
-Without the framer, `StringDecoder` would decode raw socket chunks, and those can end in the middle of a line or even halfway through a multi-byte character. `StringEncoder` doesn't add a line ending. Put the `\n` in the strings you write.
+Without the framer, `StringDecoder` gets raw chunks that can split a line or a multi-byte character. `StringEncoder` doesn't add a line ending. Put the `\n` in yourself.
 
 ## Binary messages
 
-Once frames arrive whole, `BinaryCodec` turns them into messages using two functions you write. It's the quickest way to get your own format on the wire.
+`BinaryCodec` turns whole frames into messages with two functions you write.
 
 ```ts twoslash
 import {
@@ -189,15 +187,15 @@ export function useMoves(channel: Channel): void {
 }
 ```
 
-One `BinaryCodec` instance can serve every channel, since it keeps no state. A handler after it reads `Move` objects and writes them with `context.writeAndFlush(move)`. Going out, `codec` encodes the move and then `prepender` adds the length, but only because the prepender was added first. Swap them and the client gets frames with no length.
+A `BinaryCodec` keeps no state. One instance can serve every channel. Handlers after it read and write `Move` objects. The prepender has to be added before the codec, or frames go out with no length.
 
-The array passed to `decode` is a view of a pooled frame. Copy it if you need the bytes after `decode` returns.
+The array passed to `decode` is a view of a pooled frame. Copy it to keep the bytes after `decode` returns.
 
 For JSON on the wire, see [Send JSON messages](/recipes/json).
 
 ### Protocol Buffers and MessagePack
 
-`ProtobufCodec` and `MessagePackCodec` are `BinaryCodec`s set up for protobufjs and msgpackr. Netify doesn't depend on either library, so add the one you use to your project.
+`ProtobufCodec` and `MessagePackCodec` are `BinaryCodec`s for protobufjs and msgpackr. Install the library you use yourself.
 
 ```ts twoslash
 declare class Packr {
@@ -238,17 +236,17 @@ export function usePack(channel: Channel): void {
 }
 ```
 
-`ProtobufCodec` takes a protobufjs `Type` (or a class generated by `pbjs`) and the same kind of guard.
+`ProtobufCodec` takes a protobufjs `Type`, or a class generated by `pbjs`, and a guard.
 
 ### Binary against JSON
 
-For small messages, binary saves less CPU time than you might expect. In the Netify codec benchmark, a five field move message made a round trip through a channel in about 255 ns with Bun's JSON. A hand-written `ByteBuf` codec took about 291 ns.
+For small messages, binary barely saves CPU. In the codec benchmark a five field move took about 255 ns round trip with Bun's JSON and 291 ns with a `ByteBuf` codec.
 
-Binary wins on size. The `ByteBuf` encoding is 17 bytes against 45 for the JSON, and a server sending every position to every player 20 times a second pays that difference over and over. Start with whatever's easiest and move your most frequent messages to a packed format once bandwidth matters. [Packing bits](/guide/bytebuf#packing-bits) gets them smaller still, and the full numbers are on the [performance page](/scaling/performance).
+Binary is smaller, 17 bytes against 45. Move your most frequent messages to a packed format once bandwidth matters. [Packing bits](/guide/bytebuf#packing-bits) shrinks them further, and the full numbers are on the [performance page](/scaling/performance).
 
 ## Writing a decoder
 
-When none of the framers fit your protocol, extend `ByteToMessageDecoder`. It buffers incoming bytes and calls your `decode` with everything it has so far.
+`ByteToMessageDecoder` buffers incoming bytes and calls your `decode` with everything it has so far.
 
 ::: code-group
 
@@ -310,17 +308,17 @@ export class PacketDecoder extends ByteToMessageDecoder<Packet> {
 
 :::
 
-Each frame here is a type byte, a two byte length and the body. `getUint16` peeks at the length without moving the reader index. While the frame is incomplete the decoder returns without reading anything, and `decode` runs again when more bytes arrive.
+`getUint16` peeks at the length without moving the reader index. While the frame is incomplete, `decode` returns without reading and runs again when more bytes arrive.
 
-A decoder that pushes a message without consuming any bytes would loop forever. The base class throws `Decoder did not read` instead. Anything `decode` throws reaches `exceptionCaught` as a `DecoderError` and the connection closes.
+A decoder that pushes a message without reading any bytes throws `Decoder did not read`. Anything `decode` throws reaches `exceptionCaught` as a `DecoderError` and the connection closes.
 
-If a handler after the decoder pauses reads, the decoder stops handing on messages. Ones it already decoded from the same chunk wait, then go on in order once reads resume.
+If a later handler pauses reads, messages already decoded from the same chunk wait and go on in order once reads resume.
 
-Set `maxCumulation` on anything that faces the internet. Otherwise a client can promise a huge body and trickle the bytes in while the decoder keeps buffering, up to the 16 MiB default. The ceiling is 64 MiB, and a frame limit above that throws. Leave it out and the frame decoders raise the default to fit `maxFrameLength`. There are other [safety limits](/scaling/safety) worth setting as well.
+Set `maxCumulation` on anything public, or a client can trickle in a huge body up to the 16 MiB default. The ceiling is 64 MiB, and a frame limit above that throws. Without it, the frame decoders raise the default to fit `maxFrameLength`. There are other [safety limits](/scaling/safety) worth setting too.
 
 ## Writing an encoder
 
-On the outbound side there's `MessageToByteEncoder`. Several encoders can sit side by side, because its `accepts` guard picks the messages it handles and lets everything else pass.
+`MessageToByteEncoder` encodes messages that pass `accepts` and lets the rest through. Several can sit side by side.
 
 ```ts twoslash
 import {
@@ -374,7 +372,7 @@ Errors from `encode` reach `exceptionCaught` as an `EncoderError`, and errors fr
 
 ### Encoding in place
 
-An encoder that knows how big a message will be can skip the `ByteBuf` and write straight into the channel's outbound buffer. Override `measure` to return the most bytes the message can take, and `encodeInto` to write it at `offset` and return how many bytes it used.
+An encoder can write straight into the outbound buffer. `measure` returns the most bytes a message can take, and `encodeInto` writes it at `offset` and returns how many it used.
 
 ```ts twoslash
 import {
@@ -442,9 +440,9 @@ export class TickEncoder extends MessageToByteEncoder<Tick> {
 }
 ```
 
-The base class only uses `encodeInto` when no outbound handler sits between the encoder and the head, which `context.writesToSocket` tells you. Anywhere else it falls back to `encode`, as it also does when `measure` returns -1 or the channel can't make room. TCP channels make room for up to 4 KiB at a time and take back whatever an overestimate left unused. `StringEncoder` and `LengthFieldPrepender` already work this way.
+`encodeInto` only runs when no outbound handler sits between the encoder and the head, which `context.writesToSocket` tells you. Otherwise, or when `measure` returns -1 or the channel can't make room, it falls back to `encode`. TCP channels make room for up to 4 KiB at a time and take back what an overestimate leaves unused. `StringEncoder` and `LengthFieldPrepender` work this way.
 
-For messages that are already whole, like frames from a framer, there's `MessageToMessageDecoder` and `MessageToMessageEncoder`. They cover cases `BinaryCodec` can't, such as a frame that decodes to several messages or to none.
+`MessageToMessageDecoder` and `MessageToMessageEncoder` work on whole messages. They cover what `BinaryCodec` can't, like a frame that decodes to several messages or none.
 
 ## Next
 

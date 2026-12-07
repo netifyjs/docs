@@ -5,11 +5,11 @@ description: 'Grow and shrink a sharded cluster while it runs, with discovery th
 
 # Adding and removing shards
 
-With a fixed list of [shards](/scaling/sharding), every shard has to know every other one before it starts, and a zone always lives on the same shard. To add a machine for a busy evening and take it away again, shards need to find each other while they run. Zones also need to move between them without kicking anyone off.
+With a fixed list of [shards](/scaling/sharding), every shard knows the others before it starts and a zone never moves. Discovery and slots let shards join and leave while the cluster runs, and move zones without kicking anyone off.
 
 ## Finding shards
 
-Pass a `discovery` in place of `peers`, along with the `address` other shards should use to reach this one. The link checks the list every `refresh` milliseconds (1000 by default), connects to shards that joined and lets go of shards that left.
+Pass a `discovery` in place of `peers`, and the `address` other shards should dial. The link checks the list every `refresh` milliseconds (1000 by default), connects to shards that joined and lets go of shards that left.
 
 ```ts twoslash
 import { FileDiscovery, ShardLink } from '@netifyjs/netify'
@@ -29,9 +29,7 @@ link.onLeave((shard: number): void => {
 })
 ```
 
-If the shard listens on a different address from the one others dial, like `0.0.0.0` behind a load balancer, set `bind` as well. `link.members` holds the ids of every shard in the cluster right now, this one included, and `link.count` is how many there are.
-
-Netify comes with three kinds of discovery.
+If the shard listens somewhere else from where others dial, like `0.0.0.0` behind a load balancer, set `bind` too. `link.members` holds the id of every shard right now, this one included, and `link.count` is how many there are.
 
 | Discovery        | Where the list lives                                                      | Where ids come from                                          |
 | ---------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -39,7 +37,7 @@ Netify comes with three kinds of discovery.
 | `DnsDiscovery`   | An SRV record, like a Kubernetes headless service                         | The number at the end of each host, like `game-3`            |
 | `RedisDiscovery` | Redis keys that each shard claims and keeps alive                         | Each shard claims the lowest free id when you don't pass one |
 
-With a StatefulSet in Kubernetes, `DnsDiscovery` needs only the record name. A shard that isn't given an `id` reads it from its own host name.
+With a Kubernetes StatefulSet, `DnsDiscovery` needs only the record name. A shard without an `id` reads it from its host name.
 
 ```ts twoslash
 import { DnsDiscovery, ShardLink } from '@netifyjs/netify'
@@ -51,7 +49,7 @@ const link = await ShardLink.open({
 })
 ```
 
-`RedisDiscovery` uses Bun's own Redis client, and you can point several clusters at one Redis by giving each a different `cluster` name.
+`RedisDiscovery` uses Bun's Redis client. Give each cluster its own `cluster` name to share one Redis.
 
 ```ts twoslash
 import { RedisClient } from 'bun'
@@ -67,11 +65,11 @@ const link = await ShardLink.open({
 })
 ```
 
-Ids go from 0 to 1023. With Redis, a shard that stops on purpose gives its id back in `close`, and one that crashed loses it once its lease runs out.
+Ids go from 0 to 1023. With Redis, a shard that stops on purpose gives its id back in `close`, and a crashed one loses it when its lease runs out.
 
 ## Losing its place
 
-A shard that can't see itself in the list can't be sure the others still count it in. It might have been cut off from Redis, or a deploy tool might have taken it out. Each discovery has a `lease` (10 seconds by default). If a shard goes that long without confirming its place, or another process takes its id, the link fences it: it stops talking to the other shards and calls your `onFence` listeners once. `link.isFenced` turns true at the same moment.
+Each discovery has a `lease` (10 seconds by default). If a shard goes that long without confirming its place in the list, or another process takes its id, the link fences it. It stops talking to the other shards, `link.isFenced` turns true and your `onFence` listeners run once.
 
 ```ts twoslash
 import { ShardLink } from '@netifyjs/netify'
@@ -84,15 +82,15 @@ link.onFence((): void => {
 })
 ```
 
-A fenced shard should stop and let your process manager start a fresh one. Its zones are taken over by the other shards, the same way they would be after a crash.
+A fenced shard should stop and let your process manager start a fresh one. The other shards take over its zones as after a crash.
 
-The other shards don't take its slots the moment it drops off the list. A file or DNS list can lose a shard before that shard reads the list again. They wait half a lease first, which is `discovery.grace`. Redis needs no wait, because a shard fences itself before its lease runs out for the others.
+They wait half a lease, `discovery.grace`, before taking slots from a shard that dropped off a file or DNS list. Redis needs no wait, because a shard fences itself before its lease runs out for the others.
 
 ## Slots
 
-A `ShardMap` gives each zone a fixed shard, which stops working once shards come and go. `ShardSlots` hashes every key, like a zone name, into one of 4096 slots and keeps track of which shard serves each slot. Every shard agrees on that, and when a shard joins it's handed slots a batch at a time until the load is even. When one leaves, the others take its slots over.
+`ShardSlots` hashes every key, like a zone name, into one of 4096 slots and tracks which shard serves each slot. Every shard agrees on it. A joining shard is handed slots a batch at a time until the load is even, and a leaving shard's slots are taken over by the rest.
 
-You tell the slots how to move what lives in them with a `SlotMover`. It has to pack a slot into bytes, rebuild it on the new shard, and clean up afterwards.
+A `SlotMover` tells the slots how to pack what lives in a slot, rebuild it on the new shard and clean up.
 
 ```ts twoslash
 import { ShardLink, ShardSlots, type SlotMover } from '@netifyjs/netify'
@@ -141,15 +139,17 @@ const slots = ShardSlots.of({ link, name: 'zones', mover })
 const owner = slots.ownerOf('forest')
 ```
 
-`ownerOf` gives the shard serving a key, or null while its slot is on the move. If it's null, wait a moment and ask again before you send a player anywhere. `owns` is true while this shard holds the key's slot.
+`ownerOf` gives the shard serving a key, or null while its slot is moving. On null, wait a moment and ask again before you send a player anywhere. `owns` is true while this shard holds the key's slot.
 
 ### What a move does
 
-When a slot moves, the old shard calls `pack` and stops changing anything in it. If the slot is in the middle of something and can't be frozen yet, `pack` returns null and the move is tried again a moment later. The bytes go to the new shard, which calls `unpack`. If `unpack` throws, the new shard turns the slot down, the old one calls `restore` and carries on serving it. If it worked, the old shard calls `release` to let go.
+1. The old shard calls `pack` and stops changing the slot. If it can't be frozen yet, `pack` returns null and the move is retried a moment later.
+2. The new shard calls `unpack` on the bytes. If it throws, the new shard turns the slot down and the old one calls `restore` and keeps serving it.
+3. If it worked, the old shard calls `release`.
 
-A slot is never served by two shards at once. While a move is in flight the old shard keeps the slot frozen, and if it can't find out how the move went, it stays frozen until it can. A shard only takes over a slot nobody's moving to it after every other shard has said it doesn't hold it. Two shards never both think they own a zone, and items and rooms can't get duplicated that way.
+A slot is never served by two shards at once. During a move the old shard keeps the slot frozen, and stays frozen until it learns how the move went. A shard only takes over an unclaimed slot after every other shard says it doesn't hold it. Items and rooms can't get duplicated that way.
 
-`drop` throws a slot away, like after the shard was fenced. Players in them get disconnected and whatever wasn't saved is gone, the same as after a crash.
+`drop` throws a slot away, like after a fence. Its players are disconnected and anything unsaved is gone.
 
 ::: tip
 The protocols in `@netifyjs/protocol` write the mover for you, players and sockets included. See [Protocols across cores](/protocols/scaling#adding-and-removing-shards).
@@ -157,7 +157,7 @@ The protocols in `@netifyjs/protocol` write the mover for you, players and socke
 
 ### Balancing
 
-Every couple of seconds each shard tells the others how busy each of its slots is, using `weight`. One shard looks at the numbers, and if a shard is more than 20% above the average, it moves some of that shard's busiest slots to quieter ones. You can change the margin with `tolerance`, how often loads are reported with `interval`, and turn balancing off with `balance: false`.
+Each shard reports every slot's `weight` to the others. One shard reads the numbers and moves the busiest slots off any shard above the average by more than `tolerance`.
 
 | Option        | Default                            | What it changes                                                    |
 | ------------- | ---------------------------------- | ------------------------------------------------------------------ |
@@ -169,7 +169,7 @@ Every couple of seconds each shard tells the others how busy each of its slots i
 
 ### Taking a shard out
 
-`drain` hands every slot this shard holds to the others and resolves once the last one has gone. Call it before you stop a shard, and its players carry on somewhere else. It waits 30 seconds at most, and you can pass a different limit in milliseconds. A slot whose mover keeps throwing in `pack` stays behind, the shard logs `Slots were left behind`, and once it stops the other shards take those slots over the same way they would after a crash.
+`drain` hands every slot to the other shards and resolves once the last one has gone. Call it before you stop a shard and its players carry on elsewhere. It waits 30 seconds at most, or pass your own limit in milliseconds. A slot whose `pack` keeps throwing stays behind with `Slots were left behind` logged, and the others take it over after the shard stops, as after a crash.
 
 ```ts twoslash
 import { Cluster, ShardLink, ShardSlots } from '@netifyjs/netify'
@@ -188,9 +188,9 @@ Cluster.onStop(async (): Promise<void> => {
 
 ## Rolling upgrades
 
-When two shards connect, they agree on the newest version of the link protocol they both speak. You can replace shards one at a time with a newer Netify and the cluster keeps running. Only two versions that have nothing in common fail to connect, with `Link version does not match`. `link.versionOf(shard)` says which version a connection agreed on.
+Connecting shards agree on the newest link protocol version they both speak, so you can upgrade shards one at a time while the cluster runs. Only versions with nothing in common fail, with `Link version does not match`. `link.versionOf(shard)` gives the version a connection agreed on.
 
-The handshake signs the version too. Nobody between two shards can talk them down to an older one.
+The handshake signs the version, so nobody in between can force an older one.
 
 ## Next
 

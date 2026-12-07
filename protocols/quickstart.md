@@ -5,7 +5,7 @@ description: 'Get a server running with your own protocol, SmartFoxServer Pro, S
 
 # Quick start
 
-Pick the protocol your game speaks, copy its server into a file and run it with Bun, then connect a client. You don't need to read the sections in order.
+Pick your protocol, run its server with Bun and connect a client.
 
 ## Install
 
@@ -13,11 +13,11 @@ Pick the protocol your game speaks, copy its server into a file and run it with 
 bun add @netifyjs/netify @netifyjs/protocol
 ```
 
-The package is TypeScript source and uses standard decorators. Take the [TypeScript settings](/guide/installation#typescript-settings) from the main guide and make sure `experimentalDecorators` is off.
+Use the [TypeScript settings](/guide/installation#typescript-settings) from the main guide, with `experimentalDecorators` off.
 
 ## Your own protocol
 
-About the smallest protocol you can build with the package is one JSON object per line. Each line carries a `route`, which picks the method that handles it, and some `data`. The classes are the same ones the ready-made protocols use.
+One JSON object per line, with a `route` that picks the method and some `data`.
 
 ```ts twoslash
 import {
@@ -115,20 +115,20 @@ await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-The codec waits for a newline, then turns the line into a `Command` and passes it along. While it waits it buffers at most `maxCumulation` bytes, and a client that never sends a newline can't fill up memory. `@keyed` sends each command to its own method by looking at the `route` field.
+The codec buffers at most `maxCumulation` bytes while it waits for a newline. `@keyed` routes each command by its `route` field.
 
-Any TCP tool works as a client. Run the server, then type a line into `nc`:
+Type a line into `nc`:
 
 ```sh
 nc 127.0.0.1 7000
 {"route":"hello","data":"Ada"}
 ```
 
-The server answers with `{"route":"welcome","data":"Hello, Ada"}`. For a binary protocol built step by step, see [Your own protocol](/protocols/custom). There's also a [Netify client](/protocols/clients#your-own-protocol) for it.
+The server answers with `{"route":"welcome","data":"Hello, Ada"}`. For a binary protocol, see [Your own protocol](/protocols/custom) and its [Netify client](/protocols/clients#your-own-protocol).
 
 ## SmartFoxServer Pro
 
-Here the server has one zone called `game` with a chat room in it. It also answers a `hello` extension message sent as a delimited string.
+One zone called `game` with a chat room, and a `hello` extension.
 
 ```ts twoslash
 import { ServerBootstrap, type Channel } from '@netifyjs/netify'
@@ -170,9 +170,9 @@ zones.serve(dispatcher).add<HelloExtension>(new HelloExtension())
 await new ServerBootstrap().childHandler(setup).bind({ port: 9339 })
 ```
 
-`zones.serve` registers everything a SmartFox client expects from the server, like logins, room lists, joins and chat. Your extension goes on the same dispatcher afterwards.
+`zones.serve` registers logins, room lists, joins and chat. Your extension goes on the same dispatcher.
 
-An official SmartFoxServer Pro client connects as if this were the real server. Point it at this machine on port 9339 and log into the zone `game`. From Bun, Netify can play the client with the same codec in its client role:
+Point an official client at port 9339 and log into `game`. From Bun, use the same codec in its client role:
 
 ```ts twoslash
 import { Bootstrap, type Channel } from '@netifyjs/netify'
@@ -222,11 +222,11 @@ await new Bootstrap()
   .connect({ hostname: '127.0.0.1', port: 9339 })
 ```
 
-It prints `[ "hello", "-1", "Welcome" ]`. Rooms, logins and extensions are in the [SmartFoxServer Pro](/protocols/smartfox-pro) guide.
+It prints `[ "hello", "-1", "Welcome" ]`. Carry on with the [SmartFoxServer Pro](/protocols/smartfox-pro) guide.
 
 ## SmartFoxServer 2X
 
-The 2X JavaScript client connects over WebSocket, so this server listens twice. Socket clients (Unity, Java, C# and so on) use 9933 and WebSocket uses 8080.
+Socket clients use 9933 and the JavaScript client uses WebSocket on 8080.
 
 ```ts twoslash
 import {
@@ -288,9 +288,9 @@ await new ServerBootstrap()
   .bind({ port: 8080 })
 ```
 
-Both listeners build the same pipeline with `setup`, and a WebSocket player can share a room with a socket player. The upgrade happens at `/BlueBox/websocket`, where the official client looks for it.
+Both listeners share `setup`, and WebSocket and socket players can share a room. The upgrade is at `/BlueBox/websocket`.
 
-The official JavaScript client is on npm as `sfs2x-api`, and it runs under Bun as well as in a browser:
+The official JavaScript client is `sfs2x-api` on npm, and it runs under Bun:
 
 ```js
 import * as SFS2X from 'sfs2x-api'
@@ -316,11 +316,11 @@ sfs.addEventListener(SFS2X.SFSEvent.EXTENSION_RESPONSE, (event) => {
 sfs.connect()
 ```
 
-It prints `echo hello`. Socket clients use the same zone and room names with port 9933. Carry on with the [SmartFoxServer 2X](/protocols/smartfox-2x) guide.
+It prints `echo hello`. Carry on with the [SmartFoxServer 2X](/protocols/smartfox-2x) guide.
 
 ## Photon
 
-Photon normally runs as separate servers. Players log in at a Name Server, find a lobby and get matched on a Master Server, and play in rooms held by Game Servers. `PhotonServer` puts all of them in one process on Photon's usual ports.
+Players log in at a Name Server, get matched on a Master Server and play on Game Servers. `PhotonServer` runs all three in one process on Photon's usual ports.
 
 ```ts twoslash
 import { PhotonServer } from '@netifyjs/protocol/photon'
@@ -337,9 +337,9 @@ process.on('SIGINT', (): void => {
 })
 ```
 
-The two keys sign the token a player carries from one server to the next. Set real secrets before anyone else connects.
+The two keys sign the token a player carries between servers. Set real secrets.
 
-A Photon Realtime, PUN or JavaScript SDK client can connect to the Name Server on this machine. From Bun, the package's own client makes the same trip:
+Realtime, PUN and JavaScript SDK clients connect to the Name Server. From Bun, use the package's own client:
 
 ```ts twoslash
 import {
@@ -366,7 +366,7 @@ console.log(event.code, event.data?.text())
 await client.disconnect()
 ```
 
-It logs in at the Name Server on UDP port 5058, moves to the Master and creates a room on the Game Server. Then it raises an event and receives it back, printing `1 hello`. Logins, WebRPC and scaling are covered in the [Photon](/protocols/photon) guide.
+It logs in on UDP port 5058, creates a room and gets its own event back, printing `1 hello`. Carry on with the [Photon](/protocols/photon) guide.
 
 ## Next
 

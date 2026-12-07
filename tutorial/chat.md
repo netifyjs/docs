@@ -5,7 +5,7 @@ description: 'Build a TCP chat server with Netify that splits input into lines, 
 
 # A chat server
 
-The first part is a TCP chat server. Anyone who connects can type a line and everyone else sees it with the sender's name in front, along with a note whenever someone joins or leaves.
+Anyone who connects can type a line and everyone else sees it with the sender's name in front.
 
 ## The server
 
@@ -101,7 +101,7 @@ console.log(`Chat server on port ${String(server.port)}`)
 
 :::
 
-Start it, then open two more terminals and connect to it from each.
+Start it, then connect from two more terminals.
 
 ```sh
 bun server.ts
@@ -119,11 +119,11 @@ guest1 left
 
 ## The pipeline
 
-TCP gives you a stream of bytes, and it doesn't keep track of where one message ends and the next begins. If a client types `hello` and then `world`, the server might get both lines in one read, or `hel` in one read and `lo\nworld\n` in the next. Something has to put the pieces back together before your code can treat them as lines.
+TCP is a stream of bytes. Two lines can arrive in one read, or one line across two. Something has to put the pieces back together.
 
-Netify does that work in a pipeline. Every connection is a `Channel`, and every channel has its own pipeline, a list of handlers that each do one small job. Bytes from the socket go in at the front and pass through the handlers in order. When your code writes a reply, it travels the other way, back towards the socket.
+Every connection is a `Channel` with its own pipeline, a list of handlers that each do one job. Bytes from the socket pass through them in order, and writes travel the other way.
 
-The function you give `childHandler` runs once for each new connection and builds its pipeline:
+The function you give `childHandler` builds the pipeline for each new connection:
 
 | Name      | Class                   | Job                                                      |
 | --------- | ----------------------- | -------------------------------------------------------- |
@@ -132,31 +132,31 @@ The function you give `childHandler` runs once for each new connection and build
 | `encoder` | `StringEncoder`         | Turns the strings you write into bytes                   |
 | `chat`    | `ChatHandler`           | Your code, which sees one `string` per line              |
 
-The order matters for writes as well as reads. When `ChatHandler` writes a string, the write starts at `ChatHandler` and moves towards the front, passing `StringEncoder` on the way. If you added the encoder after `ChatHandler`, the write would never reach it and the socket would refuse a raw string.
+A write from `ChatHandler` moves towards the front, passing `StringEncoder`. Add the encoder after `ChatHandler` and the socket would refuse the raw string.
 
-The framer strips the newline off each line, and every reply adds one back. Always give it a `maxLength`, because without one a client that never sends a newline makes the server buffer forever. A line longer than the limit raises an error and the connection closes.
+The framer strips each newline and every reply adds one back. Always give it a `maxLength`, or a client that never sends a newline makes the server buffer forever. A longer line raises an error and the connection closes.
 
-Each connection gets a new `ChatHandler`, but they all share the one `everyone` group created outside `childHandler`, and that's how one player's line reaches the others.
+Every `ChatHandler` shares the one `everyone` group created outside `childHandler`.
 
 ## The handler
 
-`ChatHandler` extends `SimpleInboundHandler<string>`. Its `accepts` method says which messages it wants, and those arrive in `messageReceived` already typed as `string`. Anything else would carry on down the pipeline.
+`ChatHandler` extends `SimpleInboundHandler<string>`. `accepts` says which messages it wants, and they arrive in `messageReceived` typed as `string`.
 
-`channelActive` runs once a client has connected and its pipeline is ready. The welcome goes to the newcomer through `context.writeAndFlush`. The "joined" note goes to the group before the new channel is added, which keeps the newcomer from hearing about their own arrival.
+`channelActive` runs once the client has connected. The welcome goes through `context.writeAndFlush`. The "joined" note goes out before the channel joins the group, so the newcomer doesn't hear it.
 
-A `ChannelGroup` is a set of channels you can write to in one call. `writeAndFlush` on the group sends the message through each member's own pipeline, where its `StringEncoder` turns it into bytes. The second argument is a matcher that picks who gets it, and `ChannelGroup.except(context.channel)` picks everyone but the sender.
+A `ChannelGroup` is a set of channels you write to in one call. Its `writeAndFlush` sends through each member's pipeline. `ChannelGroup.except(context.channel)` picks everyone but the sender.
 
-`channelInactive` runs once when the connection closes, whether the client hung up or the server closed it. Closed channels drop out of a group anyway. The handler removes the channel first so the "left" note only goes to people who are still there.
+`channelInactive` runs once when the connection closes, whoever hung up. The handler removes the channel first so the "left" note only reaches people still there.
 
-None of these writes wait for the network. `writeAndFlush` returns straight away and Netify sends the bytes once it's done with the current read (there's more on timing under [Writing](/guide/how-it-works#writing)).
+`writeAndFlush` returns straight away and Netify sends the bytes once the current read is done. There's more under [Writing](/guide/how-it-works#writing).
 
-Errors from any handler in the pipeline end up in `exceptionCaught`, including the one the framer raises for an overlong line. This one logs the error with a `ConsoleLogger` and closes the connection. Leave it out and Netify logs the error but keeps the connection open.
+Errors from any handler end up in `exceptionCaught`, including the framer's overlong line. This one logs it with a `ConsoleLogger` and closes the connection. Without it, Netify logs the error and keeps the connection open.
 
-Names are `guest` plus the channel's id for now. Players pick their own in the next part.
+Names are `guest` plus the channel's id for now.
 
 ## A client in Bun
 
-If you don't have `nc`, a few lines of Bun do the same job. Run `bun client.ts` in two terminals.
+If you don't have `nc`, run `bun client.ts` in two terminals.
 
 ::: code-group
 

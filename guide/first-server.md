@@ -5,7 +5,7 @@ description: 'Build a TCP echo server and client in Bun with Netify, then change
 
 # Your first server
 
-The first server here echoes back whatever it receives. After a client for it, the server learns to read lines of text and ends up as a small chat room. Netify needs to be [installed](/guide/installation) first.
+You'll build an echo server, a client for it, then a small chat room. Netify needs to be [installed](/guide/installation) first.
 
 ## An echo server
 
@@ -61,28 +61,28 @@ console.log(`Echo server on ${String(server.port)}`)
 
 :::
 
-Run it, and connect from a second terminal with `nc`:
+Run it and connect from a second terminal:
 
 ```sh
 bun server.ts
 nc localhost 9000
 ```
 
-Whatever you type into `nc` comes straight back.
+Whatever you type comes straight back.
 
-Netify calls each client connection a channel. When a client connects, `ServerBootstrap` passes the new channel to the function you gave `childHandler`, and that function builds the channel's pipeline (the list of handlers its data passes through). Here that's a single `EchoServerHandler`, created fresh for every connection. It makes no difference yet. But once a handler remembers something about its connection, like a player name, a shared instance would mix that up between clients. Create handlers inside the setup function. Sharing is only safe for handlers that keep no state.
+Each connection is a channel. `childHandler` gets each new channel and builds its pipeline, the list of handlers its data passes through. Create handlers inside that function. A shared instance would mix up state, like a player name, between clients.
 
-`InboundHandlerAdapter` passes every event along to the next handler, and you override the ones you care about. `channelRead` runs each time data arrives. At the front of a TCP pipeline that data is a `ByteBuf` (Netify's byte buffer) holding whatever came off the socket. Writing it straight back works because the socket takes a `ByteBuf` or a `Uint8Array` as it is.
+`InboundHandlerAdapter` passes every event on, and you override the ones you need. `channelRead` gets a `ByteBuf` (Netify's byte buffer) of whatever came off the socket. The socket takes a `ByteBuf` or a `Uint8Array` as it is.
 
-`writeAndFlush` doesn't wait for the bytes to go out. It queues the reply, and once the current read is done Netify sends it in one socket write along with any other replies to the same chunk of data. The details of that timing are in [How it works](/guide/how-it-works#writing).
+`writeAndFlush` queues the reply without waiting. Replies to one chunk of data go out in one socket write. The timing is in [How it works](/guide/how-it-works#writing).
 
-Errors from any handler end up in `exceptionCaught`. Give the last handler in every pipeline one, because otherwise errors get logged and the connection stays open.
+Errors from any handler reach `exceptionCaught`. Without one, errors are logged and the connection stays open.
 
-`bind` resolves once the server is listening, on every network interface if you leave out `hostname`. In tests, `port: 0` asks the OS for any free port and `server.port` tells you which one you got.
+`bind` resolves once the server is listening. Without `hostname` it listens on every interface. `port: 0` picks any free port, and `server.port` tells you which.
 
 ## A client
 
-On the client side you use `Bootstrap`. The setup function goes to `handler` this time, and you call `connect` where the server called `bind`.
+A client uses `Bootstrap`, with `handler` and `connect` in place of `childHandler` and `bind`.
 
 ::: code-group
 
@@ -153,13 +153,13 @@ await channel.close()
 
 With the server still running, `bun client.ts` prints `Reply: Hello, netify`.
 
-`channelActive` runs once the connection is up and the pipeline is built. It's a good spot for a greeting or a handshake. The greeting isn't sent from inside a read, so it goes out at the end of the current event loop turn.
+`channelActive` runs once the connection is up and the pipeline is built. A write there goes out at the end of the event loop turn.
 
-If nothing is listening on the port, `connect` rejects with the socket error in its `cause`.
+If nothing is listening, `connect` rejects with the socket error in its `cause`.
 
 ## Closing
 
-`channel.close()` hangs up one connection. `server.close()` stops listening and closes every open connection, resolving after the last one has gone.
+`channel.close()` hangs up one connection. `server.close()` stops listening and closes them all.
 
 ```ts twoslash
 import { ServerBootstrap, type Channel } from '@netifyjs/netify'
@@ -172,13 +172,13 @@ await server.close()
 await server.closed
 ```
 
-Each channel sends whatever it still has queued before its socket ends. `close()` settles once every `channelInactive` has run, and so does `server.closed`.
+Each channel sends what's queued before its socket ends. `close()` and `server.closed` settle once every `channelInactive` has run.
 
-To give clients a chance to say goodbye, call `server.shutdownGracefully(timeout)`. It stops listening and sends a `ShutdownEvent` through every pipeline so your handlers can wrap up and close themselves. Anything still open when the timeout runs out gets closed anyway.
+`server.shutdownGracefully(timeout)` stops listening and sends a `ShutdownEvent` through every pipeline for your handlers to close themselves. Anything still open after the timeout is closed anyway.
 
 ## Lines of text
 
-TCP gives you a stream of bytes with no idea where one message ends and the next begins. If a client sends `hello\n` and then `world\n`, you might get both in one read, one per read, or `hello\nwor` followed by `ld\n`. The echo server doesn't care. Nearly every real protocol does, and that's what codecs in front of your handler are for.
+TCP is a stream with no message boundaries. `hello\n` then `world\n` can arrive as `hello\nwor` and `ld\n`. Codecs in front of your handler sort that out.
 
 ::: code-group
 
@@ -235,19 +235,19 @@ const server = await new ServerBootstrap()
 
 :::
 
-Type a line into `nc` now and it comes back in capitals.
+Lines now come back in capitals.
 
-`LineBasedFrameDecoder` holds on to bytes until it has a whole line and `StringDecoder` turns that line into a `string`. Your handler gets one `string` per line. Going out, `StringEncoder` turns the strings you write back into bytes.
+`LineBasedFrameDecoder` waits for a whole line and `StringDecoder` turns it into a `string`. `StringEncoder` turns what you write back into bytes.
 
-Incoming data runs top to bottom, from the framer down to `ShoutHandler`, and writes travel back up. The encoder has to sit before the handler that writes. Put it after and your strings never pass through it, and the socket rejects a plain `string`.
+Incoming data runs top to bottom and writes travel back up. The encoder has to sit before the handler that writes, or the socket gets a plain `string` and rejects it.
 
-Most handlers after a decoder should extend `SimpleInboundHandler`, as `ShoutHandler` does. Messages that pass its `accepts` check arrive in `messageReceived` already typed. Anything else carries on down the pipeline.
+`SimpleInboundHandler` hands messages that pass `accepts` to `messageReceived`, already typed. Anything else carries on down the pipeline.
 
-The framer strips the line ending, so the reply adds `\n` back. Always set `maxLength`, or a client that never sends a newline makes the server buffer forever. A longer line raises a `DecoderError` that reaches `exceptionCaught`, and the connection closes. There are a few other [safety limits](/scaling/safety) worth setting too.
+The framer strips the line ending, so the reply adds `\n` back. Always set `maxLength`, or a client with no newline makes the server buffer forever. A longer line raises a `DecoderError` and the connection closes. There are other [safety limits](/scaling/safety) worth setting too.
 
 ## Talking to everyone
 
-A `ChannelGroup` holds a set of channels and writes to all of them in one call, and a channel that closes drops out automatically. This handler passes each line on to everyone else in a chat room.
+A `ChannelGroup` writes to a set of channels in one call. Closed channels drop out on their own.
 
 ```ts twoslash
 import {
@@ -307,7 +307,7 @@ export class ChatHandler extends SimpleInboundHandler<string> {
 }
 ```
 
-Create one `ChannelGroup` outside `childHandler` and pass it to each new `ChatHandler` so every connection shares the room, with the same framer and string codecs as `ShoutHandler` in front. Open two `nc` windows and a line typed in one shows up in the other.
+Create one `ChannelGroup` outside `childHandler` and pass it to each `ChatHandler`, with the same codecs as `ShoutHandler` in front. A line typed in one `nc` window shows up in the other.
 
 ## Next
 

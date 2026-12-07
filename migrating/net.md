@@ -5,7 +5,7 @@ description: 'Replace a node:net TCP server with Netify on Bun. Data events, han
 
 # From node:net
 
-A `node:net` server gives you a `data` event with whatever came off the socket. That might be half a message or three of them, and stitching them back together is your job. In Netify a [codec](/guide/codecs) sits in front of your handler and does it, so each call to your handler gets one whole message.
+A `node:net` `data` event can hold half a message or three. In Netify a [codec](/guide/codecs) in front of your handler gives it one whole message at a time.
 
 ## What maps to what
 
@@ -25,7 +25,7 @@ A `node:net` server gives you a `data` event with whatever came off the socket. 
 
 ## A length prefixed server
 
-Say each message starts with a two byte length. The usual `node:net` server looks something like this:
+Say each message starts with a two byte length. A `node:net` server looks something like this:
 
 ```ts
 net
@@ -48,7 +48,7 @@ net
   .listen(9000)
 ```
 
-In Netify, `LengthFieldBasedFrameDecoder` does the buffering and `LengthFieldPrepender` puts the length on everything you send.
+In Netify, `LengthFieldBasedFrameDecoder` does the buffering and `LengthFieldPrepender` adds the length to everything you send.
 
 ```ts twoslash
 import {
@@ -127,22 +127,22 @@ await new ServerBootstrap()
   .bind({ port: 9000 })
 ```
 
-The hand-written version has no `maxFrameLength`. If a client claims a 60 KB message and never sends it, that server buffers forever. The decoder rejects anything over the limit, sends a `DecoderError` to `exceptionCaught` and closes the connection.
+The hand-written version buffers forever if a client claims a 60 KB message and never sends it. The decoder rejects anything over `maxFrameLength`, sends a `DecoderError` to `exceptionCaught` and closes the connection.
 
-`IdleStateHandler` replaces `socket.setTimeout`. After 30 seconds without a read it fires an event, and `MessageHandler` closes the connection when it gets one.
+`IdleStateHandler` fires an event after 30 seconds without a read, and `MessageHandler` closes the connection.
 
-For protocols split by lines or delimiters, swap in `LineBasedFrameDecoder` or `DelimiterBasedFrameDecoder`. There's a line example in [Your first server](/guide/first-server#lines-of-text).
+For lines or delimiters, use `LineBasedFrameDecoder` or `DelimiterBasedFrameDecoder`. There's a line example in [Your first server](/guide/first-server#lines-of-text).
 
 ## Clients
 
-`Bootstrap` builds client connections with the same pipelines. If a client has to come back after the server restarts, `ReconnectingClient` keeps retrying with a growing delay. Both are on the [TCP](/transports/tcp) page.
+`Bootstrap` builds client connections with the same pipelines. `ReconnectingClient` keeps retrying with a growing delay. Both are on the [TCP](/transports/tcp) page.
 
 ## Things to know
 
-- Netify runs on Bun, on top of `Bun.listen` and `Bun.connect`. It doesn't run on Node.
-- TLS goes in the bootstrap's `options`. There's no separate `tls` module, and the settings are listed under [TCP](/transports/tcp).
+- Netify runs on `Bun.listen` and `Bun.connect`. It doesn't run on Node.
+- TLS goes in the bootstrap's `options`, listed under [TCP](/transports/tcp).
 - Unix sockets use the same bootstraps with a `unix` path.
-- `channel.pauseReads()` and `resumeReads()` take the place of `pause()` and `resume()`. Calls are counted, so reads only start again once every pause has a matching resume. Use them to [hold reads around async work](/guide/handlers#async-work).
+- `channel.pauseReads()` and `resumeReads()` replace `pause()` and `resume()`. Calls are counted, so reads start again once every pause has a resume. Use them to [hold reads around async work](/guide/handlers#async-work).
 
 ## Next
 

@@ -5,11 +5,11 @@ description: 'Close TCP connections that go quiet with ReadTimeoutHandler or Idl
 
 # Spot dead connections
 
-When a phone loses signal or a laptop goes to sleep, the server usually gets no message to say the player has gone. TCP only notices once it tries to send and gives up, which can take many minutes. You can close those connections yourself after a few seconds of silence, and have clients send enough that a healthy connection never looks silent.
+A client that loses signal sends no goodbye, and TCP can take minutes to notice. Close quiet connections yourself after a few seconds.
 
 ## Close after silence
 
-If your clients send something every few seconds anyway, like game input, closing after a quiet spell is all you need.
+If your clients send something every few seconds anyway, this is all you need.
 
 ```ts twoslash
 import {
@@ -59,11 +59,11 @@ await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-`ReadTimeoutHandler` closes the connection if nothing arrives for 30 seconds. Before closing, it fires a `ReadTimeoutError` into `exceptionCaught`, and the error handler uses that to tell a timeout from a real failure. It goes in with `addFirst` so it sees every read before any decoder. Each connection needs its own, since it runs a timer for that connection.
+`ReadTimeoutHandler` closes the connection after 30 silent seconds. It fires a `ReadTimeoutError` into `exceptionCaught` first. It goes in with `addFirst` to see every read, and each connection needs its own.
 
 ## Ping first, then close
 
-Some protocols have quiet stretches that are perfectly normal, like a player reading a menu, and closing straight away would drop them. `IdleStateHandler` lets you choose what happens. This one asks the client for a sign of life the first time it goes quiet and closes the second time.
+`IdleStateHandler` lets you choose what happens. This one pings the first time the client goes quiet and closes the second time.
 
 ```ts twoslash
 import {
@@ -135,15 +135,15 @@ await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-After 15 quiet seconds, `IdleStateHandler` fires an `IdleStateEvent` with `first` set to true and the server sends `ping`. A live client answers with `pong`, the read resets the clock and nothing more happens. If another 15 seconds go by without a word, the event fires again with `first` false and the connection closes. Anything other than a ping or a pong carries on to the handlers after this one.
+After 15 quiet seconds it fires an `IdleStateEvent` with `first` set to true and the server sends `ping`. A `pong` resets the clock. Another 15 quiet seconds fire it again with `first` false, and the connection closes.
 
-The handler passes on user events it doesn't recognise. Leave that out and later handlers never hear about things like a [`ShutdownEvent`](/recipes/shutdown).
+Pass on user events you don't recognise. Otherwise later handlers never see things like a [`ShutdownEvent`](/recipes/shutdown).
 
-`IdleStateHandler` also takes `writerIdle`, which fires when you haven't sent anything for a while, and `allIdle`, for when neither side has. Writes count once they've been flushed to the socket.
+It also takes `writerIdle`, for when you haven't sent anything, and `allIdle`, for when neither side has. Writes count once they're flushed.
 
 ## Keeping a client alive
 
-Clients can help too. If a client sends a small ping whenever it's been quiet for a few seconds, the server always hears from a healthy client and never needs to ask. The same `IdleStateHandler` works on a `Bootstrap` client with `writerIdle`.
+A client that pings whenever it's quiet never looks dead to the server. Use the same `IdleStateHandler` on a `Bootstrap` client with `writerIdle`.
 
 ```ts twoslash
 import {
@@ -215,32 +215,32 @@ await new Bootstrap()
   .connect({ hostname: '127.0.0.1', port: 7000 })
 ```
 
-It answers the server's pings the same way the server answers its own. Because every ping gets a `pong` back, the client hears something at least every five seconds. If it hears nothing for 20, the server or the network has gone and the client closes. A [`ReconnectingClient`](/guide/clients#reconnecting) can take it from there.
+The client hears a `pong` at least every five seconds. After 20 seconds of silence it closes, and a [`ReconnectingClient`](/guide/clients#reconnecting) can take it from there.
 
-Pick timeouts that fit together. The client's ping interval has to be comfortably shorter than the server's read timeout, or a slow network makes healthy players look dead.
+Keep the client's ping interval well under the server's read timeout, or a slow network makes healthy players look dead.
 
 ## Browsers and WebSocket
 
-The native `WebSocketBootstrap` already pings idle sockets through Bun, and browsers answer automatically. `sendPings` is on by default, and `idleTimeout` (120 seconds by default) closes a socket that stays silent. It's in seconds there, because it goes straight to Bun.
+`WebSocketBootstrap` pings idle sockets through Bun and browsers answer automatically. `sendPings` is on by default, and `idleTimeout` (120 seconds) closes a silent socket. It's in seconds there because it goes straight to Bun.
 
-Browser code can't see those pings. If the page needs to notice a dead server quickly, send an application message on a `setInterval` and treat a missing answer as a lost connection. `IdleStateHandler` works on a WebSocket pipeline too, if you'd like the server to run the same ping and close logic as on TCP.
+Browser code can't see those pings. To spot a dead server quickly, send an application message on a `setInterval`. `IdleStateHandler` works on a WebSocket pipeline too.
 
 ## Other options
 
 `childOptions` has two more settings that sound similar:
 
-| Option        | What it does                                                                                   |
-| ------------- | ---------------------------------------------------------------------------------------------- |
-| `idleTimeout` | Bun closes the socket after this many milliseconds of silence, rounded up to whole seconds     |
-| `keepAlive`   | Turns on TCP keep-alive, which the OS runs with timings of minutes to hours unless you tune it |
+| Option        | What it does                                                                    |
+| ------------- | ------------------------------------------------------------------------------- |
+| `idleTimeout` | Bun closes the socket after this many milliseconds, rounded up to whole seconds |
+| `keepAlive`   | Turns on TCP keep-alive, which the OS runs on timings of minutes to hours       |
 
-`idleTimeout` closes with no error reaching your handlers and no chance to ping first. The handlers above give you both.
+`idleTimeout` closes with no error reaching your handlers and no chance to ping first.
 
 ## UDP and reliable UDP
 
-Plain UDP has no connections to time out. If your protocol treats an address as a player, keep the time you last heard from each one and drop the ones that go quiet on a timer of your own (the [UDP](/transports/udp) page has the basics).
+Plain UDP has no connections. If an address is a player, track when you last heard from each one and drop the quiet ones on your own timer. The [UDP](/transports/udp) page has the basics.
 
-[Reliable UDP](/transports/reliable) handles this already. Each side sends an empty packet after `keepalive` milliseconds without sending (1 second by default) and drops a peer it hasn't heard from in `timeout` milliseconds (10 seconds by default). Your handler gets a `PeerDisconnected` event with the reason `'timeout'`.
+[Reliable UDP](/transports/reliable) does this for you. Each side sends an empty packet after `keepalive` milliseconds without sending (1 second by default) and drops a peer it hasn't heard from in `timeout` milliseconds (10 seconds by default). Your handler gets a `PeerDisconnected` event with the reason `'timeout'`.
 
 ## Next
 

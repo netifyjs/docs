@@ -5,7 +5,7 @@ description: 'Set frame sizes, buffered bytes, connection counts and timeouts be
 
 # Safety limits
 
-Once your server is on the internet, anyone can connect to it and send it anything. Every buffer Netify keeps for a client has a cap, but most of the defaults are generous so they don't get in your way while you develop. If your biggest message is 200 bytes, there's no reason to accept a 16 MiB one. Before you go public, set the limits in this example to what your protocol actually needs.
+Every buffer Netify keeps for a client has a cap, but most defaults are generous for development. Before you go public, set the limits in this example to what your protocol needs.
 
 ```ts twoslash
 import {
@@ -62,32 +62,32 @@ await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-Of all these, the frame limit matters most. The frame decoder collects bytes until it has a whole message (a frame), and `maxFrameLength` is the most it'll collect. Set it to the largest message your protocol can legitimately send, plus a bit of margin. A frame over the limit becomes a `DecoderError` with the message `Frame is too large`. Like any error from a framing decoder (a `ByteToMessageDecoder`), it goes to `exceptionCaught` and then closes the connection.
+The frame limit matters most. `maxFrameLength` is the most the frame decoder collects for one message. Set it to your largest real message plus a margin. A bigger frame becomes a `DecoderError` with `Frame is too large`. Like any error from a `ByteToMessageDecoder`, it goes to `exceptionCaught` and closes the connection.
 
 ::: warning
-Other errors don't close the connection, including those from a `MessageToMessageDecoder` or a `BinaryCodec`. If nothing handles one, the end of the pipeline logs `Error was not handled` and the client stays connected. Add a handler like `GuardHandler` that decides what to close on.
+Other errors don't close the connection, including those from a `MessageToMessageDecoder` or a `BinaryCodec`. Unhandled, they're logged as `Error was not handled` and the client stays connected. Add a handler like `GuardHandler` that decides what to close on.
 :::
 
-Once `maxConnections` or `maxConnectionsPerAddress` is reached, new sockets are closed as they arrive. Both limits count per process, so a [cluster](/scaling/clustering) of 4 allows four times as many. Leave the per-address limit some headroom, because everyone behind the same home or office router shares one address. With a limit of 1, one person in an office would lock out everyone else there.
+Past `maxConnections` or `maxConnectionsPerAddress`, new sockets are closed as they arrive. Both count per process, so a [cluster](/scaling/clustering) of 4 allows four times as many. Leave the per-address limit some headroom, since everyone behind one home or office router shares an address.
 
-`ReadTimeoutHandler` closes a connection that's been silent for 30 seconds. If your protocol is meant to keep talking, use `IdleStateHandler` instead, which tells you the connection went quiet and lets you decide what to do. A common approach, used in [Spot dead connections](/recipes/heartbeats), is to send a ping the first time and close the connection the second time.
+`ReadTimeoutHandler` closes a connection that's been silent for 30 seconds. For protocols that keep talking, `IdleStateHandler` tells you the connection went quiet and lets you decide. [Spot dead connections](/recipes/heartbeats) sends a ping the first time and closes the second.
 
 ## Slow readers
 
-A client can stop reading while you keep sending to it, and everything you send piles up in its write queue. Two limits deal with that:
+A client that stops reading lets your writes pile up in its queue.
 
-- Crossing `highWaterMark` only flips `channel.isWritable` to false and fires `channelWritabilityChanged`. It's then up to your handler to stop sending, wait for the channel to [drain](/guide/how-it-works#backpressure), or drop the client.
-- `maxPendingBytes` is the hard cap. A write past it fires a `QueueFullError` with the message `Write queue is full` into `exceptionCaught`, and the channel closes.
+| Limit             | Default   | What happens                                                                                        |
+| ----------------- | --------- | --------------------------------------------------------------------------------------------------- |
+| `highWaterMark`   | 64 KiB    | `channel.isWritable` turns false and `channelWritabilityChanged` fires. Stopping is up to you       |
+| `maxPendingBytes` | 4 MiB     | A `QueueFullError` with `Write queue is full` goes to `exceptionCaught` and the channel closes      |
+| `closeTimeout`    | 5 seconds | A close stops waiting for the queue to send and cuts the socket                                     |
+| `maxBacklogBytes` | 1 MiB     | Bytes arriving while reads are paused overflow, `Read backlog is full` fires and the channel closes |
 
-The default hard cap is 4 MiB per channel. In a game, a client that's stopped reading has usually lost its connection, and a cap of a few snapshots notices that much sooner.
-
-Closing has the same problem. A close sends what's queued before it ends the socket, and a client that never reads would hold that up forever. `closeTimeout` caps the wait at 5 seconds by default, then cuts the socket.
-
-Reads have a cap too. While reads are paused, anything that still arrives waits in a backlog of up to `maxBacklogBytes`, which is 1 MiB by default. Past that, the channel fires `Read backlog is full` into `exceptionCaught` and hangs up.
+Past the high water mark, stop sending, wait for the channel to [drain](/guide/how-it-works#backpressure), or drop the client. In a game, a client that's stopped reading has usually lost its connection, and a cap of a few snapshots notices sooner.
 
 ## Rate limits
 
-A player who sends far more than a real client would is either buggy or up to something. `ChannelTrafficShapingHandler` holds each connection to a set number of bytes a second in each direction. Messages over the limit wait their turn and go out in order, or get dropped if the connection closes first, and on TCP the socket isn't read again until the connection is back under the limit. `GlobalTrafficShapingHandler` works the same way with one limit shared by every connection it's added to. It keeps one busy shard from taking more than its share of the network link.
+`ChannelTrafficShapingHandler` holds each connection to a number of bytes a second in each direction. Messages over the limit wait their turn in order, or are dropped if the connection closes first. On TCP the socket isn't read again until the connection is back under the limit. `GlobalTrafficShapingHandler` shares one limit across every connection it's added to, which keeps one busy shard from hogging the network link.
 
 ```ts twoslash
 import {
@@ -111,21 +111,21 @@ await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-Create a new `ChannelTrafficShapingHandler` for each connection and share one `GlobalTrafficShapingHandler` across all of them. Put both at the front of the pipeline, where reads are still raw bytes and writes are already encoded. A few more details:
+Create a `ChannelTrafficShapingHandler` per connection and share one `GlobalTrafficShapingHandler`. Put both at the front of the pipeline, where reads are raw bytes and writes are encoded.
 
 - A single wait is capped at `maxDelay`, 15 seconds by default.
-- Writes made with `channel.send` or `ChannelGroup.broadcast` aren't shaped, because they skip the pipeline.
+- Writes made with `channel.send` or `ChannelGroup.broadcast` skip the pipeline and aren't shaped.
 - On UDP, one channel carries every peer. The limit covers the whole socket.
 
 To limit messages as well as bytes, see the [Rate limits](/recipes/limits) recipe.
 
 ## Timeouts in seconds and milliseconds
 
-The TCP `idleTimeout` in `childOptions` is in milliseconds and gets rounded up to whole seconds. On `WebSocketBootstrap`, `idleTimeout` is in seconds, because it goes straight to Bun. The timeout handlers are listed under [Timeouts](/reference/options#timeouts) and [`IdleOptions`](/reference/options#idleoptions).
+The TCP `idleTimeout` in `childOptions` is in milliseconds, rounded up to whole seconds. On `WebSocketBootstrap`, `idleTimeout` is in seconds. The timeout handlers are under [Timeouts](/reference/options#timeouts) and [`IdleOptions`](/reference/options#idleoptions).
 
 ## HTTP and WebSocket
 
-`HttpObjectAggregator` has no default limit, so you have to pick one. A body over it gets a `413` and the rest is skipped. In front of the JavaScript WebSocket protocol handler, keep the limit small, because an upgrade request has almost no body. The decoder limits are under [`HttpDecoderOptions`](/reference/options#httpdecoderoptions).
+`HttpObjectAggregator` has no default limit, so pick one. A body over it gets a `413` and the rest is skipped. Keep it small in front of the JavaScript WebSocket protocol handler, since an upgrade request has almost no body. The decoder limits are under [`HttpDecoderOptions`](/reference/options#httpdecoderoptions).
 
 On the native `WebSocketBootstrap`, lower `maxPayloadLength` from its 1 MiB default, and use the `upgrade` hook to turn clients away before they get a socket.
 
@@ -181,21 +181,21 @@ await new WebSocketBootstrap()
   .bind({ port: 8080 })
 ```
 
-The hook runs on the HTTP request before any channel exists. A refusal sends its `status` as the response, or `403` if it doesn't have one, and a hook that throws sends a `500`. Whatever you put in `data` shows up as `channel.data`. The other settings, including `backpressureLimit`, are under [`WebSocketBootstrapOptions`](/reference/options#websocketbootstrapoptions).
+The hook runs on the HTTP request before any channel exists. A refusal sends its `status`, or `403` without one. A hook that throws sends a `500`. Whatever you put in `data` shows up as `channel.data`. The other settings, including `backpressureLimit`, are under [`WebSocketBootstrapOptions`](/reference/options#websocketbootstrapoptions).
 
 ## Reliable UDP
 
-Anyone can send a UDP packet that claims to come from any address. Reliable UDP has two protections against forged packets, and both are always on.
+UDP source addresses can be forged. Reliable UDP has two protections, both always on.
 
-First, a new connect request gets a challenge back, holding a cookie tied to the sender's address. Only a client that returns the cookie becomes a peer. The server stores nothing until then, and a flood of forged connects costs it one small reply each.
+A new connect request gets a challenge back with a cookie tied to the sender's address. Only a client that returns the cookie becomes a peer, and the server stores nothing until then.
 
-Second, connect packets are padded to 64 bytes and shorter ones are ignored, while the challenge is only 29 bytes. Since every reply is smaller than the request, an attacker can't use the server to multiply traffic aimed at someone else.
+Connect packets are padded to 64 bytes and shorter ones are ignored, while the challenge is 29 bytes. Every reply is smaller than its request, so the server can't amplify an attack on someone else.
 
-Set `maxPeers` to the number of players you expect. The default is 4096. With `encryption` on, have clients pin the server's key with `serverPublicKey`. Without it, anyone in the middle can pose as the server (see [Encryption](/transports/reliable#encryption)). The remaining limits are under [`ReliableOptions`](/reference/options#reliableoptions).
+Set `maxPeers` to the number of players you expect. The default is 4096. With `encryption` on, have clients pin the server's key with `serverPublicKey`, or anyone in the middle can pose as the server (see [Encryption](/transports/reliable#encryption)). The remaining limits are under [`ReliableOptions`](/reference/options#reliableoptions).
 
 ## Checking what clients send
 
-None of these limits will catch a well-formed frame full of nonsense. Check every field before it touches your state. Positions should be inside the map, speeds under the limit, and numbers finite. The handler on [Game servers](/scaling/games) clamps movement in this way.
+None of these limits catch a well-formed frame full of nonsense. Check every field, like positions and speeds, before it touches your state. The handler on [Game servers](/scaling/games) clamps movement this way.
 
 ## Next
 

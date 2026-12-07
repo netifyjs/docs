@@ -5,7 +5,7 @@ description: 'Netify brings Netty channels, pipelines, handlers and codecs to Bu
 
 # From Netty
 
-A Netify server fits together the way a Netty one does. Each connection is a channel with a pipeline, and the handlers in that pipeline see every read, write and state change.
+Each connection is a channel with a pipeline of handlers, as in Netty.
 
 ## Names
 
@@ -116,45 +116,43 @@ await new ServerBootstrap()
 
 What's different:
 
-- There's no `group` or `channel` call. Bun owns the event loop, and the socket type comes from the bootstrap you pick.
-- `childHandler` takes a plain function in place of a `ChannelInitializer`.
+- There's no `group` or `channel` call. The socket type comes from the bootstrap you pick.
+- `childHandler` takes a plain function.
 - Codecs take an options object in place of positional arguments.
-- Every handler gets a name, like Netty's `addLast(name, handler)` overload.
-- `bind` returns a promise, which you await in place of calling `sync()`.
+- Every handler gets a name, like Netty's `addLast(name, handler)`.
+- `bind` returns a promise you await in place of `sync()`.
 
 ## Threads
 
-There are no event loop groups because Bun runs your code on one thread. Handlers run there one event at a time, the way a Netty channel's handlers run on its event loop. Nothing inside one process needs to be thread safe (a `Map` shared by every handler is fine).
+Bun runs your code on one thread, so there are no event loop groups. Handlers run one event at a time, and nothing in one process needs to be thread safe.
 
 To use more cores, run several processes with [`Cluster`](/scaling/clustering) or several threads with [`WorkerGroup`](/scaling/workers).
 
 ## Async work
 
-Handlers are synchronous, as in Netty. A handler can return a promise, but Netify doesn't wait for it. It only routes a rejection to `exceptionCaught`, and the next message on that connection goes straight through.
+Handlers are synchronous. A handler can return a promise, but Netify doesn't wait for it. It only routes a rejection to `exceptionCaught`.
 
-When later messages have to wait for a database call, do what you'd do with `setAutoRead(false)`: call `context.channel.pauseReads()` before the call and `resumeReads()` once it's done. There's a full example under [async work](/guide/handlers#async-work) in the handlers guide.
+To hold later messages during a database call, call `context.channel.pauseReads()` before it and `resumeReads()` after, as you would with `setAutoRead(false)`. There's a full example under [async work](/guide/handlers#async-work).
 
 ## Writes
 
-`write`, `flush` and `writeAndFlush` behave as they do in Netty and return nothing. But flushes are batched. One made while the channel handles a read goes out when that read ends, and one made anywhere else goes out at the end of the event loop turn (in Netty you'd add `FlushConsolidationHandler` for that).
+`write`, `flush` and `writeAndFlush` return nothing. Flushes are batched. One made during a read goes out when that read ends, and one made anywhere else goes out at the end of the event loop turn. In Netty you'd add `FlushConsolidationHandler` for that.
 
-There's no `ChannelFuture` to listen on. `await channel.flushed()` settles once everything written so far is on the socket, and `await channel.writable()` waits until the channel drops below its low water mark. Failed writes go to `exceptionCaught`. If a channel gets more than `maxPendingBytes` queued (4 MiB by default) it fails with `QueueFullError` and closes. More on [writing](/guide/how-it-works#writing) and [backpressure](/guide/how-it-works#backpressure) in How it works.
+`await channel.flushed()` settles once everything written so far is on the socket, and `await channel.writable()` waits until the channel drops below its low water mark. Failed writes go to `exceptionCaught`. Past `maxPendingBytes` (4 MiB by default) a channel fails with `QueueFullError` and closes. More on [writing](/guide/how-it-works#writing) and [backpressure](/guide/how-it-works#backpressure) in How it works.
 
 ## Buffers
 
-Buffers are garbage collected, and there's no direct and heap split. Every `ByteBuf` wraps a `Uint8Array`.
+Buffers are garbage collected, with no direct and heap split. Every `ByteBuf` wraps a `Uint8Array`.
 
-You can ignore `retain` and `release` until you keep a decoded frame past `channelRead`. Decoders reuse frame objects, so read [Pooled frames](/guide/bytebuf#pooled-frames) before holding on to one.
+You can ignore `retain` and `release` until you keep a decoded frame past `channelRead`. Decoders reuse frame objects, so read [Pooled frames](/guide/bytebuf#pooled-frames) first.
 
 ## Closing
 
-`close()` stops reading, sends what's queued and ends the socket. It returns a promise that settles once the channel is closed, like `closeFuture()`. `abort()` hangs up straight away.
+`close()` stops reading, sends what's queued and ends the socket. Its promise settles once the channel is closed, like `closeFuture()`. `abort()` hangs up straight away.
 
-Netty users often expect `handlerRemoved` on close. It isn't called, so put per-connection cleanup in `channelInactive`.
+Closing doesn't call `handlerRemoved`. Put per-connection cleanup in `channelInactive`.
 
 ## Beyond Netty
-
-A few things come with Netify that Netty leaves to you:
 
 - [Reliable UDP](/transports/reliable) gives games ordered and unordered lanes over one socket.
 - [`WebSocketBootstrap`](/transports/websocket) runs WebSocket on Bun's native server, with rooms through topics.

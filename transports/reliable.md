@@ -5,11 +5,9 @@ description: 'Reliable UDP in Bun with acks, resends, ordering and fragmentation
 
 # Reliable UDP
 
-Pick reliable UDP when a game sends fast-changing state, like player positions, alongside messages that must arrive, like chat or a purchase. On TCP, one lost packet holds up everything behind it, including the position update that would have replaced it anyway. With reliable UDP each kind of message gets the guarantee it needs, and chat can wait for its resend while positions keep flowing past it.
+Reliable UDP adds connections, acks, resends, ordering and fragmentation to a [DatagramChannel](/transports/udp). Each connection has lanes, each with its own delivery guarantee. Chat can wait for a resend while positions keep flowing.
 
-If everything you send has to arrive in order, [TCP](/transports/tcp) is simpler. Browsers can't send UDP at all, so a browser game needs [WebSocket](/transports/websocket).
-
-It's a layer on top of a [DatagramChannel](/transports/udp) that adds connections, acknowledgements (acks), resends, ordering and splitting of large messages. Each connection is split into lanes, and every lane has its own delivery guarantee.
+If everything has to arrive in order, [TCP](/transports/tcp) is simpler. Browsers can't send UDP, so a browser game needs [WebSocket](/transports/websocket).
 
 ## A server and a client
 
@@ -119,26 +117,28 @@ await channel.close()
 
 :::
 
-`ReliableBootstrap` puts a `ReliableHandler` in front of your own handlers. Each message reaches them as a `ReliableMessage`, which carries the `peer` it came from, the `lane` it was sent on and its `content`. You send with `peer.send(lane, content)`, or answer on the same lane with `message.reply(content)`. On the client, `connect` resolves once the handshake is done and gives you the server as a peer.
+Messages arrive as a `ReliableMessage` with its `peer`, `lane` and `content`. Send with `peer.send(lane, content)` or answer on the same lane with `message.reply(content)`. On the client, `connect` resolves after the handshake and gives you the server as a peer.
 
-When a player joins or leaves, your handlers get a `PeerConnected` or `PeerDisconnected` user event. The disconnect comes with a `reason`:
+Joins and leaves arrive as `PeerConnected` and `PeerDisconnected` user events. The disconnect has a `reason`:
 
-- `'closed'`: the other side hung up, or reconnected from the same address
-- `'timeout'`: nothing heard for `timeout` ms, which is how a dead connection usually ends
-- `'resends'`: a message ran out of resends, usually because the two ends disagree on lanes or limits
-- `'local'`: you called `peer.close()`
+| Reason      | What happened                                                       |
+| ----------- | ------------------------------------------------------------------- |
+| `'closed'`  | The other side hung up, or reconnected from the same address        |
+| `'timeout'` | Nothing heard for `timeout` ms                                      |
+| `'resends'` | A message ran out of resends, often from mismatched lanes or limits |
+| `'local'`   | You called `peer.close()`                                           |
 
-`peer.close()` sends whatever's queued one more time and hangs up without waiting for acks. When nothing's getting through at all, resends back off, doubling the gap each time up to a second apart, and they count against `maxSendRate` like any other send.
+`peer.close()` sends what's queued once more and hangs up without waiting for acks. When nothing gets through, resends back off, doubling up to a second apart. They count against `maxSendRate`.
 
-Each peer also has a `data` field where you can keep your own things, like a player id.
+Each peer has a `data` field for your own things, like a player id.
 
 ::: warning
-Both ends must list the same lanes in the same order. A lane goes over the wire as a plain number, and if the two sides disagree, messages arrive with the wrong guarantee.
+Both ends must list the same lanes in the same order. Otherwise messages arrive with the wrong guarantee.
 :::
 
 ## Lanes
 
-Without a `lanes` option you get `reliable-ordered` on lane 0 and `unreliable` on lane 1. You can have up to 127 lanes, and a loss on one never holds up another.
+The default is `reliable-ordered` on lane 0 and `unreliable` on lane 1. You can have up to 127 lanes, and a loss on one never holds up another.
 
 | Delivery               | Arrives | Order                  | Good for                      |
 | ---------------------- | ------- | ---------------------- | ----------------------------- |
@@ -147,15 +147,15 @@ Without a `lanes` option you get `reliable-ordered` on lane 0 and `unreliable` o
 | `unreliable-sequenced` | Maybe   | Older ones are dropped | Positions, input              |
 | `unreliable`           | Maybe   | As it comes            | Effects, voice                |
 
-On reliable lanes, a big message is split into fragments and put back together at the other end. Unreliable lanes don't bother (one lost fragment would lose the whole message anyway), and an unreliable message has to fit in one packet: 1179 bytes of payload with the default MTU (the largest packet Netify will send), or 1155 with encryption.
+Reliable lanes split big messages into fragments. An unreliable message has to fit in one packet: 1179 bytes of payload with the default MTU, or 1155 with encryption.
 
-`send` doesn't copy your buffer, and a reliable message may be resent from it later, so leave a buffer alone once you've sent it. When `send` can't take a message, it throws a `RangeError`. Usually that's `Message is too large`, or `Send queue is full` because the lane already has `maxQueuedBytes` waiting. Each queued message counts as its payload plus 64 bytes.
+`send` doesn't copy your buffer, so leave it alone once sent. If `send` can't take a message it throws a `RangeError`, usually `Message is too large` or `Send queue is full`. A lane is full at `maxQueuedBytes`, counting each message as its payload plus 64 bytes.
 
 ## Encryption
 
-Set `encryption: true` on both ends and every data packet is encrypted with AES-256-GCM. The two ends agree on keys over X25519 during the handshake, and Netify drops replayed packets along with anything more than 2048 packets late.
+Set `encryption: true` on both ends for AES-256-GCM, with keys agreed over X25519. Replayed packets and anything more than 2048 packets late are dropped.
 
-That stops anyone reading the traffic. But because the server makes a fresh key pair each time it starts, a client has no way to tell the real server from someone sitting in the middle. To close that gap, give the server a fixed key pair and pin its public key on the client.
+The server makes a fresh key pair each start, so a client can't spot someone in the middle. Give the server a fixed key pair and pin its public key on the client.
 
 ::: code-group
 
@@ -203,11 +203,11 @@ peer.send(0, 'secret')
 
 :::
 
-When one end has encryption on and the other doesn't, `connect` rejects straight away with `Encryption does not match`. When the server's key isn't the one you pinned, it rejects with `Server key does not match`. Encryption adds 24 bytes to each packet, and Netify takes that off the MTU when it packs messages.
+If only one end has encryption on, `connect` rejects with `Encryption does not match`. A wrong pinned key gives `Server key does not match`. Encryption adds 24 bytes to each packet, taken off the MTU.
 
 ## Testing with bad networks
 
-Your game will feel fine on localhost and very different on a phone on a train. The `simulate` option drops, delays and duplicates the packets this end sends. Turn it on in a test client to try a poor connection.
+`simulate` drops, delays and duplicates the packets this end sends. Turn it on in a test client.
 
 ```ts twoslash
 import { ReliableBootstrap } from '@netifyjs/netify'
@@ -221,10 +221,10 @@ const { peer } = await new ReliableBootstrap()
 for (let index = 0; index < 100; index++) peer.send(0, String(index))
 ```
 
-`jitter` adds a random delay on top of `latency`, and packets end up arriving out of order too.
+`jitter` adds a random delay on top of `latency`, which also reorders packets.
 
 ::: warning
-Keep `simulate` out of production. It affects handshake packets too, and a lossy setting makes connects slow or makes them fail.
+Keep `simulate` out of production. It hits handshake packets too and can make connects slow or fail.
 :::
 
 ## Options
@@ -233,19 +233,19 @@ Most games set `lanes` and leave everything else at its default.
 
 ### Slow connections
 
-Players on home broadband or mobile data can't take as much as a data centre link. Turn on `congestion` and each peer starts with 64 messages in flight rather than the full `window` of 1024. The window then grows on every ack and halves whenever a packet is lost. If you know roughly what your clients can handle, `maxSendRate` caps the bytes per second sent to each peer.
+With `congestion` on, each peer starts with 64 messages in flight instead of the full `window` of 1024. The window grows on every ack and halves on each loss. `maxSendRate` caps the bytes per second sent to each peer.
 
 ### Pacing
 
-Big sends are paced. A peer starts with a small amount of reliable data in flight and grows it as acks come back, which stops a burst from overrunning the other end's receive buffer. On a 12 MB transfer over loopback, pacing cut the resends from about 27,000 to a few hundred.
+Big sends are paced. A peer starts with a little reliable data in flight and raises it while each step gets more through. Then it holds and probes a little higher every few round trips.
 
-Pacing tries to send as much as the path can deliver and no more. It keeps raising the amount in flight while each increase gets more data through, then holds there and tries a little more every few round trips. It only backs off when packets are being lost. Heavy loss, or loss alongside a rising round trip time, halves it, but occasional random loss doesn't. Packets that arrive far out of order are acked one at a time, which keeps heavy reordering from looking like loss. The first burst on a new connection, or after a quiet spell, is at most 32 packets. Set `pacing: false` to turn it off.
+Heavy loss, or loss with a rising round trip time, halves it. Occasional random loss doesn't. Packets far out of order are acked one at a time. The first burst on a new connection, or after a quiet spell, is at most 32 packets. Set `pacing: false` to turn it off.
 
 ### Agreeing limits
 
-During the handshake each side sends its `window`, `mtu` and `maxMessageSize`, and both use the smaller value of each. Lanes have to match exactly. If they don't, `connect` rejects with `Lanes do not match` and the server gets the same error in `exceptionCaught`. A client on an older protocol version gets `Protocol version does not match`.
+Both sides use the smaller `window`, `mtu` and `maxMessageSize` of the two. Lanes have to match exactly. If they don't, the server also gets `Lanes do not match` in `exceptionCaught`.
 
-When a server turns a client away, it says why, and `connect` rejects at once with one of these:
+A refused `connect` rejects at once with one of these:
 
 - `Server is full`
 - `Encryption does not match`
@@ -256,7 +256,9 @@ When a server turns a client away, it says why, and `connect` rejects at once wi
 
 ### MTU
 
-Leave `mtu` at 1200 unless you control the whole network, like a LAN or a data centre. That size fits inside the IPv6 minimum of 1280 bytes with room for tunnel headers. Bun's UDP sockets can't set the "don't fragment" bit, and without it there's no way to probe for the real limit. If you lower `mtu`, lower `maxMessageSize` with it, because a message can have at most 255 fragments and going over throws `Message size needs too many fragments`.
+Leave `mtu` at 1200 unless you control the whole network. It fits the IPv6 minimum of 1280 with room for tunnel headers. Bun can't set the "don't fragment" bit, so Netify can't probe for the real limit.
+
+A message can have at most 255 fragments. If you lower `mtu`, lower `maxMessageSize` too, or sends throw `Message size needs too many fragments`.
 
 ### Stats
 
@@ -267,25 +269,23 @@ Leave `mtu` at 1200 unless you control the whole network, like a LAN or a data c
 - messages queued and in flight
 - round trip time and the current window
 
-`handler.snapshot()` has the totals across peers, including handshakes refused and packets dropped as malformed, replayed or stale.
+`handler.snapshot()` has totals across peers, plus refused handshakes and dropped packets.
 
-Every setting and default is listed in [`ReliableOptions`](/reference/options#reliableoptions). To run the protocol on a `DatagramBootstrap` you've set up yourself, add `new ReliableHandler({ role, server })` to its pipeline, as described in the [API reference](/reference/api#reliablehandler).
+Every default is in [`ReliableOptions`](/reference/options#reliableoptions). On your own `DatagramBootstrap`, add `new ReliableHandler({ role, server })` to the pipeline. See the [API reference](/reference/api#reliablehandler).
 
 ## How it works
 
-You don't need any of this to use reliable UDP, but it helps when you're reading a packet capture or tuning options.
-
 ### Packets and acks
 
-Each data packet has a 13 byte header holding a session id, a 16 bit sequence number and an ack field that covers the last 33 packets from the other side. Because every packet repeats that field, a lost ack doesn't matter as long as a later packet gets through. Messages from all lanes are packed together into one packet up to the MTU, with 8 bytes of header each. Resends go in first, then new messages.
+Each data packet has a 13 byte header: a session id, a 16 bit sequence number and an ack field covering the last 33 packets from the other side. Every packet repeats it, so a lost ack is covered by the next. Messages from all lanes are packed into one packet up to the MTU, with 8 bytes of header each. Resends go first.
 
 ### Resends
 
-A reliable message is resent after the smoothed round trip time plus four times its variation (the formula TCP uses, from RFC 6298). Netify keeps that between 30 ms and 1 second. If three later packets have been acked and one still hasn't, it's resent straight away. An ack with nothing else to send waits up to `ackDelay` ms in case a message comes along to carry it. And after `keepalive` ms of not sending anything, Netify sends an empty packet to keep the other side from timing out.
+The resend timeout is the smoothed round trip time plus four times its variation, as in RFC 6298, kept between 30 ms and 1 second. A packet is resent at once if three later ones have been acked. A lone ack waits up to `ackDelay` ms for a message to ride on. After `keepalive` ms of silence, an empty packet goes out.
 
 ### The handshake
 
-The handshake uses a stateless cookie, the same idea as a TCP SYN cookie. The client sends a connect request padded to 64 bytes. The server answers with an HMAC of the client's address and the current time, without storing anything, and only creates a peer when the client sends that cookie back within 30 seconds. Fake connects can't fill the peer table, because someone forging their source address never sees the cookie. And since no reply is ever bigger than the request behind it, the server can't be used to amplify an attack on someone else.
+The handshake uses a stateless cookie, like a TCP SYN cookie. The client sends a connect request padded to 64 bytes. The server replies with an HMAC of the client's address and the time, and stores nothing. It creates a peer only when the cookie comes back within 30 seconds. Forged source addresses never see the cookie, and no reply is bigger than its request.
 
 ## Next
 

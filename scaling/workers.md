@@ -5,18 +5,18 @@ description: 'Move CPU heavy work off the event loop with WorkerPool and Offload
 
 # Worker threads
 
-All the handlers on a server run on one thread. While one of them is busy with heavy CPU work, nothing else on that thread can read sockets, flush writes or fire timers, and every player feels the lag. Netify gives you two ways to move work onto other threads:
+Every handler on a server runs on one thread. Heavy CPU work there holds up sockets, writes and timers for every player.
 
 |                                    | What it does                                                                                               | Good for                                                                         |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `WorkerPool` with `OffloadHandler` | Keeps one server and sends the heavy jobs to other threads                                                 | A few message types that do expensive work, like pathfinding or image processing |
 | `WorkerGroup`                      | Runs a whole copy of the server on each thread, like [Clustering](/scaling/clustering) does with processes | Lots of connections, when the copies need to share memory                        |
 
-If the load comes from lots of connections and the copies don't need to share memory, `Cluster` is usually the better choice, for reasons given under [Threads or processes](#threads-or-processes).
+If the copies don't need to share memory, `Cluster` is usually better. See [Threads or processes](#threads-or-processes).
 
 ## WorkerPool
 
-A pool starts a fixed number of threads, and each one runs a script that answers jobs. In that script, you wrap a task function in a `WorkerService`. On the main thread, `run` sends a job to the least busy thread and resolves with its answer.
+A pool starts a fixed number of threads, each running a script that wraps a task in a `WorkerService`. `run` sends a job to the least busy thread and resolves with its answer.
 
 ::: code-group
 
@@ -72,11 +72,9 @@ new WorkerService<Route, number[]>((route: Route): number[] => [
 
 :::
 
-Jobs and results are copied between threads with structured clone. If you're done with a buffer, you can hand it over without a copy by passing it in the second argument, as in `pool.run(input, [input.buffer])`.
+Jobs and results are copied with structured clone. To hand over a buffer you're done with, pass it in the second argument, as in `pool.run(input, [input.buffer])`.
 
 ### When jobs fail
-
-`run` rejects in a few ways:
 
 | Error                                     | Cause                                                                         |
 | ----------------------------------------- | ----------------------------------------------------------------------------- |
@@ -86,11 +84,11 @@ Jobs and results are copied between threads with structured clone. If you're don
 | `Job timed out`                           | The job ran past `jobTimeout` milliseconds, and the thread was replaced       |
 | `Pool is full`                            | The pool already holds `maxQueued` jobs (1024 by default), running or waiting |
 
-If threads keep dying, the pool waits longer between restarts. Each thread is handed two jobs at a time, and any others wait in the pool. To avoid `Pool is full`, check `pool.isFull` before you call `run`, or `await pool.room()`, which resolves once there's space again. The other settings are under [`WorkerPoolOptions`](/reference/options#workerpooloptions), and `pool.stats` counts jobs running, queued, completed and failed, along with threads replaced.
+Threads that keep dying are restarted with growing waits. Each thread gets two jobs at a time and the rest wait in the pool. To avoid `Pool is full`, check `pool.isFull` before `run`, or `await pool.room()`. The other settings are under [`WorkerPoolOptions`](/reference/options#workerpooloptions). `pool.stats` counts jobs running, queued, completed and failed, and threads replaced.
 
 ## OffloadHandler
 
-In a server you'll rarely call `run` yourself. `OffloadHandler` sits in the pipeline and sends each message that passes its `accepts` check to the pool. The result then carries on down the pipeline in place of the message.
+`OffloadHandler` sends each message that passes its `accepts` check to the pool. The result carries on down the pipeline in its place.
 
 ```ts twoslash
 import {
@@ -184,19 +182,24 @@ await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-Results come out in the same order their messages went in, even when a later job finishes first. Messages that fail the check pass straight through, but they still wait behind any jobs ahead of them, and a failed job goes to `exceptionCaught`. The `offload` server in [netifyjs/benchmarks](https://github.com/netifyjs/benchmarks) is laid out like this.
+Results come out in the order their messages went in. Messages that fail the check pass through, but still wait behind jobs ahead of them. A failed job goes to `exceptionCaught`. The `offload` server in [netifyjs/benchmarks](https://github.com/netifyjs/benchmarks) is laid out like this.
 
-Share one pool across the whole server, but give each channel its own `OffloadHandler`, because the handler keeps track of order for a single connection. A `ByteBuf` can't cross to another thread, and `BytesHandler` is there to copy each frame into a `Uint8Array` first.
+Share one pool, but give each channel its own `OffloadHandler`, since it tracks order per connection. A `ByteBuf` can't cross threads, so `BytesHandler` copies each frame into a `Uint8Array`.
 
-Two limits keep the queue in check. `maxInFlight` counts jobs for one connection and pauses reads from it once the limit's reached. `maxQueued` counts jobs across the whole pool. With `maxQueued` at its default of 1024 and `maxInFlight` at 16, 64 busy connections are enough to fill the pool. When that happens the handler doesn't fail the next job. It stops reading from that connection and hands the job over once the pool has space. If you don't want connections waiting on each other, set `maxQueued` to at least your connection count times `maxInFlight`, as the example does.
+| Limit         | Default | Counts                  | When it's reached                                                   |
+| ------------- | ------- | ----------------------- | ------------------------------------------------------------------- |
+| `maxInFlight` | 16      | Jobs for one connection | Reads from that connection pause                                    |
+| `maxQueued`   | 1024    | Jobs across the pool    | The handler stops reading and hands the job over once there's space |
 
-Each job's input is copied to the thread. If nothing else uses a buffer after the handler, `transfer` moves it over without a copy, as in `transfer: (bytes: Uint8Array) => [bytes.buffer]`.
+At those defaults, 64 busy connections fill the pool. To stop connections waiting on each other, set `maxQueued` to at least your connection count times `maxInFlight`, as the example does.
 
-Offloading only pays off when each job is expensive. With 200 µs of work per message, 4 workers took the server from 5k to 19.3k messages a second, and 8 workers got it to 38.1k. For a job of a few microseconds, copying the data there and back costs more than the work itself, so profile before you offload.
+If nothing uses a buffer after the handler, `transfer` moves it without a copy, as in `transfer: (bytes: Uint8Array) => [bytes.buffer]`.
+
+With 200 µs of work per message, 4 workers took the server from 5k to 19.3k messages a second, and 8 workers to 38.1k. For a job of a few microseconds the copying costs more than the work, so profile before you offload.
 
 ## WorkerGroup
 
-`WorkerGroup` runs one server script on several threads inside the same process. The script binds with `reusePort: true`, as it would in a cluster. What threads give you over processes is memory they can all read and write, through a `SharedArrayBuffer`.
+`WorkerGroup` runs one server script on several threads in one process. The script binds with `reusePort: true`, as in a cluster. The threads can share memory through a `SharedArrayBuffer`.
 
 ::: code-group
 
@@ -258,25 +261,25 @@ await new ServerBootstrap()
 
 :::
 
-Inside a thread, `WorkerGroup.shared()` resolves with the buffer once the parent sends it. Only call it when the group was given `shared`, because otherwise the promise never settles. Anything that more than one thread writes to needs `Atomics`, which make each read and write happen as one step. `Cluster.workerId` and `Cluster.workerCount` work in threads too.
+In a thread, `WorkerGroup.shared()` resolves with the buffer from the parent. Only call it when the group was given `shared`, or the promise never settles. Anything more than one thread writes needs `Atomics`. `Cluster.workerId` and `Cluster.workerCount` work in threads too.
 
-When a thread dies, the group logs it and starts a new one with the same id and shared memory. If it keeps dying within ten seconds of starting, the group waits between tries, from 250 ms up to 10 s. Pass `restart: false` to turn restarts off, or a `logger` to send the reports somewhere other than the console. `group.stats` tells you how many threads are alive and how many restarts there have been.
+A dead thread is logged and restarted with the same id and shared memory. If it keeps dying within ten seconds of starting, the group backs off from 250 ms up to 10 s. Pass `restart: false` to turn restarts off, or a `logger` to send the reports elsewhere. `group.stats` gives live threads and restarts.
 
-The group gives its threads a link name and a secret, the same way a cluster does for its workers, and [`ShardLink.open()`](/scaling/sharding) works between threads with no extra setup.
+The group gives its threads a link name and a secret, as a cluster does, so [`ShardLink.open()`](/scaling/sharding) works between threads with no setup.
 
-`group.stop()` ends the threads straight away. If a thread needs to clean up first, register a callback with `WorkerGroup.onStop`, and it gets `stopTimeout` (10 seconds by default) before it's ended.
+`group.stop()` ends the threads straight away. A callback registered with `WorkerGroup.onStop` gets `stopTimeout` (10 seconds by default) to clean up first.
 
 ```ts
 WorkerGroup.onStop((): Promise<void> => server.shutdownGracefully(8000))
 ```
 
-Shared memory is raw bytes, which suits counters, rate limits and lookup tables. You can't put a `ChannelGroup` or any other object in it, so players on different threads still can't share a broadcast group. To keep players who can see each other together, split the world by zone as in [Game servers](/scaling/games#sharding-zones-across-cores).
+Shared memory is raw bytes, good for counters, rate limits and lookup tables. A `ChannelGroup` can't go in it, so players on different threads can't share a broadcast group. Split the world by zone as in [Game servers](/scaling/games#sharding-zones-across-cores).
 
 ## Threads or processes
 
-On the framed TCP benchmark, 4 threads performed about the same as 4 processes. Where they differ is in what happens when something breaks. A crashed process only takes itself down, and `Cluster` starts it again. `WorkerGroup` restarts a thread that throws, but a thread that brings down the runtime takes every other thread with it.
+On the framed TCP benchmark, 4 threads did about the same as 4 processes. A crashed process only takes itself down and `Cluster` restarts it. `WorkerGroup` restarts a thread that throws, but a thread that crashes the runtime takes every thread with it.
 
-`Cluster` is the safer default. `WorkerGroup` makes sense when you need the shared memory or want to deploy a single process. The benchmark commands are on [Performance](/scaling/performance#running-the-benchmarks).
+`Cluster` is the safer default. `WorkerGroup` makes sense for shared memory or a single process deploy. The benchmark commands are on [Performance](/scaling/performance#running-the-benchmarks).
 
 ## Next
 

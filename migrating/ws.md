@@ -5,7 +5,7 @@ description: 'Port a ws WebSocket server to Netify on Bun. Connections, messages
 
 # From ws
 
-`ws` hands you a socket and a handful of events. Netify's [`WebSocketBootstrap`](/transports/websocket) runs on Bun's native WebSocket server and gives each connection a pipeline. Your callbacks move into handler classes, and the loop you'd write to broadcast to every client turns into one publish to a topic.
+Netify's [`WebSocketBootstrap`](/transports/websocket) runs on Bun's native WebSocket server and gives each connection a pipeline. Your callbacks move into handler classes, and a broadcast loop becomes one publish to a topic.
 
 ## What maps to what
 
@@ -96,16 +96,16 @@ await new WebSocketBootstrap()
   .bind({ port: 8080 })
 ```
 
-Each connection subscribes to the `everyone` topic once its handshake completes. The loop over `wss.clients` is gone. One `publish` goes to every subscriber except the sender, and Bun does the sending in native code.
+Each connection subscribes to `everyone` once its handshake completes. One `publish` reaches every subscriber except the sender.
 
 ## Things to know
 
 - Messages arrive as `TextWebSocketFrame` or `BinaryWebSocketFrame`, never as a raw `Buffer`.
-- Bun answers pings and sends its own to idle sockets. To send a ping of your own, write a `PingWebSocketFrame`.
+- Bun answers pings and pings idle sockets. To send your own, write a `PingWebSocketFrame`.
 - `WebSocketBootstrap` only does servers. For a client, use Bun's built-in `WebSocket`.
 - `ws` runs on Node. Netify needs Bun.
 
-With `ws` you watch `bufferedAmount` and handle backpressure yourself. Netify's approach is described under [slow clients](/transports/websocket#slow-clients).
+Backpressure is covered under [slow clients](/transports/websocket#slow-clients).
 
 ## Next
 

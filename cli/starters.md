@@ -1,6 +1,6 @@
 ---
 title: Starters
-description: 'The servers and clients bun create @netifyjs can write, from a TCP chat room to SmartFoxServer Pro and Photon bots, with their ports and settings.'
+description: 'The servers and clients bun create @netifyjs can write, with their ports and settings.'
 ---
 
 # Starters
@@ -21,27 +21,27 @@ Pick one when `bun create @netifyjs` asks, or pass `--kind` and `--template`.
 | `photon`       | Photon name, master and game server | Photon's usual ports |
 | `sharded`      | SmartFoxServer 2X over every core   | 9933                 |
 
-Every server reads `PORT` if you set it, apart from `photon`:
+Every server but `photon` reads `PORT`:
 
 ```sh
 PORT=4000 bun run dev
 ```
 
-The last four need `@netifyjs/protocol` as well as Netify, and get both.
+The last four also get `@netifyjs/protocol`.
 
 ### TCP chat
 
-A chat room over plain TCP. Each line someone sends goes to everyone else, and they get a goodbye when the server stops. Try it from two terminals with the [TCP client](#tcp-chat-client), or with `nc`:
+Each line goes to everyone else, with a goodbye when the server stops. Try it with the [TCP client](#tcp-chat-client) or `nc`:
 
 ```sh
 nc localhost 9000
 ```
 
-See [TCP](/transports/tcp) for more.
+See [TCP](/transports/tcp).
 
 ### WebSocket chat
 
-The same chat room for browsers. Each socket subscribes to a topic and publishes what it gets to the rest. Open two tabs and run this in each console:
+The same room for browsers, using a topic. Run this in two tabs:
 
 ```js
 const socket = new WebSocket('ws://localhost:8080/chat')
@@ -49,43 +49,43 @@ socket.onmessage = (event) => console.log(event.data)
 socket.send('hello')
 ```
 
-See [WebSocket](/transports/websocket) for more.
+See [WebSocket](/transports/websocket).
 
 ### UDP echo
 
-Sends each datagram back to where it came from. It writes the replies as packets arrive and flushes them once per burst.
+Sends each datagram back, flushing once per burst.
 
 ```sh
 nc -u 127.0.0.1 9000
 ```
 
-See [UDP](/transports/udp) for more.
+See [UDP](/transports/udp).
 
 ### Reliable UDP game
 
-A game server on [Reliable UDP](/transports/reliable). Chat goes on a reliable ordered lane. Positions go on an unreliable sequenced lane, where a late one gets dropped. The [reliable client](#reliable-udp-client) speaks the same lanes.
+A game on [Reliable UDP](/transports/reliable). Chat uses a reliable ordered lane. Positions use an unreliable sequenced lane that drops late ones. The [reliable client](#reliable-udp-client) uses the same lanes.
 
 ### HTTP server
 
-A small JSON API with `GET /` and `GET /health`, and a 404 for anything else. The replies are built in one place, in `src/reply`.
+`GET /` and `GET /health`, with a 404 for anything else. Replies are built in `src/reply`.
 
 ```sh
 curl localhost:8080/health
 ```
 
-See [HTTP](/transports/http) for more.
+See [HTTP](/transports/http).
 
 ### SmartFoxServer 2X
 
-A [SmartFoxServer 2X](/protocols/smartfox-2x) server that existing SmartFox clients can log in to. The `game` zone and its rooms are set up in `src/zones`, and `src/score` has an extension that keeps each player's score. Point a client at port 9933 with the zone set to `game`.
+A [SmartFoxServer 2X](/protocols/smartfox-2x) server for existing clients. The `game` zone is in `src/zones`, and `src/score` has a score extension. Point a client at port 9933, zone `game`.
 
 ### SmartFoxServer Pro
 
-The same game for [SmartFoxServer Pro](/protocols/smartfox-pro) clients. The `game` zone has a lobby and a two seat game room, and `src/score` has a JSON extension that keeps each player's score. A client sends it with `sendXtMessage('game', 'score', { points: 10 }, 'json')`. Point a Pro client at port 9339 with the zone set to `game`.
+The same game for [SmartFoxServer Pro](/protocols/smartfox-pro). The `game` zone has a lobby and a two seat room, and `src/score` has a JSON extension. A client calls `sendXtMessage('game', 'score', { points: 10 }, 'json')`. Point it at port 9339, zone `game`.
 
 ### Photon server
 
-A [Photon](/protocols/photon) name, master and game server in one process, on the ports Photon clients expect.
+A [Photon](/protocols/photon) name, master and game server in one process.
 
 | Server | UDP  | TCP  |
 | ------ | ---- | ---- |
@@ -93,30 +93,28 @@ A [Photon](/protocols/photon) name, master and game server in one process, on th
 | Master | 5055 | 4530 |
 | Game   | 5056 | 4531 |
 
-It reads these settings:
-
 | Variable    | What it is                                          |
 | ----------- | --------------------------------------------------- |
 | `TOKEN_KEY` | Key the servers seal login tokens with              |
 | `HMAC_KEY`  | Key that signs the tokens                           |
 | `ADDRESS`   | Address clients get sent to, `127.0.0.1` by default |
 
-The first two come filled in with random values in `.env`. Set `ADDRESS` to the server's public address once clients connect from other machines.
+`.env` fills the keys with random values. Set `ADDRESS` to the public address for remote clients.
 
 ### Sharded SmartFox
 
-The SmartFoxServer 2X game spread over a [cluster](/scaling/clustering) of workers. Each worker runs a shard on the same port. A zone lives on one shard at a time, and players connected to any shard can join it. Zones sit in [slots](/scaling/membership#slots), and they move between shards with their players. See [Protocols and scaling](/protocols/scaling) for how that works.
+The SmartFoxServer 2X game over a [cluster](/scaling/clustering), one shard per worker on the same port. A zone lives on one shard, and players on any shard can join it. Zones sit in [slots](/scaling/membership#slots) and move between shards with their players. See [Protocols and scaling](/protocols/scaling).
 
 | Variable  | What it is                                   |
 | --------- | -------------------------------------------- |
 | `PORT`    | Port every shard listens on, 9933 by default |
 | `WORKERS` | How many shards, one per core by default     |
 
-On Ctrl+C each shard hands its zones to the others before it closes. The test starts two shards in one process and puts players from both in the same zone.
+On Ctrl+C each shard hands its zones to the others before closing. The test puts players from two shards in one zone.
 
 ## Clients
 
-Each client talks to the server starter of the same name on its default port. Start the server in one terminal and the client in another.
+Each client talks to the server of the same name on its default port.
 
 | Name           | What it does                            | Settings                       |
 | -------------- | --------------------------------------- | ------------------------------ |
@@ -129,41 +127,41 @@ Each client talks to the server starter of the same name on its default port. St
 | `smartfox-pro` | The same bot for SmartFoxServer Pro     | `HOST`, `PORT`, `NAME`         |
 | `photon`       | Bot that joins a room and chats         | `HOST`, `PORT`, `NAME`, `ROOM` |
 
-`HOST` is `127.0.0.1` unless you set it. A bot makes up a name like `bot-417` when `NAME` isn't set.
+`HOST` defaults to `127.0.0.1`. Without `NAME`, a bot picks one like `bot-417`.
 
 ### TCP chat client
 
-Connects with a `Bootstrap`, splits what comes back into lines and prints each one. Run two of them against the [TCP chat](#tcp-chat) and they talk to each other. See [Clients](/guide/clients#tcp) for more.
+A `Bootstrap` that prints each line it gets. Run two against the [TCP chat](#tcp-chat). See [Clients](/guide/clients#tcp).
 
 ### WebSocket chat client
 
-Runs the WebSocket codec on a `Bootstrap`, with a pipeline like the server's. It waits for the upgrade before `connect` resolves. `URL` defaults to `ws://127.0.0.1:8080/chat`, and a `wss` address turns TLS on.
+The WebSocket codec on a `Bootstrap`. `connect` resolves after the upgrade. `URL` defaults to `ws://127.0.0.1:8080/chat`, and `wss` turns TLS on.
 
 ### UDP client
 
-Ties a UDP socket to one server with `DatagramBootstrap` and prints whatever comes back. UDP has no connection. It keeps running if the server goes away.
+A `DatagramBootstrap` socket tied to one server. It keeps running if the server goes away.
 
 ### Reliable UDP client
 
-Lists the same lanes as the [reliable server](#reliable-udp-game). What you type goes on the chat lane, and a wandering position goes on the position lane once a second. It notices the server hanging up through `PeerDisconnected`.
+Uses the lanes of the [reliable server](#reliable-udp-game). Typed lines go on the chat lane and a position goes out each second. It sees the server hang up through `PeerDisconnected`.
 
 ### HTTP client
 
-Sends `GET` requests over one keep-alive connection with `HttpClientCodec` and matches each response to its request. For calling an API from your own code, `fetch` is usually enough.
+Sends `GET` requests over one keep-alive connection with `HttpClientCodec`. In your own code, `fetch` is usually enough.
 
 ### SmartFoxServer 2X bot
 
-Does what a SmartFox client does: handshake, login to `game`, then joins `Lobby`. Every two seconds it sends the score extension a few points and prints the total. The bot is a class with `@on` handlers in `src/bot`, ready to grow into a load test.
+Handshakes, logs in to `game` and joins `Lobby`. Every two seconds it sends points to the score extension and prints the total. The bot is an `@on` class in `src/bot`.
 
 ### SmartFoxServer Pro bot
 
-The same bot for Pro. It logs in, joins the first free room and sends its score as a JSON extension message.
+Joins the first free room and sends its score as a JSON extension message.
 
 ### Photon bot
 
-Logs in with `PhotonClient`, joins the room in `ROOM` and makes it if nobody has yet. What you type goes to the others in the room as an event. Run two against the [Photon server](#photon-server) to see them chat.
+Logs in with `PhotonClient` and joins or makes the room in `ROOM`. Typed lines go to the room as events. Run two against the [Photon server](#photon-server).
 
 ## Next
 
-- [Create a project](/cli/create) covers the prompts and options
-- [Shut down cleanly](/recipes/shutdown) explains how the servers stop
+- [Create a project](/cli/create)
+- [Shut down cleanly](/recipes/shutdown)

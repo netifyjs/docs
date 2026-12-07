@@ -5,11 +5,11 @@ description: 'Test Netify handlers, codecs, timeouts and whole servers with bun 
 
 # Testing
 
-You can test a Netify server in memory, pushing bytes into a pipeline and reading what comes out with no ports involved, or start the real server and talk to it over loopback. Both run under `bun test` with nothing else to install.
+Test in memory with no ports, or start the real server on loopback. Both run under `bun test`.
 
 ## A pipeline without sockets
 
-A `Channel` never talks to Bun's socket directly. It goes through a `Transport`, a small type with four methods: `write`, `end`, `pause` and `resume`. If you give a channel a fake transport that records what it's given, you can feed bytes into the pipeline and check the replies, all inside one test.
+A `Channel` talks to the socket through a `Transport` with four methods: `write`, `end`, `pause` and `resume`. Give it a fake one that records writes, then feed bytes in and check the replies.
 
 ::: code-group
 
@@ -133,20 +133,20 @@ test('hangs up on a line past the limit', async (): Promise<void> => {
 
 :::
 
-Run it with `bun test`. These are the parts worth a closer look:
+Worth noticing:
 
-- `write` copies the bytes with `slice()` before keeping them. The array you're handed may hold something else after the call, because Netify stages small writes in a buffer it reuses. Returning `bytes.length` tells the channel the whole lot went out.
-- `pause` returns `true`, which tells the channel this socket can hold reads back. That matters once a handler [pauses reads](/guide/handlers#async-work).
-- `channel.activate(setup)` runs the setup function and fires `channelActive`, the same as the server does for each new connection. Pass it the same function your server gives `childHandler` and the test runs the real pipeline.
-- `receiveBytes` hands the pipeline one chunk, as if it came off the socket. Splitting a line across calls is how you check the framing copes with TCP cutting messages wherever it likes.
-- Replies written during a read go out when the read ends. They're already on the transport by the time `receiveBytes` returns.
-- The silent `ConsoleLogger` keeps expected warnings out of the test output. `channel.closed` settles once the channel has shut, whoever closed it.
+- `write` copies with `slice()`, because Netify reuses the buffer it stages small writes in. Returning `bytes.length` means it all went out.
+- `pause` returning `true` says the socket can hold reads back, for handlers that [pause reads](/guide/handlers#async-work).
+- `channel.activate(setup)` runs the setup function and fires `channelActive`. Pass it the function your server gives `childHandler`.
+- `receiveBytes` hands the pipeline one chunk. Split lines across calls to test framing.
+- Replies written during a read are on the transport when `receiveBytes` returns.
+- `channel.closed` settles once the channel has shut, whoever closed it.
 
-Writes you make from outside a read, like from a timer or from the test itself, leave at the end of the current turn. Before you check the transport after one of those, `await channel.flushed()`.
+Writes from outside a read, like from the test itself, leave at the end of the turn. `await channel.flushed()` before you check them.
 
 ## Codecs
 
-A decoder's bugs show up when bytes arrive in odd places: one byte at a time, two messages in one chunk, or a length that lies. You can build that input with `ByteBuf` and pull frames out the same way. The sample reuses `RecordingTransport` from above. Keep it in a shared file under `tests/` and import it in each test.
+Build awkward input with `ByteBuf`: one byte at a time, two messages in one chunk, or a lying length. The sample reuses `RecordingTransport`. Keep it in a shared file under `tests/`.
 
 ```ts twoslash
 import { type Transport } from '@netifyjs/netify'
@@ -267,13 +267,13 @@ test('closes on a frame past the limit', async (): Promise<void> => {
 })
 ```
 
-The collector copies each frame with `readBytes` instead of keeping the `ByteBuf`. Framers hand out [pooled frames](/guide/bytebuf#pooled-frames) that go back to the pool as soon as `channelRead` returns, and a test that stores them ends up comparing reused memory. The outgoing check writes from the test itself, outside a read. It waits on `flushed()` before it reads the transport.
+The collector copies each frame with `readBytes`. Framers hand out [pooled frames](/guide/bytebuf#pooled-frames) that go back to the pool when `channelRead` returns.
 
-Your own `ByteToMessageDecoder` or `MessageToByteEncoder` goes in the same place as the built-in ones here. Feeding it one byte at a time is the quickest way to find a decoder that reads past what it has.
+Your own `ByteToMessageDecoder` or `MessageToByteEncoder` goes in the same place. Feeding it one byte at a time finds a decoder that reads past what it has.
 
 ## Timeouts
 
-Waiting 30 real seconds for a `ReadTimeoutHandler` to fire would make a slow test suite. Bun's test runner can fake the clock instead. `jest.useFakeTimers()` takes over `setTimeout` and `performance.now()`, and `jest.advanceTimersByTime()` moves them forward on the spot.
+`jest.useFakeTimers()` takes over `setTimeout` and `performance.now()`, and `jest.advanceTimersByTime()` moves them forward.
 
 ```ts twoslash
 import { type Transport } from '@netifyjs/netify'
@@ -322,11 +322,11 @@ test('drops a client that goes quiet', (): void => {
 })
 ```
 
-Because the read at 20 seconds resets the countdown, the channel is still open at 40 and closed by 51. Switch back to real timers in `afterEach`, or a failed assertion leaves the fake clock running for the next test. `IdleStateHandler` uses the same timers and works the same way.
+The read at 20 seconds resets the countdown. Switch back to real timers in `afterEach`, or a failed assertion leaves the fake clock on for the next test. `IdleStateHandler` works the same way.
 
 ## Protocol handlers
 
-With `@netifyjs/protocol`, the interesting code sits after the codec and works with packet objects. You can leave the codec out of those tests. `channel.receive(packet, size)` hands a packet to the pipeline as if a codec had decoded it, and an outbound handler at the front catches every packet your handlers send. Any number will do for the size. It only counts towards `channel.bytesRead`. The protocol package tests its own dispatcher this way.
+Leave the codec out. `channel.receive(packet, size)` hands in a decoded packet, and an outbound handler at the front catches what your handlers send. The size only counts towards `channel.bytesRead`.
 
 ```ts twoslash
 import { type Transport } from '@netifyjs/netify'
@@ -431,13 +431,13 @@ test('answers joins in the order they came', async (): Promise<void> => {
 })
 ```
 
-`Outbox` doesn't pass writes on. Packets never reach the transport, and no codec is needed to encode them. The dispatcher holds the second `Join` until the first handler's promise settles, and the test proves the replies keep their order. The loop waits on real time because the handler does. If it never gets two packets, `bun test` fails it after its five second timeout.
+`Outbox` doesn't pass writes on, so no codec is needed. The dispatcher holds the second `Join` until the first handler settles. If two packets never arrive, `bun test` fails after its five second timeout.
 
-To test a ready-made protocol end to end, like SmartFoxServer or Photon, use real sockets as in the next section, with the protocol's client codec in the client pipeline. `SmartFoxPro.client()` gives you one for SmartFoxServer Pro.
+To test a ready-made protocol end to end, use real sockets with the protocol's client codec. `SmartFoxPro.client()` gives you one for SmartFoxServer Pro.
 
 ## Against a real server
 
-A test over loopback catches what a fake transport can't: the server's bootstrap options, TLS settings, connection limits, and how a real socket splits your writes. Start the server on port `0` and the OS picks a free port, so test files can run side by side.
+Loopback tests cover bootstrap options, TLS, connection limits and real socket splits. Port `0` lets the OS pick a free port.
 
 ```ts twoslash
 import { afterEach, beforeEach, expect, test } from 'bun:test'
@@ -543,11 +543,11 @@ test('shouts back over a real socket', async (): Promise<void> => {
 })
 ```
 
-`server.port` gives you the port the OS picked. `Inbox` turns the client's reads into promises, and the test awaits exactly the reply it expects. `server.close()` in `afterEach` stops the listener and closes every connection. Leave it out and `bun test` keeps running after your tests finish, because an open server keeps the process alive.
+`server.port` is the port the OS picked. `server.close()` in `afterEach` closes every connection. Without it `bun test` never exits.
 
-Tests on the fake transport are quicker and give the same result every run, so keep most of them there and add a few real-socket tests to check the parts fit together.
+Fake transport tests are quicker and repeatable. Keep most there and add a few over real sockets.
 
 ## Next
 
-- [Deploying](/production/deploying) is about running the server for real.
-- [Troubleshooting](/help/troubleshooting) lists the errors these tests are likely to turn up.
+- [Deploying](/production/deploying)
+- [Troubleshooting](/help/troubleshooting)

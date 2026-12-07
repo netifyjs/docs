@@ -5,11 +5,9 @@ description: 'Netify measured against Netty, ZeroMQ, gRPC, Moleculer, NestJS, Co
 
 # Performance
 
-Each benchmark below either puts Netify against other frameworks or measures roughly how much one machine can carry, and you can rerun any of them with the commands further down.
-
 ## The machine
 
-Every number here comes from one machine. Before you plan how many servers you need, run the benchmarks on your own hardware.
+Every number here comes from one machine. Run the benchmarks on your own hardware before you plan capacity.
 
 | Part     | What                                    |
 | -------- | --------------------------------------- |
@@ -19,51 +17,49 @@ Every number here comes from one machine. Before you plan how many servers you n
 | Messages | 64 bytes unless it says otherwise       |
 | Load     | Bun load generators on the same machine |
 
-It's a desktop running Linux directly, with no virtual machine in between. All traffic goes over loopback, and the load generators use up cores the server could otherwise have had. A dedicated server with the load on a second machine would do better.
+It's a desktop on bare Linux. Traffic goes over loopback, and the load generators take cores the server could have used.
 
 ## Against other frameworks
 
-The framework suite in [netifyjs/benchmarks](https://github.com/netifyjs/benchmarks) writes each server the way that framework's own docs would, and the same Bun load generator drives them all. Every figure is the median of three runs. ZeroMQ runs on Node 24, because its native addon won't load in Bun, and Netty runs on Java 21. Everything else runs on Bun with compression off.
+Each server in [netifyjs/benchmarks](https://github.com/netifyjs/benchmarks) is written the way its framework's docs show, and one Bun load generator drives them all. Figures are the median of three runs. ZeroMQ runs on Node 24 because its native addon won't load in Bun. Netty runs on Java 21. Everything else runs on Bun with compression off.
 
-The striped bars are raw APIs like `Bun.listen` and `node:net`. They don't do any framing, routing or connection handling, and they're there to show the upper limit.
+Striped bars are raw APIs like `Bun.listen` and `node:net`, with no framing, routing or connection handling. They show the upper limit.
 
 ### TCP
 
-64 clients each keep 32 length-framed messages of 64 bytes in flight. When the replies come back, each client sends its next batch in one write, much like a busy game client sending several updates per tick.
+Each client sends its next batch in one write.
 
 <BenchChart group="tcp" title="TCP echo on one core" :baselines="['Bun.listen', 'node:net']" caption="64 clients with 32 length framed messages in flight" />
 
-Netify's server is a full pipeline with a length field decoder, a prepender and an echo handler. It reached 78% of a hand-written `Bun.listen` server doing the same framing, about 21 times ZeroMQ and 30 times NestJS.
+Netify's server runs a length field decoder, a prepender and an echo handler. It reached 78% of a hand-written `Bun.listen` server doing the same framing, about 21 times ZeroMQ and 30 times NestJS.
 
-For the 4 core run, ten load processes drive 160 clients. Netify runs 4 processes sharing the port through [`Cluster`](/scaling/clustering), Netty runs 4 event loops in one JVM, and `node:net` and perfect-net use `node:cluster`.
+On 4 cores Netify runs 4 processes through [`Cluster`](/scaling/clustering), Netty runs 4 event loops in one JVM, and `node:net` and perfect-net use `node:cluster`.
 
 <BenchChart group="tcpcores" title="TCP echo on 4 cores" :baselines="['Bun.listen', 'node:net']" caption="160 clients from ten load processes, 32 messages in flight" />
 
 ### Netty
 
-Netify copies Netty's design, which makes this the most useful comparison here. The server is Netty 4.2.21 on Java 21 with native epoll, the same three handlers as Netify's server, and void promises for its writes. You can read it in [`Server.java`](https://github.com/netifyjs/benchmarks/blob/main/frameworks/servers/tcp/netty/Server.java). It gets 5 seconds of warm-up against 1 for everything else, which gives the JVM's compiler time to settle before counting starts. The JVM runs with its default flags.
+The server is Netty 4.2.21 on Java 21 with native epoll, the same three handlers and void promises for writes. It's in [`Server.java`](https://github.com/netifyjs/benchmarks/blob/main/frameworks/servers/tcp/netty/Server.java). It gets 5 seconds of warm-up against 1 for the rest, and the JVM runs with default flags.
 
-On this machine Netify came out about 1.7 times ahead of Netty on one core and 1.6 times on four. There are good reasons to treat that with care. The load generator is Bun on the same machine, and loopback leaves network cards out of the test entirely. Netty has years of tuning for big Linux servers with real network cards, and on that kind of hardware the gap could shrink or flip. It's also a single test of small messages. If Netty runs your stack today, measure your own workload before you switch.
+Netify came out about 1.7 times ahead of Netty on one core and 1.6 times on four. It's one test of small messages over loopback, and Netty has years of tuning for real network cards. On that hardware the gap could shrink or flip, so measure your own workload before you move off Netty.
 
-perfect-net is a networking library built on the Effect-style runtime from `@spilne/perfect-core`. Every message goes through its stream and effect machinery, and that cost shows up on an echo of tiny messages. Where it does well is typed messages and testing against a simulated network.
+perfect-net runs every message through the stream and effect machinery of `@spilne/perfect-core`, which costs a lot on tiny messages. Its strengths are typed messages and testing against a simulated network.
 
 ### WebSocket
 
-The echo test uses 64 clients, each with 32 binary messages of 64 bytes in flight.
-
 <BenchChart group="websocket" title="WebSocket echo" :baselines="['uWebSockets.js', 'ws']" caption="64 clients with 32 binary messages in flight" />
 
-The broadcast test sends 64 byte messages to one room of 1000 clients for three seconds and counts what arrives. Netify publishes to a native topic and Bun copies it to each socket in native code, while Colyseus and Socket.IO loop over their sockets in JavaScript. Broadcast results move by about 20% from one run to the next, so treat them as a range.
+The broadcast test runs for three seconds. Netify publishes to a native topic that Bun copies to each socket in native code. Colyseus and Socket.IO loop over their sockets in JavaScript. Broadcast results vary by about 20% between runs.
 
 <BenchChart group="websocket" kind="broadcast" title="Room broadcast" unit="deliveries/s" :baselines="['uWebSockets.js', 'ws']" caption="One room of 1000 clients, counted on arrival" />
 
 ### UDP and HTTP
 
-These results sit next to the raw APIs, since there's nothing quite like Netify for UDP or plain HTTP to compare against. UDP echo keeps 32 datagrams of 64 bytes in flight on each of 64 sockets, and Netify matches a raw `Bun.udpSocket` server that batches its replies the same way.
+There's no close match to compare against for UDP or plain HTTP, so these sit next to the raw APIs. Netify matches a raw `Bun.udpSocket` server that batches its replies the same way.
 
 <BenchChart group="udp" title="UDP echo" :baselines="['Bun.udpSocket', 'node:dgram']" caption="64 sockets with 32 datagrams in flight" />
 
-The HTTP test keeps 16 pipelined `GET /` requests in flight on each of 64 keep-alive connections, the same shape as the TechEmpower plaintext test. The server runs `HttpServerCodec`, `HttpObjectAggregator` and a handler that checks the method and path.
+HTTP pipelines `GET /` requests, like the TechEmpower plaintext test. The server runs `HttpServerCodec`, `HttpObjectAggregator` and a handler that checks the method and path.
 
 <BenchChart group="http" title="HTTP plaintext" unit="req/s" :baselines="['Bun.serve', 'node:http']" caption="64 keep-alive connections with 16 pipelined requests" />
 
@@ -76,16 +72,16 @@ bun install
 BENCH_LOADS=6 bun run frameworks
 ```
 
-To run them against a local copy of Netify, follow the README in that repository.
+For a local copy of Netify, see the README in that repository.
 
-To run one group, pass its name: `tcp`, `udp`, `http`, `websocket`, `tcpcores`, `httpcores` or `websocketcores`. To pick particular servers, pass a list like `tcp/netify,tcp/netty`. A few environment variables help too:
+Pass a group name to run one group: `tcp`, `udp`, `http`, `websocket`, `tcpcores`, `httpcores` or `websocketcores`. Pass a list like `tcp/netify,tcp/netty` to pick servers.
 
-- `BENCH_RUNS` sets how many runs go into each median (3 by default).
-- `NODE_BIN` points the Node servers at a different `node` from the one on your path.
+| Variable     | Default        | What it does                       |
+| ------------ | -------------- | ---------------------------------- |
+| `BENCH_RUNS` | 3              | Runs that go into each median      |
+| `NODE_BIN`   | `node` on PATH | The `node` the Node servers run on |
 
-Results go to `frameworks/results.json`, which this site reads when it's built.
-
-Netty needs Java 21 and its jars, and the setup script downloads the jars from Maven Central.
+Results go to `frameworks/results.json`, which this site reads at build time. Netty needs Java 21 and its jars, which the setup script fetches from Maven Central.
 
 ```sh
 bun frameworks/servers/tcp/netty/setup.ts
@@ -94,7 +90,7 @@ JAVA_BIN=/path/to/java bun run frameworks tcp/netty,tcpcores/netty
 
 ## Across cores
 
-Here Netify runs as 4 processes sharing one port through [`Cluster`](/scaling/clustering), with ten load processes driving 160 connections to keep the extra cores busy.
+Netify runs as 4 processes sharing one port through [`Cluster`](/scaling/clustering), with ten load processes driving 160 connections.
 
 | Test           | 1 core      | 4 cores     |
 | -------------- | ----------- | ----------- |
@@ -103,11 +99,11 @@ Here Netify runs as 4 processes sharing one port through [`Cluster`](/scaling/cl
 | HTTP plaintext | 481k req/s  | 1.47M req/s |
 | WebSocket echo | 1.34M msg/s | 1.63M msg/s |
 
-Because the load generators share the machine with the server, 4 cores give a little over three times what one core does for TCP, UDP and HTTP. WebSocket gains less, because its clients cost more to run and on this machine they hit their limit first. UDP runs one port per worker, since Bun's UDP sockets can't share a port between processes, and the load spreads its sockets over the four ports.
+With the load on the same machine, 4 cores give a little over three times one core for TCP, UDP and HTTP. WebSocket clients cost more to run and hit their limit first. UDP runs one port per worker, since Bun's UDP sockets can't share a port between processes.
 
 ## Between shards
 
-These numbers are for two shards on one machine, linked by [`ShardLink`](/scaling/sharding) over Unix sockets.
+Two shards on one machine, linked by [`ShardLink`](/scaling/sharding) over Unix sockets.
 
 | Test                             | Result       |
 | -------------------------------- | ------------ |
@@ -115,7 +111,7 @@ These numbers are for two shards on one machine, linked by [`ShardLink`](/scalin
 | Requests with 256 in flight      | About 740k/s |
 | One request waiting on its reply | About 15 µs  |
 
-Most of that throughput comes from batching, because messages sent in the same tick go out as one frame per shard.
+Messages sent in the same tick go out as one frame per shard.
 
 ## Threads and offloading
 
@@ -126,20 +122,20 @@ Most of that throughput comes from batching, because messages sent in the same t
 | Same, `OffloadHandler` on 4 workers | 19.3k/s                |
 | Same, on 8 workers                  | 38.1k/s                |
 
-Both setups, and when each one fits, are on the [Worker threads](/scaling/workers) page.
+Both setups are on the [Worker threads](/scaling/workers) page.
 
 ## WebSocket
 
-This compares Netify's two ways of running WebSocket, using the `websocket` benchmark, which drives one server with a lighter load than the framework suite.
+Netify's two WebSocket setups on the `websocket` benchmark, which drives one server with a lighter load than the framework suite.
 
 | Server                                       | Echo          |
 | -------------------------------------------- | ------------- |
 | Netify `WebSocketBootstrap` (native)         | About 0.87M/s |
 | Netify JavaScript codec on `ServerBootstrap` | About 0.87M/s |
 
-Bare `Bun.serve` got the same on this load. The load generator is what's holding all three back.
+Bare `Bun.serve` got the same. The load generator holds all three back.
 
-When broadcasting to a room of 1000 sockets, native topics reached about 1.8M deliveries a second in the `fanout` benchmark. The framework suite pushes harder and got 4.4M, against 230k for `ws` looping over its sockets in JavaScript.
+Broadcasting to a room of 1000 sockets, native topics reached about 1.8M deliveries a second in the `fanout` benchmark. The framework suite pushes harder and got 4.4M, against 230k for `ws`.
 
 ## Reliable UDP
 
@@ -152,20 +148,20 @@ When broadcasting to a room of 1000 sockets, native topics reached about 1.8M de
 | One process, encrypted                       | About 1.22M/s                 |
 | 4000 peers at 30 Hz, load in other processes | About 110k/s on 80% of a core |
 
-In the 4000 peer run, each echoed message cost 7.3 µs of CPU, and about 40% of that was spent in the kernel.
+In the 4000 peer run each echoed message cost 7.3 µs of CPU, about 40% of it in the kernel.
 
 ## Game ticks
 
-The `mmo` benchmark runs 5000 TCP players in zones of 50 at 20 ticks a second. Every tick builds a snapshot for each zone and sends it with `ChannelGroup.broadcast`.
+`mmo` runs 5000 TCP players in zones of 50 at 20 ticks a second. Each tick builds a snapshot per zone and sends it with `ChannelGroup.broadcast`.
 
 | Shards | Median tick |
 | ------ | ----------- |
 | 1      | 0.7 ms      |
 | 4      | 0.2 ms      |
 
-One shard has plenty of time left over, with 50 ms for each tick at 20 ticks a second. It still used a little over half a core, and more than half of that went on kernel writes, one per player per tick. Faster JavaScript can't shrink that part, but more shards can, and with four shards each one used under 20% of a core.
+A tick at 20 Hz has 50 ms. One shard used a little over half a core, more than half of it on kernel writes, one per player per tick. With four shards each used under 20% of a core.
 
-`mmo:gateway` keeps the world in one process and moves the sockets out to gateway processes. The clients time each snapshot from the start of the tick until it arrives.
+`mmo:gateway` keeps the world in one process and moves the sockets to gateway processes. Clients time each snapshot from the start of the tick until it arrives.
 
 | Players | Layout               | Delivery, median | Delivery, p99 |
 | ------- | -------------------- | ---------------- | ------------- |
@@ -174,13 +170,13 @@ One shard has plenty of time left over, with 50 ms for each tick at 20 ticks a s
 | 10000   | One process          | 36 ms            | 71 ms         |
 | 10000   | World and 4 gateways | 10 ms            | 21 ms         |
 
-Each row is the median of three runs. With gateways, the world process only used 3 to 5% of a core.
+Each row is the median of three runs. With gateways the world process used 3 to 5% of a core.
 
-Setting `BENCH_REACH=1` puts each player in their own zone and the two either side of it. Gateways still send one write per player per tick, however many zones a player is in. With it on, 5000 players with 4 gateways had a delivery p99 of 10 to 15 ms. Both layouts are described under [Gateways](/scaling/games#gateways).
+`BENCH_REACH=1` puts each player in their own zone and the two either side. Gateways still send one write per player per tick. With it on, 5000 players with 4 gateways had a delivery p99 of 10 to 15 ms. Both layouts are under [Gateways](/scaling/games#gateways).
 
 ## Running the benchmarks
 
-The benchmarks live in [netifyjs/benchmarks](https://github.com/netifyjs/benchmarks). Each one runs its server in a separate process, away from the load generator's event loop.
+The benchmarks live in [netifyjs/benchmarks](https://github.com/netifyjs/benchmarks). Each runs its server in a separate process from the load generator.
 
 | Command                  | What it runs                                                      |
 | ------------------------ | ----------------------------------------------------------------- |
@@ -197,7 +193,7 @@ The benchmarks live in [netifyjs/benchmarks](https://github.com/netifyjs/benchma
 | `bun run websocket`      | WebSocket echo: bare Bun, native, and the JavaScript codec        |
 | `bun run offload`        | `OffloadHandler` with 200 µs of work per message                  |
 
-Most of them take arguments after the script name.
+Most take arguments after the script name.
 
 ```sh
 bun run echo raw,netify,framed 64
@@ -223,26 +219,26 @@ bun run offload 4
 | `websocket`      | Variants, load processes                                   |
 | `offload`        | Workers, `0` for inline                                    |
 
-`echo` opens 64 connections with 32 messages in flight on each, warms up for a second, then measures for 5. `BENCH_ENCRYPT=1` turns on encryption for `reliable:scale`.
+`echo` opens 64 connections with 32 messages in flight each, warms up for a second, then measures for 5. `BENCH_ENCRYPT=1` turns on encryption for `reliable:scale`.
 
 ### CPU profiles
 
-A CPU profile shows which functions your server spends its time in. Set `BENCH_PROFILE` to a folder and the server runs under Bun's CPU profiler, writing its profiles to that folder as Markdown.
+Set `BENCH_PROFILE` to a folder and the server runs under Bun's CPU profiler, writing Markdown profiles there.
 
 ```sh
 BENCH_PROFILE=./profiles bun run echo netify
 BENCH_PROFILE=./profiles bun run mmo 5000 1
 ```
 
-This works with `echo`, `mmo`, `websocket` and `reliable:scale`. To profile your own server, point `BENCH_SERVER` at its script, and `echo` will start yours in place of the built-in one.
+This works with `echo`, `mmo`, `websocket` and `reliable:scale`. Point `BENCH_SERVER` at your own server's script and `echo` starts it in place of the built-in one.
 
 ## Hot paths
 
-A hot path is code that runs for every message, where small costs add up. Each of these habits came out of a profile. Netify's own code follows them, and they're worth following in your handlers too.
+These habits came out of profiles of code that runs for every message. Netify's own code follows them.
 
 ### Flush once per read batch
 
-One read from Bun often carries several messages. Flushes you ask for during a read already go out in a single write when it ends, but queueing replies in `channelRead` and flushing once in `channelReadComplete` saves a little bookkeeping on top.
+One read from Bun often carries several messages. Flushes during a read already leave in one write. Flushing once in `channelReadComplete` saves a little bookkeeping on top.
 
 ```ts twoslash
 import { InboundHandlerAdapter, type HandlerContext } from '@netifyjs/netify'
@@ -271,15 +267,13 @@ class EchoHandler extends InboundHandlerAdapter<unknown> {
 }
 ```
 
-A handler that flushes after every message isn't far behind.
+Flushing after every message isn't far behind.
 
 ## Forwarding frames unchanged
 
-Most servers read a message, do something with it and send back a different one. If that's your server, you can skip this section.
+A proxy in front of game servers passes bytes on untouched. It only needs frame boundaries, to switch a player's backend between messages.
 
-Some servers only pass messages along, like a proxy in front of your game servers that takes bytes from a player and sends the same bytes to a backend. It doesn't care what's inside a message. But to move a player to another backend between two messages rather than halfway through one, it does need to know where one ends and the next begins.
-
-A server like that doesn't need to copy anything. Keep the length field on the frame with `initialBytesToStrip: 0` and hand each frame to `channel.send`. Frames that sit next to each other in the read are joined and go to the socket in one write when the read ends, straight from the buffer they arrived in.
+Keep the length field with `initialBytesToStrip: 0` and hand each frame to `channel.send`. Neighbouring frames leave in one write when the read ends, straight from the buffer they arrived in.
 
 ```ts twoslash
 import {
@@ -304,7 +298,7 @@ class RelayHandler extends InboundHandlerAdapter<ByteBuf> {
 }
 ```
 
-If you don't need the frames one at a time, add `joinFrames: true` to the decoder. Your handler then gets one buffer per read holding every whole frame that arrived, and any half-finished frame is held back for the next read. The handler above works without changes.
+With `joinFrames: true` on the decoder, your handler gets one buffer per read holding every whole frame. A half-finished frame waits for the next read. The handler above works unchanged.
 
 ```ts twoslash
 import { LengthFieldBasedFrameDecoder } from '@netifyjs/netify'
@@ -324,38 +318,38 @@ On the framed echo benchmark, against a bare `Bun.listen` server:
 | Forwarding frame by frame           | About 92% | 82%        |
 | Forwarding with `joinFrames`        | Level     | 94%        |
 
-The bytes are queued by reference for the rest of the read and only copied if they're still waiting when it ends. They also skip your outbound handlers, so don't use this for anything that changes the message. `joinFrames` needs the length field left on, because that's how whoever reads the bytes next tells the frames apart.
+The bytes are queued by reference and copied only if they're still waiting when the read ends. They skip your outbound handlers, so don't use this for anything that changes the message. `joinFrames` needs the length field left on.
 
 ### Encode straight into the outbound buffer
 
-If you encode small messages yourself, you can write them straight into the channel's outbound buffer and save a copy. Give your `MessageToByteEncoder` two methods:
+To encode small messages straight into the channel's outbound buffer and save a copy, give your `MessageToByteEncoder` two methods:
 
 - `measure`, which returns the most bytes a message can take, or -1
 - `encodeInto`, which writes the message at an offset and returns how many bytes it used
 
-The encoder then takes that path whenever `context.writesToSocket` is true, which is the case when no outbound handler sits between it and the socket.
+The encoder uses that path while `context.writesToSocket` is true, meaning no outbound handler sits between it and the socket.
 
-Outside an encoder you can do the same by hand. `channel.reserve(size)` returns an offset into `channel.stagingBuffer`, or -1 if there's no room, in which case write the normal way. Fill the bytes in, then call `channel.commit()`. If you reserved more than you used, pass the unused count, as in `channel.commit(unused)`. Only do this from a handler whose `context.writesToSocket` is true.
+By hand, `channel.reserve(size)` returns an offset into `channel.stagingBuffer`, or -1 if there's no room. On -1, write the normal way. Otherwise fill the bytes in and call `channel.commit()`, or `channel.commit(unused)` if you reserved too much. Only do this from a handler whose `context.writesToSocket` is true.
 
 ### Stay synchronous
 
-Handlers run synchronously, and the core never waits on a promise they return. An `async` method still creates a promise on every call, even if it never awaits anything. Return `void` where you can, and save `async` for handlers that do real I/O, pausing reads around them as [Handlers](/guide/handlers#async-work) shows.
+The core never waits on a promise a handler returns, but an `async` method still creates one on every call. Return `void` where you can. Keep `async` for real I/O and pause reads around it, as [Handlers](/guide/handlers#async-work) shows.
 
 ### Read sizes without copying
 
-Use `buffer.readableBytes`. It reads a number stored on the buffer, while `buffer.toUint8Array().length` builds a view first.
+`buffer.readableBytes` reads a stored number. `buffer.toUint8Array().length` builds a view first.
 
 ### Avoid small subarrays
 
-A `subarray` call on Bun takes about 25 to 30 ns, longer than allocating a small new `Uint8Array`, and cutting lots of tiny views off a big array adds up. `ByteBuf.readSlice` shares memory without calling `subarray`, while `readBytes` makes a copy.
+A `subarray` call on Bun takes about 25 to 30 ns, longer than allocating a small `Uint8Array`. `ByteBuf.readSlice` shares memory without calling `subarray`, and `readBytes` copies.
 
 ### Fan out once
 
-Encode a broadcast once and send the same bytes to everyone. On TCP that's `ChannelGroup.broadcast`, and on native WebSocket topics it's `server.publish`. Calling `writeAndFlush` in a loop runs the encoder again for every player.
+Encode a broadcast once and send the same bytes to everyone. On TCP that's `ChannelGroup.broadcast`, and on native WebSocket topics it's `server.publish`. `writeAndFlush` in a loop runs the encoder for every player.
 
 ### Shard across cores
 
-A Bun process uses one core. [Clustering](/scaling/clustering) gives you more processes and [Worker threads](/scaling/workers) more threads. To split a game world across them, see [Game servers](/scaling/games#sharding-zones-across-cores).
+A Bun process uses one core. [Clustering](/scaling/clustering) adds processes and [Worker threads](/scaling/workers) adds threads. To split a game world across them, see [Game servers](/scaling/games#sharding-zones-across-cores).
 
 ## Next
 

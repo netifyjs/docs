@@ -5,7 +5,7 @@ description: 'A Socket.IO alternative for Bun. Move events, rooms, middleware an
 
 # Socket.IO alternative for Bun
 
-Socket.IO gives you named events, rooms and a client library with fallbacks. Netify's [`WebSocketBootstrap`](/transports/websocket) runs on Bun's native WebSocket server instead. You get handlers, rooms and a hook that checks each client before it connects, but the event names and message format are yours to pick.
+Netify's [`WebSocketBootstrap`](/transports/websocket) runs on Bun's native WebSocket server. You get handlers, rooms and a hook that checks each client before it connects. You pick the event names and message format.
 
 In the [framework benchmark](/scaling/performance#websocket), Netify echoed about 5 times as many messages as Socket.IO on Bun and delivered about 18 times as many room broadcasts.
 
@@ -26,7 +26,7 @@ In the [framework benchmark](/scaling/performance#websocket), Netify echoed abou
 
 ## A chat room
 
-Take a small Socket.IO chat server with a token check and rooms:
+A small Socket.IO chat server with a token check and rooms:
 
 ```ts
 io.use((socket, next) => {
@@ -40,7 +40,7 @@ io.on('connection', (socket) => {
 })
 ```
 
-The Netify version sends JSON, and an `event` field on each message stands in for the Socket.IO event name.
+The Netify version sends JSON with an `event` field in place of the event name.
 
 ```ts twoslash
 import {
@@ -131,11 +131,11 @@ await new WebSocketBootstrap()
   .bind({ port: 8080 })
 ```
 
-`authenticate` replaces the `io.use` middleware. It sees the upgrade request before the connection opens and turns away anyone without the right token. Like `socket.to(room)`, `channel.publish` skips the sender. A channel that closes leaves its rooms automatically.
+`authenticate` replaces the `io.use` middleware and turns away anyone without the right token before the connection opens. `channel.publish` skips the sender, like `socket.to(room)`. A closed channel leaves its rooms automatically.
 
 ## The client
 
-There's no client library to ship, since browsers already have `WebSocket`.
+Browsers already have `WebSocket`.
 
 ```ts
 const socket = new WebSocket('ws://localhost:8080/chat?token=secret')
@@ -151,12 +151,12 @@ socket.onmessage = (message: MessageEvent<string>): void => {
 
 ## What you give up
 
-- **Fallbacks.** Socket.IO drops to HTTP long polling where WebSocket is blocked. Netify only speaks WebSocket, which every current browser supports.
-- **Reconnects.** The Socket.IO client handles reconnecting. With a plain `WebSocket` you reconnect in `onclose`.
-- **Acks.** There's no built-in reply callback. Put an id on the message and have the server send one back with the same id.
+- **Fallbacks.** Socket.IO drops to HTTP long polling where WebSocket is blocked. Netify only speaks WebSocket.
+- **Reconnects.** With a plain `WebSocket` you reconnect in `onclose`.
+- **Acks.** Put an id on the message and have the server reply with the same id.
 - **Adapters.** Socket.IO's Redis adapter spreads rooms across servers. Netify's [`ShardLink`](/scaling/sharding) links your own processes. Anything wider is up to you.
 
-For games, a binary format keeps every message smaller. The [codecs guide](/guide/codecs) has MessagePack, Protobuf and hand-written binary options.
+A binary format keeps game messages smaller. The [codecs guide](/guide/codecs) has MessagePack, Protobuf and hand-written binary options.
 
 ## Next
 

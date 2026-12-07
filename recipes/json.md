@@ -5,7 +5,7 @@ description: 'Frame JSON over TCP with a length prefix, decode it into typed mes
 
 # Send JSON messages
 
-The server below reads each client message as a typed JSON object and answers with JSON. A client that sends something invalid gets an error message back.
+This server reads typed JSON messages, answers with JSON and sends an error back for invalid input.
 
 ## The server
 
@@ -202,31 +202,31 @@ await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-Each message on the wire is a four byte length followed by that many bytes of UTF-8 JSON. Coming in, the framer cuts out one message, `StringDecoder` turns it into text and `JsonDecoder` parses and checks it. Replies go back through the same steps in reverse (`JsonEncoder` stringifies, `StringEncoder` makes bytes and the prepender adds the length).
+Each message is a four byte length followed by UTF-8 JSON. Coming in, the framer cuts out a message, `StringDecoder` makes it text and `JsonDecoder` parses and checks it. Replies go back through the same steps in reverse.
 
 ## Why a length prefix
 
-TCP hands you a stream of bytes with no gaps between messages, so [a framer](/guide/codecs) has to come first. Newline separated JSON works when every sender uses compact `JSON.stringify` output, but one pretty-printed message from a debugging tool splits into a dozen broken lines. A length prefix doesn't care what's inside the message, and it lets the framer refuse a message as soon as it reads the header. If the length is over `maxFrameLength`, the decoder raises `Frame is too large` and closes the connection without buffering the body. A line framer has to keep reading until it finds the newline or hits its limit.
+TCP is a stream and [a framer](/guide/codecs) comes first. Newline separated JSON breaks on a pretty-printed message. A length prefix doesn't care what's inside, and the framer can refuse a message from its header. Over `maxFrameLength`, it raises `Frame is too large` and closes the connection without buffering the body.
 
 Set `maxFrameLength` to the biggest message your clients really send. 16 KiB is plenty for chat and game input.
 
 ## Checking the shape
 
-`JSON.parse` is typed to return `any`, but the value is whatever the client chose to send. Nothing stops a client sending `{"type":"chat","text":42}`. The decoder checks every field before the message goes any further, and handlers after `JsonDecoder` only ever see a `ClientMessage`, and TypeScript narrows it in the `switch` on `type`.
+`JSON.parse` returns `any`, and a client can send `{"type":"chat","text":42}`. The decoder checks every field. Handlers after it only see a `ClientMessage`, narrowed by the `switch` on `type`.
 
-A hand-written check is fine for two message types, but with twenty you'll want a schema library such as Zod or Valibot to keep the types and the checks in one place. Call its parse inside `decode` and throw a `DecoderError` when it fails.
+With many message types, a schema library like Zod or Valibot keeps types and checks in one place. Call its parse inside `decode` and throw a `DecoderError` when it fails.
 
 ## Bad JSON
 
-Both a parse failure and a failed check reach `exceptionCaught` as a `DecoderError`. `MessageToMessageDecoder` doesn't close the connection. It's up to you what happens next:
+A parse failure and a failed check both reach `exceptionCaught` as a `DecoderError`. `MessageToMessageDecoder` doesn't close the connection. You can:
 
-- Reply with an error and carry on, as the sample does. That's friendly while people are building clients against your server.
-- Close the connection. A game client you shipped yourself never sends bad JSON. On a public server, bad input usually means someone poking at it.
+- Reply with an error and carry on, as the sample does.
+- Close the connection. On a public server, bad input usually means someone poking at it.
 
-To close instead, write the error and call `context.close()` straight after. The close is graceful and the error reply still goes out first.
+To close, write the error and call `context.close()` straight after. The error reply still goes out first.
 
 ::: tip
-Errors from the framer are `DecoderError`s too, and the framer closes the connection itself once `exceptionCaught` has run. The error reply in the sample still reaches the client first.
+Framer errors are `DecoderError`s too, and the framer closes the connection itself after `exceptionCaught`. The error reply still reaches the client first.
 :::
 
 ## Trying it
@@ -256,11 +256,11 @@ await Bun.connect({
 })
 ```
 
-It prints `{"type":"welcome","name":"alice"}`. The client skips four bytes and assumes the reply arrived in one piece. That's fine for a quick test, but a real client needs its own framer. A Netify [client](/guide/clients) can use the same pipeline as the server.
+It prints `{"type":"welcome","name":"alice"}`. It assumes the reply arrives in one piece. A real client needs its own framer. A Netify [client](/guide/clients) can use the same pipeline as the server.
 
 ## Over WebSocket
 
-A WebSocket message already arrives whole, so there's no framer and no length prefix. With `WebSocketBootstrap`, each text message reaches your pipeline as a `TextWebSocketFrame`, and a string you write goes back as a text message. Swap the framer and the string codecs for one small decoder that pulls the text out, and keep the JSON classes as they are.
+A WebSocket message arrives whole, so there's no framer or length prefix. With `WebSocketBootstrap`, a text message reaches your pipeline as a `TextWebSocketFrame`, and a string you write goes back as text. Swap the framer and string codecs for one small decoder and keep the JSON classes.
 
 ```ts twoslash
 import { InboundHandlerAdapter } from '@netifyjs/netify'
@@ -320,7 +320,7 @@ await new WebSocketBootstrap()
   .bind({ port: 8080 })
 ```
 
-`maxPayloadLength` does the framer's job of capping message size. A browser can talk to this with `socket.send(JSON.stringify(message))` and `JSON.parse(event.data)`, and binary frames from a client are ignored because nothing in the pipeline accepts them.
+`maxPayloadLength` caps message size. A browser talks to this with `socket.send(JSON.stringify(message))` and `JSON.parse(event.data)`. Binary frames are ignored because nothing in the pipeline accepts them.
 
 ## Next
 

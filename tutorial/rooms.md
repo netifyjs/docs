@@ -5,19 +5,19 @@ description: 'Switch the chat server to JSON messages in length-prefixed frames,
 
 # Logins and rooms
 
-Next, players log in with a name and chat with whoever shares their room. The server also switches from lines of text to JSON messages, where every message carries a `type` and new kinds are easy to add later.
+Players now log in with a name and chat with whoever shares their room. Messages become JSON, each with a `type`.
 
 ## Why lines stop being enough
 
-Lines worked for chat because people type lines. Game messages are data. You could still send one JSON object per line, but the framer would have to look at every byte to find the newline and couldn't tell how big a message was until it turned up. And once you send binary data, any byte can appear in a message, including the newline byte.
+A line framer has to scan every byte for the newline and can't tell a message's size until it ends. Binary data can contain the newline byte too.
 
-A length prefix avoids all of that. Each message starts with 4 bytes that give its size, followed by the message itself:
+With a length prefix, each message starts with 4 bytes that give its size:
 
 ```text
 00 00 00 1d  {"type":"login","name":"ada"}
 ```
 
-The framer reads the first 4 bytes and knows exactly how much more to wait for. It can also turn away an oversized message before buffering any of it.
+The framer knows how much to wait for and can turn away an oversized message before buffering it.
 
 ## The server
 
@@ -309,41 +309,41 @@ The line framer is gone, and two pairs of handlers have joined the string codecs
 | `jsonEncoder` | `JsonEncoder`                  | Turns a `ServerMessage` into a JSON string           |
 | `game`        | `GameHandler`                  | Logins, rooms and chat                               |
 
-Reads go down the table, and writes from `GameHandler` go back up it. An object it writes becomes a JSON string in `jsonEncoder`, bytes in `encoder`, then a length-prefixed frame in `prepender`. Decoders and encoders can sit side by side in one list because each handler only acts on the type it knows and passes everything else along.
+Reads go down the table and writes go back up it. Each handler only acts on the type it knows and passes everything else along.
 
-`maxFrameLength` counts the prefix too, and a frame bigger than 4096 bytes raises an error and closes the connection. Chat messages are small and a low limit costs nothing, but it does stop a client from making the server buffer a huge message.
+`maxFrameLength` counts the prefix too. A frame over 4096 bytes raises an error and closes the connection.
 
 ## Messages
 
-`ClientMessage` and `ServerMessage` list every message that can go each way. They're unions on `type`, and a `switch` on `message.type` tells TypeScript exactly which fields are there.
+`ClientMessage` and `ServerMessage` are unions on `type`, and a `switch` on `message.type` tells TypeScript which fields are there.
 
-`JsonDecoder` and `JsonEncoder` extend `MessageToMessageDecoder` and `MessageToMessageEncoder`, the base classes for handlers that turn one kind of message into another. You fill in `accepts` and the `decode` or `encode` step, and the base class passes everything else along.
+`JsonDecoder` and `JsonEncoder` extend `MessageToMessageDecoder` and `MessageToMessageEncoder`. You fill in `accepts` and the `decode` or `encode` step.
 
-Don't trust what a client sends. `JSON.parse` accepts any JSON at all, and the server only knows how to handle the shapes in `ClientMessage`. `valid` checks the fields before the message goes any further, and by the time it reaches `GameHandler` the types are true. A schema library like Zod or Valibot does the same job if you'd rather not write the checks yourself. If parsing or checking fails, the decoder passes a `DecoderError` to `exceptionCaught`, and the connection closes.
+`JSON.parse` accepts any JSON, so `valid` checks the fields before the message goes further. A schema library like Zod or Valibot can do this instead. If parsing or checking fails, a `DecoderError` goes to `exceptionCaught` and the connection closes.
 
 ## Logging in
 
-Every message except `login` needs a player. `messageReceived` deals with `login` first and refuses anything else from a connection that hasn't logged in.
+`messageReceived` handles `login` first and refuses anything else until the player has logged in.
 
-`refusal` returns the reason a login can't go ahead, or null. Names are 1 to 16 letters, digits or underscores. `World.names` holds every name in use, and a second player asking for one of them gets turned away. A refusal goes back to the client as a `refused` message, and the connection stays open for the player to try another name.
+`refusal` returns the reason a login can't go ahead, or null. Names are 1 to 16 letters, digits or underscores. `World.names` holds every name in use. A refusal goes back as a `refused` message and the connection stays open.
 
 ## Per-player state
 
-Once a player has logged in, the server needs to remember who they are. Every channel has `attributes`, a small map for exactly this. An `AttributeKey<Player>` names an entry and gives it a type, and `attributes.get<Player>(playerKey)` then returns a `Player`, or null before login.
+Every channel has `attributes`, a small typed map. An `AttributeKey<Player>` names an entry, and `attributes.get<Player>(playerKey)` returns a `Player`, or null before login.
 
-A field on `GameHandler` would work too, since each connection has its own handler. The attribute is better here because other code can reach it through the channel. In the next part the room's game loop walks its channels and reads each player's position from there.
+A field on `GameHandler` would work too. The attribute lets other code reach the player through the channel, which the game loop in the next part needs.
 
 ## Rooms
 
-`World` creates the three rooms up front, each with its own `ChannelGroup`. Joining a room takes the player out of their old one, adds their channel to the new room's group and tells everyone in it. The player hears it too, and that's their confirmation. Chat stays inside the room because `Room.send` only writes to that room's group.
+`World` creates three rooms up front, each with its own `ChannelGroup`. Joining takes the player out of their old room, adds them to the new group and tells everyone in it, the player included. `Room.send` only writes to that room's group.
 
 ## Cleaning up
 
-When a connection closes, `channelInactive` takes the player out of their room and frees their name. The room's group drops closed channels without any help, but the name and the "left" message are yours to handle. Forget the name and a player whose connection drops can't log back in with it.
+`channelInactive` takes the player out of their room and frees their name. Forget the name and a player who drops can't log back in with it.
 
 ## Trying it
 
-`nc` can't write the length prefix, so you need a client that speaks the new framing. Netify's `Bootstrap` is the client side of `ServerBootstrap`, and it takes the same codecs. This one prints each message it gets as JSON and sends each line you type as chat.
+`nc` can't write the length prefix. Netify's `Bootstrap` is the client side of `ServerBootstrap` and takes the same codecs. This one prints each message as JSON and sends each line you type as chat.
 
 ::: code-group
 

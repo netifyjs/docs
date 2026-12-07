@@ -5,7 +5,7 @@ description: 'Connect to Netify protocol servers with official SmartFoxServer an
 
 # Clients
 
-Anything built with the package takes connections from your real game client, from a test that logs in and checks a reply, or from a few hundred load-test bots. This table shows what's available for each protocol.
+Servers built with the package take your real game client, tests and load-test bots.
 
 | Protocol           | Official clients            | Client in Netify                       |
 | ------------------ | --------------------------- | -------------------------------------- |
@@ -16,9 +16,9 @@ Anything built with the package takes connections from your real game client, fr
 
 ## Your own protocol
 
-A client runs the server's protocol, built for the client role, on a Netify [`Bootstrap`](/guide/clients). With a `PacketDispatcher` after the codec, replies go to decorated methods in the same way requests do on the server.
+A client runs the server's protocol in the client role on a Netify [`Bootstrap`](/guide/clients). A `PacketDispatcher` after the codec routes replies to decorated methods.
 
-Here's a client for the chat protocol from [Your own protocol](/protocols/custom). Once the connection is up it logs in, then prints every line the server sends.
+This one logs into the chat server from [Your own protocol](/protocols/custom) and prints every line it gets.
 
 ```ts twoslash
 import { PacketCodec, Protocol } from '@netifyjs/protocol'
@@ -78,11 +78,11 @@ const channel = await new Bootstrap()
 channel.writeAndFlush(Chat.of('hello everyone'))
 ```
 
-On a client, `Opened` fires when the connection comes up, before `connect` resolves. You can send from there or from the channel `connect` hands back.
+`Opened` fires before `connect` resolves. You can send from there or from the channel `connect` returns.
 
 ### Waiting for a reply
 
-A test usually sends something and then waits for one particular answer, whatever else arrives in between. A small handler can keep incoming packets and hand out the first one of a given class.
+This handler keeps incoming packets and hands out the first one of a given class.
 
 ```ts twoslash
 import { PacketCodec, Protocol, type PacketType } from '@netifyjs/protocol'
@@ -186,15 +186,13 @@ channel.writeAndFlush(Chat.of('ping'))
 const echo = await inbox.next<Chat>(Chat)
 ```
 
-In a real test you'd also want a timeout, and anything still waiting should fail if the connection closes. The [version in the main guide](/guide/clients#waiting-for-a-reply) does both.
+The [version in the main guide](/guide/clients#waiting-for-a-reply) adds a timeout and fails waiters when the connection closes.
 
 ## SmartFoxServer Pro
 
 ### Official clients
 
-The official SmartFoxServer Pro Java API 1.5.8 and C# API 1.2.6 have both been tested against Netify, over sockets and over BlueBox. The tests went through logins, rooms, game seats, chat, room and user variables, buddy lists and all three kinds of extension message.
-
-Set the client up as you would for SmartFoxServer Pro:
+The Java API 1.5.8 and C# API 1.2.6 have been tested over sockets and BlueBox.
 
 | Client setting        | Value                                                     |
 | --------------------- | --------------------------------------------------------- |
@@ -203,11 +201,11 @@ Set the client up as you would for SmartFoxServer Pro:
 | Zone                  | A key from the object you give `Zones.of`                 |
 | BlueBox host and port | The HTTP listener running `WebHandler`, if you have one   |
 
-Pro has no WebSocket transport. A client that can't open a raw socket (behind a strict HTTP proxy, for example) falls back to BlueBox, which polls over HTTP at `/BlueBox/HttpBox.do`. You'll need a [BlueBox listener](/protocols/smartfox-pro#bluebox) on the server for that.
+Pro has no WebSocket. A client that can't open a socket falls back to BlueBox, polling `/BlueBox/HttpBox.do`. That needs a [BlueBox listener](/protocols/smartfox-pro#bluebox).
 
 ### A bot in Netify
 
-`SmartFoxPro.client()` builds the protocol for the client side. It reads what the server sends and writes what a client sends, and with it a Netify `Bootstrap` can log in and play like a real client in tests and load tests. This bot joins the first free room, sends a move as a delimited string and a score as JSON, and prints whatever comes back.
+`SmartFoxPro.client()` is the client side of the protocol. This bot joins the first free room, sends a move as a delimited string and a score as JSON, and prints the replies.
 
 ```ts twoslash
 import { Bootstrap, type Channel } from '@netifyjs/netify'
@@ -280,17 +278,17 @@ for (const name of ['ada', 'bob']) {
 }
 ```
 
-Against the server from the [SmartFoxServer Pro](/protocols/smartfox-pro#a-server) guide, each bot prints the moves of everyone in its room, then its own score. All the bots share one protocol object. They each get their own dispatcher, though, since the `Bot` instance holds the bot's name.
+Against the [SmartFoxServer Pro](/protocols/smartfox-pro#a-server) server, each bot prints its room's moves, then its own score. The bots share one protocol but each has its own dispatcher, since `Bot` holds the name.
 
-The first argument of `RawRequest.of` and `JsonRequest.of` is the extension name, which your server doesn't check. The second is the command your `@raw` or `@json` method listens for. To log in with a password, pass it as the third argument of `LoginRequest.of`, and the server checks it with `attempt.matches`.
+In `RawRequest.of` and `JsonRequest.of`, the first argument is the extension name, which the server doesn't check. The second is the command your `@raw` or `@json` method listens for. A password goes third in `LoginRequest.of`, and the server checks it with `attempt.matches`.
 
 ## SmartFoxServer 2X
 
 ### Official clients
 
-The official SmartFoxServer 2X Java API 1.8.4, C# API 1.8.5 (the one Unity uses) and JavaScript API have been tested against Netify. Between them they cover TCP, UDP, WebSocket, BlueBox and encrypted sessions.
+The Java API 1.8.4, C# API 1.8.5 (used by Unity) and JavaScript API have been tested over TCP, UDP, WebSocket, BlueBox and encrypted sessions.
 
-Socket clients take their settings from a `ConfigData` object or a config file:
+Socket clients take these from `ConfigData` or a config file:
 
 | Client setting           | Value                                                       |
 | ------------------------ | ----------------------------------------------------------- |
@@ -299,7 +297,7 @@ Socket clients take their settings from a `ConfigData` object or a config file:
 | `UdpHost`, `UdpPort`     | The datagram listener running `UdpGateway`, if you have one |
 | `HttpPort`, `UseBlueBox` | The HTTP listener running `WebHandler`, for BlueBox         |
 
-The JavaScript client (`sfs2x-api` on npm, and the one browsers use) only speaks WebSocket. Give it the zone and the host and port of the HTTP listener running `WebSocketBridge`. Set `useSSL` if that listener uses TLS.
+The JavaScript client, `sfs2x-api`, only speaks WebSocket. Point it at the listener running `WebSocketBridge`, with `useSSL` for TLS.
 
 ```js
 import * as SFS2X from 'sfs2x-api'
@@ -314,11 +312,11 @@ const sfs = new SFS2X.SmartFox({
 sfs.connect()
 ```
 
-The client opens `/BlueBox/websocket` on that port, which is where `WebSocketBridge.path` points. For the server side, see [WebSocket and BlueBox](/protocols/smartfox-2x#websocket-and-bluebox).
+It opens `/BlueBox/websocket`, which is `WebSocketBridge.path`. The server side is in [WebSocket and BlueBox](/protocols/smartfox-2x#websocket-and-bluebox).
 
 ### A bot in Netify
 
-`SmartFox2X.client()` is the client side of the 2X protocol. A 2X client starts with a handshake and hashes the password with the token in the server's answer, which is why the login waits for it.
+`SmartFox2X.client()` is the client side of 2X. The login waits for the handshake, since the password is hashed with its token.
 
 ```ts twoslash
 import { Bootstrap, type Channel } from '@netifyjs/netify'
@@ -397,15 +395,15 @@ for (const name of ['ada', 'bob']) {
 }
 ```
 
-Run against the server in the [SmartFoxServer 2X](/protocols/smartfox-2x#a-server) guide, each bot prints `score 10`. If a handler throws, the error goes to `exceptionCaught` and a test can pick it up there.
+Against the [SmartFoxServer 2X](/protocols/smartfox-2x#a-server) server, each bot prints `score 10`. A handler that throws reaches `exceptionCaught`.
 
-`LoginRequest.of(zone, name)` logs in without a password (as a guest if the name is empty). The bot only does TCP. Test UDP, BlueBox and encrypted sessions with an official client.
+`LoginRequest.of(zone, name)` logs in without a password, as a guest if the name is empty. The bot only does TCP. Test UDP, BlueBox and encryption with an official client.
 
 ## Photon
 
 ### PhotonClient
 
-`PhotonClient` is a Photon client written on Netify, mainly for tests and bots. Like a Photon SDK it logs in at the Name Server, moves to the Master for lobbies and matchmaking, then goes on to whichever Game Server holds the room it asked for.
+`PhotonClient` is a Netify Photon client for tests and bots. It goes from the Name Server to the Master to the Game Server holding its room.
 
 ```ts twoslash
 import {
@@ -460,9 +458,9 @@ await bob.disconnect()
 await ada.disconnect()
 ```
 
-`connect` resolves once the client is logged in at the Master. `createRoom`, `joinRoom` and `joinRandomRoom` then go through the Master to the right Game Server and resolve when the client is inside. Your own join raises a `JoinEvent` too, and the loop skips the one with Ada's actor number for that reason.
+`connect` resolves once the client is logged in at the Master. `createRoom`, `joinRoom` and `joinRandomRoom` resolve once it's in the room. Your own join raises a `JoinEvent` too, which is why the loop skips Ada's.
 
-`client.next(type)` waits for the next packet of a class from the server the client is on. Packets nobody has asked for yet are kept, and a test can wait for things in any order.
+`client.next(type)` waits for the next packet of a class. Unclaimed packets are kept, and you can wait in any order.
 
 ### Options
 
@@ -499,17 +497,17 @@ await ada.disconnect()
 | `reconnect()`                  | Goes back to the Master on the token the client holds          |
 | `disconnect()`                 | Says goodbye to the current server                             |
 
-The third argument to `raise` is a `ReceiverGroup`: `OTHERS`, `ALL` or `MASTER_CLIENT`. What other players do reaches you as packets you can wait for, like `JoinEvent`, `LeaveEvent`, `PropertiesChangedEvent` and `CustomEvent`.
+`raise` takes a `ReceiverGroup`: `OTHERS`, `ALL` or `MASTER_CLIENT`. Other players' actions arrive as packets like `JoinEvent`, `LeaveEvent`, `PropertiesChangedEvent` and `CustomEvent`.
 
-If the server turns a request down, the promise rejects with an `OperationFailure` carrying Photon's `returnCode` and the server's `debugMessage`. A wrong password at login rejects `connect` with the message `Password is wrong`, for example.
+A refused request rejects with an `OperationFailure` carrying `returnCode` and `debugMessage`. A wrong password rejects `connect` with `Password is wrong`.
 
-`client.send(packet)` sends any operation to the current server, for whatever the methods don't cover. A WebRPC call is `client.send(WebRpcRequest.of('score', PhotonValue.int(5)))` followed by `await client.next<WebRpcResponse>(WebRpcResponse)`.
+`client.send(packet)` sends any other operation. A WebRPC call is `client.send(WebRpcRequest.of('score', PhotonValue.int(5)))` then `await client.next<WebRpcResponse>(WebRpcResponse)`.
 
 ### Official SDKs
 
-The server has been tested with the official JavaScript SDK 4.4.0 over WebSocket and secure WebSocket, and with the C# Realtime library 4.1.8 over UDP, TCP and both kinds of WebSocket. PUN 2 sits on top of Realtime and connects the same way. Fusion and Quantum won't work, because they need server plugins this package doesn't have.
+Tested with the JavaScript SDK 4.4.0 over both WebSockets, and C# Realtime 4.1.8 over UDP, TCP and both WebSockets. PUN 2 connects the same way as Realtime. Fusion and Quantum need server plugins and won't work.
 
-In Realtime and PUN, the connection settings live in `AppSettings`, which PUN shows as Photon Server Settings in the Unity editor:
+Realtime and PUN keep these in `AppSettings`, shown as Photon Server Settings in Unity:
 
 | Setting         | Value                                                  |
 | --------------- | ------------------------------------------------------ |
@@ -521,11 +519,11 @@ In Realtime and PUN, the connection settings live in `AppSettings`, which PUN sh
 | `AppVersion`    | Your game version                                      |
 | `FixedRegion`   | The server's region, `eu` unless you set `name.region` |
 
-The JavaScript SDK wants the Name Server as a WebSocket address. Before it connects, call `setNameServerAddress` with `ws://your-host:9093` (or `wss://your-host:19093` for secure WebSocket), and connect to the same region. Browsers connect by host name, so the server needs `hostname` set as described under [Ports](/protocols/photon#ports).
+The JavaScript SDK needs `setNameServerAddress` with `ws://your-host:9093` or `wss://your-host:19093` before it connects, and the same region. Browsers connect by host name, so set `hostname` as in [Ports](/protocols/photon#ports).
 
 ## Load testing
 
-The Netify clients above are cheap, and one Bun process can run hundreds of them. Most of a load test is a loop that starts bots at a steady pace and measures something.
+One Bun process can run hundreds of these clients.
 
 ```ts twoslash
 import {
@@ -574,13 +572,13 @@ for (const bot of bots) {
 }
 ```
 
-The third argument to `joinRoom` is the join mode. With `CREATE_IF_NOT_EXISTS` the first bot to arrive makes the room. Each bot then raises one event to its whole room and waits until it's heard from all ten bots in it.
+With `CREATE_IF_NOT_EXISTS` as the join mode, the first bot makes the room. Each bot raises one event and waits to hear from all ten.
 
 ::: tip
-If you can, run the bots on a different machine from the server. On the same machine they compete with it for CPU and make it look slower than it is.
+Run the bots on a different machine. On the same one they compete with the server for CPU.
 :::
 
-Start bots gradually. A few hundred logins at once only measures the login path. Every bot holds a socket, which makes `ulimit -n` worth checking on both machines. For UDP, [raise the server's receive buffer](/protocols/photon#udp) or dropped datagrams will show up as latency.
+Start bots gradually, or you only measure logins. Check `ulimit -n` on both machines. For UDP, [raise the server's receive buffer](/protocols/photon#udp) or drops show up as latency.
 
 ## Next
 

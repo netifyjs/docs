@@ -5,22 +5,22 @@ description: 'Run SmartFox, Photon and your own protocols on every core with Clu
 
 # Across cores
 
-A SmartFox, Photon or custom protocol server can run on every core of a machine, or across several machines, and your game code stays the same. The ready-made protocols work with any of Netify's layouts:
+SmartFox, Photon and custom protocol servers run on every core or across machines with the same game code. They work with any of Netify's layouts:
 
 - a [`Cluster`](/scaling/clustering) of processes sharing a port
 - [shards](/scaling/sharding), each with a port of its own
 - a [`Gateway`](/scaling/games#gateways) that publishes room broadcasts once
 - [`WorkerGroup`](/scaling/workers#workergroup) threads, and a [`WorkerPool`](/scaling/workers#workerpool) for slow jobs
 
-Whichever you pick, the protocol gets a `ShardLink` to talk between workers. The layer underneath lives in `@netifyjs/protocol/scale`, and a protocol you wrote can use it as well.
+Workers talk over a `ShardLink`. The layer underneath is `@netifyjs/protocol/scale`, and your own protocol can use it too.
 
 ## What happens to a session
 
-Everyone in a zone shares its state: the rooms, their variables, who's online. Split that across workers and every change would need a lock or a copy. Each zone lives on one worker, and that worker runs all of its logic.
+Each zone lives on one worker, which runs all its logic.
 
-A client still connects to whichever worker the kernel hands it to. If it logs into a zone that lives somewhere else, its session moves there. The socket stays where it landed and that worker passes bytes back and forth over the link. Your handlers run on the zone's worker and see an ordinary `Session`, and the code is the same as on one process.
+A client connects to whichever worker the kernel picks. If its zone lives elsewhere, its session moves there. The socket stays put and its worker relays bytes over the link. Your handlers see an ordinary `Session`.
 
-A broadcast to a room is encoded once. Each worker holding some of the room's sockets gets one copy and writes it to them.
+A room broadcast is encoded once. Each worker holding some of the room's sockets gets one copy.
 
 ## SmartFox under a cluster
 
@@ -100,9 +100,9 @@ Cluster.ready()
 
 :::
 
-Every worker gets the same config and works out from the zone names which zones are its own, and they all agree. `Zones.of` needs `setup` because a session that moves to a worker gets its pipeline there built with it.
+Every worker gets the same config and works out its own zones from their names. `Zones.of` needs `setup` to build moved sessions.
 
-SmartFoxServer 2X takes the same options. BlueBox polls and datagrams can land on any worker too, and `BlueBox.of` and `UdpGateway` need the `link` as well:
+2X takes the same options. `BlueBox.of` and `UdpGateway` need the `link` too:
 
 ```ts twoslash
 import { type Channel, type ShardLink } from '@netifyjs/netify'
@@ -124,21 +124,21 @@ const bluebox = BlueBox.of({ setup, link })
 const udp = new UdpGateway(smartfox, zones, { link })
 ```
 
-Bun can't share a UDP port between processes. Bind the datagram port on one worker and it passes each datagram on to the worker that owns the user.
+Bun can't share a UDP port between processes. Bind it on one worker and it passes datagrams to the user's worker.
 
 ## Photon under a cluster
 
-Photon takes the link as `scaling.link` on `PhotonServer.of`. Each application's lobbies and each room live on one worker, and sessions move to them the same way. The options are listed in the [Photon guide](/protocols/photon#across-cores).
+Photon takes it as `scaling.link` on `PhotonServer.of`. Each application's lobbies and each room live on one worker. The options are in the [Photon guide](/protocols/photon#across-cores).
 
 ## Forgetting the link
 
-A cluster worker that builds `Zones` without a `link` throws `Link is missing`. With no link, every worker would run its own copy of each zone, and two friends who joined the same room on different workers wouldn't see each other.
+A cluster worker that builds `Zones` without a `link` throws `Link is missing`. Without one, each worker would run its own copy of every zone.
 
-If you really want separate copies, pass `link: null`.
+For separate copies, pass `link: null`.
 
 ## Shards on their own ports
 
-Under a plain cluster the kernel picks the worker for each connection. If you'd like each client to go straight to the worker that owns its zone, give every worker its own port with a [`ShardMap`](/scaling/sharding#finding-a-zone-s-shard) and pass it as `placement`.
+To send clients straight to their zone's worker, give each worker its own port with a [`ShardMap`](/scaling/sharding#finding-a-zone-s-shard) and pass it as `placement`.
 
 ```ts twoslash
 import {
@@ -167,15 +167,15 @@ await new ServerBootstrap()
   .bind({ port: shards.portOf(link.id) })
 ```
 
-A client that connects to the right port never crosses the link. The wrong port still works, and its session moves as it would on a shared port.
+The right port never crosses the link. The wrong port still works, with the session moving.
 
-In the echo benchmark with eight zones on 4 workers, SmartFoxServer Pro delivers 4.4M messages a second this way against 3.7M on a shared port, and 2X goes from 2.7M to 3.1M. That's within a few percent of 4 processes with no link at all.
+With eight zones on 4 workers, the echo benchmark goes from 3.7M to 4.4M messages a second for Pro and 2.7M to 3.1M for 2X.
 
 To place zones by hand, give `placement` a function from zone name to shard number.
 
 ## Gateways
 
-With a [`Gateway`](/scaling/games#gateways), room broadcasts go out through topics. The zone's worker publishes the bytes once and every worker writes them to its own sockets in one go.
+With a [`Gateway`](/scaling/games#gateways), the zone's worker publishes room broadcasts once to a topic.
 
 ```ts twoslash
 import { Gateway, type Channel, type ShardLink } from '@netifyjs/netify'
@@ -199,7 +199,7 @@ Close it in `Cluster.onStop`, after the zones.
 
 ## Slow work
 
-A password hash or a blocking database call stalls every user in the zone while it runs. Put it in a [`WorkerPool`](/scaling/workers#workerpool) and await it from the authenticator. The zone gets on with other users in the meantime.
+A password hash or blocking call stalls the whole zone. Put it in a [`WorkerPool`](/scaling/workers#workerpool) and await it from the authenticator.
 
 ```ts twoslash
 import { WorkerPool } from '@netifyjs/netify'
@@ -220,7 +220,7 @@ const authenticator = async (attempt: LoginAttempt): Promise<LoginVerdict> =>
 
 ## What it costs
 
-A room's logic always runs on one core, and a session connected to another worker pays for a hop over the link. But the other workers take the socket writes off that core, and several busy zones spread across all of them. The table shows SmartFoxServer 2X chat deliveries a second on the benchmark machine, with 20 users a room and each client keeping 16 messages in flight.
+A room runs on one core, and sessions on other workers pay a hop over the link. Other workers take the socket writes, and busy zones spread out. SmartFoxServer 2X chat deliveries a second, 20 users a room, 16 messages in flight:
 
 | Layout                 | One room     | Four zones |
 | ---------------------- | ------------ | ---------- |
@@ -228,11 +228,11 @@ A room's logic always runs on one core, and a session connected to another worke
 | 4 workers              | 4.7M to 5.8M | 9.5M       |
 | 4 workers with gateway | 5.1M to 5.8M | 10.2M      |
 
-Keep a game with one zone on one process until that process is the bottleneck. With several busy zones, a cluster helps straight away.
+Keep a one-zone game on one process until it's the bottleneck. Several busy zones gain from a cluster straight away.
 
 ## Your own protocol
 
-The ready-made protocols are built on `Mesh`. It needs the link and a `Portable`, which handles the parts of a move only your protocol knows how to do.
+The ready-made protocols are built on `Mesh`. It needs the link and a `Portable` for the protocol-specific parts of a move.
 
 | `Portable` member  | What it does                                                   |
 | ------------------ | -------------------------------------------------------------- |
@@ -242,7 +242,7 @@ The ready-made protocols are built on `Mesh`. It needs the link and a `Portable`
 | `reach(channel)`   | Says how a session takes a broadcast                           |
 | `encode(packet)`   | A packet as bytes every session can share, or null             |
 
-`reach` says how a session takes a broadcast:
+`reach` takes one of these:
 
 | `reach`      | What the session gets                                                         |
 | ------------ | ----------------------------------------------------------------------------- |
@@ -348,13 +348,13 @@ const mesh = Mesh.of<string>({
 })
 ```
 
-`topic` goes in front of every link topic the mesh uses and keeps two protocols on one link apart. `Layout.check` is the `Link is missing` check from earlier.
+`topic` prefixes the mesh's link topics, keeping protocols on one link apart. `Layout.check` is the `Link is missing` check.
 
 ### Moving a session
 
-A scope is whatever your protocol calls a zone or a room. When a packet asks to enter one, call `move` with the packet's bytes. If this worker owns the scope it resolves to false and you handle the packet here. If not, the session moves and the owner handles the same packet. When the scope is halfway through moving between workers, `move` waits for it to land first.
+A scope is your protocol's zone or room. When a packet enters one, call `move` with the packet's bytes. It resolves to false if this worker owns the scope. Otherwise the session moves and the owner handles the packet. A scope that's mid-move is waited for.
 
-`PacketDispatcher` holds a session's later packets back while an async handler runs, which keeps them in order behind the move. If you call `move` from a handler of your own, call `channel.pauseReads()` before it and `channel.resumeReads()` once you're done.
+`PacketDispatcher` keeps later packets in order behind the move. From your own handler, call `channel.pauseReads()` before `move` and `channel.resumeReads()` after.
 
 ```ts twoslash
 import { type Session, on } from '@netifyjs/protocol'
@@ -384,23 +384,23 @@ class Rooms {
 }
 ```
 
-To find where a scope lives without moving anything, use `mesh.owns(scope)` or `mesh.ownerOf(scope)`. `ownerOf` is null while the scope is moving, and `mesh.settled(scope)` waits up to 5 seconds for it to land. `mesh.frontOf(channel)` is the worker a session's client is connected to.
+`mesh.owns(scope)` and `mesh.ownerOf(scope)` find a scope without moving. `ownerOf` is null mid-move, and `mesh.settled(scope)` waits up to 5 seconds. `mesh.frontOf(channel)` is the worker the client is connected to.
 
 ### What a moved session looks like
 
-On the worker the client connected to, `move` takes every handler that `retires` picks out of the pipeline and adds a `TunnelRelay` at the end. Handlers left in front (an `IdleStateHandler`, say, or a WebSocket codec) keep working, and the relay passes on to the owner whatever comes through them.
+On the client's worker, `move` removes the handlers `retires` picks and adds a `TunnelRelay`. Handlers left in front, like a WebSocket codec, keep working.
 
-On the owner, the session gets a plain `Channel` built with `setup`. Its transport is a `TunnelTransport`, and its outbound side comes from `TunnelOutbound.factory(sink)`, which hands each frame back towards the client. Your codec writes into it as it would into a socket, `DirectWriter` included. `adopt` runs straight after `setup`, and then the channel reads the bytes you gave `move`.
+On the owner, the session gets a `Channel` built with `setup`, on a `TunnelTransport`. `TunnelOutbound.factory(sink)` sends frames back towards the client, and your codec writes to it like a socket, `DirectWriter` included. `adopt` runs after `setup`, then the channel reads the bytes you gave `move`.
 
-`session.moved` is true on that channel. The dispatcher doesn't fire `Opened` for it, because that happened where the client connected. `Closed` does fire, once the client hangs up or the session ends. Frames for clients on another worker are batched per worker and cross the link at the end of the turn.
+`session.moved` is true there. `Opened` doesn't fire, and `Closed` fires when the session ends. Frames are batched per worker and cross the link at the end of the turn.
 
 ### Broadcasting
 
-`mesh.fanout.spread(channels, packet)` sends a packet to a list of sessions wherever their sockets are, encoded once where `reach` allows. `fanout.join(channel, topic)` and `fanout.leave` add and remove a session on a named topic. If the mesh has a gateway, that's what it publishes to.
+`mesh.fanout.spread(channels, packet)` sends to sessions wherever their sockets are, encoded once where `reach` allows. `fanout.join(channel, topic)` and `fanout.leave` manage named topics, published through the gateway if there is one.
 
 ### Asking other workers
 
-`mesh.courier.answer(name, responder)` answers a question and `courier.ask(shard, name, data)` asks one worker. To find a user who could be on any worker, `courier.seek(name, data)` asks all of them and gives back the first real answer along with the shard it came from.
+`mesh.courier.answer(name, responder)` answers a question and `courier.ask(shard, name, data)` asks one worker. `courier.seek(name, data)` asks them all and returns the first real answer with its shard.
 
 ```ts twoslash
 import { type Mesh } from '@netifyjs/protocol/scale'
@@ -417,29 +417,29 @@ const found = await mesh.courier.seek<string>('who', 'ada')
 
 ### Sending a player to another worker
 
-With a port per worker, you can also tell a client to reconnect to the owner's port and leave its session where it is. `Handoff.of<S>(Courier.of(link, 'chat:handoff'))` holds a player's state on the link while they reconnect. Give it its own courier on a topic nothing else uses.
+With a port per worker, a client can reconnect to the owner's port instead. `Handoff.of<S>(Courier.of(link, 'chat:handoff'))` holds its state meanwhile. Give it a courier on a topic of its own.
 
 - `await handoff.depart(shard, key, state)` stores the state for `shard` and gives the token to hand the client, or null if that worker is down.
 - `await handoff.arrive(key)` on the new worker takes the state back, or null.
 - `handoff.tokenOf(key)` is the token a player was given.
 
-If a player never arrives, their key and state go to the function you passed as the second argument to `Handoff.of`.
+If a player never arrives, the key and state go to the second argument of `Handoff.of`.
 
 Call `await mesh.shutdown()` before the link closes.
 
 ## Adding and removing shards
 
-With [discovery](/scaling/membership), shards can join and leave while the server runs. Scopes then live in [slots](/scaling/membership#slots) that move between shards, and the players inside a scope move with it. Their sockets stay where they are, and the bytes go to the scope's new shard from then on.
+With [discovery](/scaling/membership), shards join and leave while running. Scopes live in [slots](/scaling/membership#slots) that move between shards with their players. Sockets stay put.
 
-The SmartFox and Photon servers already do this. With a dynamic link, SmartFox zones and Photon applications and rooms move on their own. On fixed shards they stay on the shard their name hashes to, as before. Pass `slots` to `Zones.of`, or to Photon's `scaling` config, and they move and balance there too. A fixed placement rule and `slots` can't be used together.
+With a dynamic link, SmartFox zones and Photon applications and rooms move on their own. On fixed shards they stay where their name hashes, unless you pass `slots` to `Zones.of` or Photon's `scaling`. A fixed placement rule and `slots` can't be used together.
 
-A SmartFox 2X zone can only move if everything in its user properties can travel. Plain values, arrays, maps and sets always can. If you keep your own classes in there, list them in the `properties` option with `PropertyType.of` and the zone can pack and rebuild them. A zone holding a class you didn't list stays where it is.
+A 2X zone only moves if its user properties can travel. Plain values, arrays, maps and sets can. List your own classes in `properties` with `PropertyType.of`. A zone holding an unlisted class stays put.
 
-Before you stop a shard, call `await zones.drain()`, or `await server.drain()` for Photon. It waits up to 30 seconds by default, and you can pass your own limit in milliseconds.
+Before stopping a shard, call `await zones.drain()`, or `await server.drain()` for Photon. It waits up to 30 seconds, or a limit in milliseconds you pass.
 
 ### Moving your own scopes
 
-For a protocol of your own, give the mesh a `keeper`. It's a `ScopeKeeper`, which packs a scope's state into bytes and rebuilds it on another shard.
+Give the mesh a `keeper`, a `ScopeKeeper` that packs a scope's state into bytes and rebuilds it on another shard.
 
 ```ts twoslash
 import { type Channel } from '@netifyjs/netify'
@@ -473,23 +473,23 @@ const keeper: ScopeKeeper = {
 }
 ```
 
-`ShardSlots.slotOf(room)` gives a room's slot. `pack` gets the scope's live sessions in a fixed order, and `unpack` gets the same sessions in the same order on the new shard, already set up with your pipeline and `adopt`. Anything a session carries on its own, like a login, travels through `carry` and `adopt` as it does for a moved session.
+`ShardSlots.slotOf(room)` gives a room's slot. `pack` gets the live sessions in a fixed order, and `unpack` gets them in the same order on the new shard, already set up with your pipeline and `adopt`. Per-session state like a login travels through `carry` and `adopt`.
 
-Pass the keeper to `Mesh.of` along with `setup`, and leave `placement` out. A fixed `placement` and a keeper can't be used together.
+Pass the keeper to `Mesh.of` with `setup`. It can't be used with a fixed `placement`.
 
-A keeper has to follow these rules, or items and rooms can end up on two shards.
+Break these rules and items and rooms can end up on two shards:
 
-- `pack` has to cover everything the scope owns. A player shouldn't be able to tell their room moved.
-- `unpack` checks everything before it changes anything, and throws to turn the move down. The scope then carries on where it was.
-- `forget` lets go without telling anyone. The old shard's handlers still see the moved sessions close, and they mustn't announce that anyone left.
-- Once `pack` has run, the scope mustn't change on the old shard. If a handler awaits something, like a password check, look at `mesh.owns(scope)` again before it changes the scope.
-- If a scope is halfway through something, give the keeper an `isBusy(scope, sessions)` that returns true. The move waits and tries again shortly. Sessions with paused reads count as busy already.
+- `pack` covers everything the scope owns.
+- `unpack` checks everything before changing anything, and throws to refuse the move. The scope stays where it was.
+- `forget` lets go silently. The old shard's handlers still see moved sessions close, and mustn't announce anyone left.
+- After `pack`, the scope mustn't change on the old shard. A handler that awaits, like a password check, checks `mesh.owns(scope)` again first.
+- `isBusy(scope, sessions)` returning true makes the move wait and retry. Sessions with paused reads already count as busy.
 
-`mesh.drain()` sends every scope this shard serves to the others. Call it before `mesh.shutdown()` and the scopes carry on elsewhere with their state. Players whose sockets are on the stopping shard still lose their connection, but they log back in to a scope that's still there.
+`mesh.drain()` sends this shard's scopes to the others. Call it before `mesh.shutdown()`. Players with sockets on the stopping shard still drop, but log back in to a scope that's still there.
 
 ## Across machines
 
-Only the link crosses machines. Give `ShardLink.open` its [`peers` and a `secret`](/scaling/sharding#across-machines) and the protocol doesn't need to change.
+Only the link crosses machines. Give `ShardLink.open` its [`peers` and a `secret`](/scaling/sharding#across-machines).
 
 ## Next
 

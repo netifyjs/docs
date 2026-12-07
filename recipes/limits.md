@@ -5,7 +5,7 @@ description: 'Limit how many messages each connection sends, how many connection
 
 # Rate limits
 
-A client that sends a thousand messages a second, opens five hundred connections or announces a 1 GiB message can take the server down for everyone. The server below sets a limit for each: messages per second for each connection, connections per server and per address, and the size of a single message.
+This server limits messages per second for each connection, connections per server and per address, and the size of one message.
 
 ## The server
 
@@ -98,31 +98,29 @@ await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-Add your decoders and game handlers after `limit`, and each one only ever sees messages that made it through all three checks.
+Add your decoders and game handlers after `limit`. They only see messages that passed all three checks.
 
 ## Messages per second
 
-`MessageLimit` is a token bucket. Each connection starts with 40 tokens and earns 20 more every second, up to 40. A message costs one token. A client sending steadily under 20 a second never runs out, and the bucket's size lets it send a burst of 40, like several inputs after a lag spike. A client that keeps sending faster drains the bucket and gets closed.
+`MessageLimit` is a token bucket. Each connection starts with 40 tokens and earns 20 a second, up to 40. A message costs one. A client sending under 20 a second never runs out and can burst 40. A client that keeps sending faster gets closed.
 
-It sits straight after the framer. There it counts whole messages and runs before anything expensive like JSON parsing or a database lookup, and throwing away a flood costs very little.
+It sits straight after the framer, where it counts whole messages before anything expensive runs. Create one per connection inside the setup function.
 
-Each connection needs its own `MessageLimit`, because the tokens belong to one client. Create it inside the setup function, as in the sample.
+If players can trip the limit by accident, drop the message instead and only close after a while over the limit. To limit one kind of message more tightly, like chat, put the same check in its handler with a smaller rate.
 
-Closing is the strict choice. If your players can trip the limit by accident, drop the message and keep the connection, and only close once a client has been over the limit for a while. To limit one kind of message more tightly, like chat, put the same check in that message's handler with a smaller rate.
-
-The handler works the same on a `WebSocketBootstrap` pipeline, where every WebSocket message is already one frame.
+It works the same on a `WebSocketBootstrap` pipeline.
 
 ## Connections
 
-`maxConnections` caps the open connections on the server and `maxConnectionsPerAddress` caps them per IP address. A socket past either limit is closed as soon as it arrives, before your setup function runs.
+`maxConnections` caps open connections on the server and `maxConnectionsPerAddress` caps them per IP address. A socket past either is closed before your setup function runs.
 
-Give the per address limit some room. Everyone behind one home router, office or mobile carrier NAT shares an address, and a limit of 1 locks out the second person in the house. Both limits count per process, and a [cluster](/scaling/clustering) of four workers takes four times as many.
+Give the per address limit some room. Everyone behind one router or carrier NAT shares an address. Both limits count per process, so a [cluster](/scaling/clustering) of four workers takes four times as many.
 
-`WebSocketBootstrap` takes the same two options. Requests past them get a `503` or a `429` before the upgrade.
+`WebSocketBootstrap` takes the same two options and answers with a `503` or a `429` before the upgrade.
 
 ## Message size
 
-`maxFrameLength` is the biggest message the framer accepts, length field included. The framer reads the length first, and if it's over the limit raises `Frame is too large` and closes the connection without waiting for the body. Set it to the largest message your protocol really sends.
+`maxFrameLength` is the biggest message the framer accepts, length field included. Over it, the framer raises `Frame is too large` and closes the connection without waiting for the body.
 
 Each framer has its own version of this setting:
 
@@ -134,7 +132,7 @@ Each framer has its own version of this setting:
 
 ## Traffic shaping
 
-`ChannelTrafficShapingHandler` works on bytes a second, and it slows a client down where `MessageLimit` would close it. When a client sends faster than `readLimit`, the handler pauses reads on its socket until it's back under. Writes over `writeLimit` wait and go out in order. No single wait lasts longer than `maxDelay`, 15 seconds by default.
+`ChannelTrafficShapingHandler` slows a client down by bytes a second. Over `readLimit` it pauses reads on the socket. Writes over `writeLimit` wait and go out in order. No single wait lasts longer than `maxDelay`, 15 seconds by default.
 
 ```ts twoslash
 import {
@@ -153,7 +151,7 @@ await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-It goes first, where reads are still raw bytes. It's good at stopping one client hogging bandwidth (a file upload in the middle of a game, say), but it won't stop a flood of tiny messages. Leave those to `MessageLimit`. Writes made with `channel.send` or `ChannelGroup.broadcast` skip the pipeline and aren't shaped. `GlobalTrafficShapingHandler` shares one limit across every connection it's added to, and [Safety limits](/scaling/safety#rate-limits) has an example with both.
+It goes first, where reads are still raw bytes. It stops one client hogging bandwidth but not a flood of tiny messages, which is `MessageLimit`'s job. Writes made with `channel.send` or `ChannelGroup.broadcast` aren't shaped. `GlobalTrafficShapingHandler` shares one limit across every connection, and [Safety limits](/scaling/safety#rate-limits) has an example with both.
 
 ## Next
 

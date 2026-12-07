@@ -5,7 +5,7 @@ description: 'Group players into rooms with ChannelGroup, send to everyone or ev
 
 # Rooms and broadcasts
 
-A room is a set of players who hear each other, like a chat channel or a match. In the server below, players join and leave rooms and talk to everyone in one or to everyone but themselves. A room is deleted once it's empty.
+Players in this server join and leave rooms and talk to everyone in one. A room is deleted once it's empty.
 
 ## The server
 
@@ -249,17 +249,18 @@ Open two terminals with `nc localhost 7000`, `/join lobby` in both and start typ
 
 ## A group plus your own state
 
-`ChannelGroup` only knows about channels. Anything else a room needs, like player names, scores or whose turn it is, lives next to it in your own class. `Room` keeps the group for sending and a `Map` for names, and both change together in `join` and `leave`.
+`ChannelGroup` only knows about channels. Names, scores and the rest live in your own class. `Room` keeps the group and a `Map` of names, and `join` and `leave` change both.
 
-A closed channel drops out of every `ChannelGroup` automatically, but your own maps don't know it's gone. `RoomHandler` handles that in `channelInactive`, which runs once when the connection ends, whichever side hung up, and takes the player out of their room.
+A closed channel drops out of every `ChannelGroup` by itself, but your maps don't know. `RoomHandler` takes the player out of their room in `channelInactive`, which runs once whoever hung up.
 
 ## Sending to the room
 
-The sample sends two ways, and the difference is where encoding happens.
+| Call                          | Encoding                                              | Used for                                          |
+| ----------------------------- | ----------------------------------------------------- | ------------------------------------------------- |
+| `members.writeAndFlush(text)` | Through each member's pipeline, once each             | Rare messages, or members with different encoders |
+| `members.broadcast(bytes)`    | Yours, once, then the same array goes to every socket | Chat lines and game state                         |
 
-`members.writeAndFlush(text)` sends the message through each member's pipeline, and `StringEncoder` turns the same string into bytes once per player. It's the easy choice for rare messages like joins and leaves, and the only choice when players have different encoders.
-
-`members.broadcast(bytes)` takes bytes you've already encoded and hands the same array to every member's socket, skipping the pipelines. Chat lines and game state go out far more often, so `say` encodes once and broadcasts. The bytes go out exactly as given, newline included. With a length-prefixed protocol you'd add the prefix yourself:
+`broadcast` sends the bytes exactly as given, newline included. With a length-prefixed protocol you'd add the prefix yourself:
 
 ```ts twoslash
 import { ByteBuf, type ChannelGroup } from '@netifyjs/netify'
@@ -275,19 +276,19 @@ const frame = ByteBuf.allocate(4 + body.length)
 members.broadcast(frame)
 ```
 
-Both take a matcher as the second argument. `ChannelGroup.except(channel)` leaves the sender out, and any function from `Channel` to `boolean` works, like one that picks only the players on one team. Leave it out to reach everyone. `broadcast` also returns how many members it reached.
+Both take a matcher as the second argument. `ChannelGroup.except(channel)` leaves the sender out, and any function from `Channel` to `boolean` works. Leave it out to reach everyone. `broadcast` returns how many members it reached.
 
-Don't change an array after broadcasting it. Every member holds a reference to it until its socket has taken the bytes.
+Don't change an array after broadcasting it. Every member holds a reference until its socket takes the bytes.
 
 ## Empty rooms
 
-`Lobby.leave` deletes a room once its last player leaves, which keeps the map from filling with dead rooms. It checks the size of the room's own `Map`. The group drops a closed channel a moment after `channelInactive`, and until then its `size` can still count the player who's leaving.
+`Lobby.leave` deletes a room once its last player leaves. It checks the room's own `Map`, because the group's `size` can still count the leaving player until a moment after `channelInactive`.
 
-If a room has a game loop or a timer, stop it in the same place you delete the room.
+Stop a room's game loop or timers in the same place.
 
 ## Over WebSocket
 
-The native `WebSocketBootstrap` has rooms built in as Bun topics. A channel joins with `subscribe`, and one `publish` reaches every subscriber with Bun doing the fan-out natively.
+`WebSocketBootstrap` has rooms built in as Bun topics. A channel joins with `subscribe`, and one `publish` reaches every subscriber.
 
 ```ts twoslash
 import {
@@ -347,9 +348,9 @@ await new WebSocketBootstrap()
   .bind({ port: 8080 })
 ```
 
-`channel.publish` skips the sender and `server.publish` reaches everyone on the topic. There's nothing to create or delete, and closed channels leave their topics without any help. You only clean up your own state, like the player names.
+`channel.publish` skips the sender and `server.publish` reaches everyone on the topic. There's nothing to create or delete, and closed channels leave their topics by themselves. You only clean up your own state.
 
-Published messages skip the pipelines on both sides and your encoders never run, so publish a string or bytes you've encoded already. Topics are covered in more detail under [WebSocket](/transports/websocket#rooms).
+Published messages skip the pipelines and your encoders, so publish a string or bytes you've already encoded. There's more under [WebSocket](/transports/websocket#rooms).
 
 ## Next
 

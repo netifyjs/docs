@@ -5,15 +5,13 @@ description: 'Add a Netify WebSocket server next to the TCP one, reuse the same 
 
 # A browser client
 
-Browsers can't open TCP sockets, so a web page has no way to reach the server from the last part. This part adds a WebSocket server next to the TCP one, running the same game handler, plus a single HTML page that logs in, steers with the arrow keys and draws everyone in the room.
+Browsers can't open TCP sockets. This part adds a WebSocket server running the same game handler, and an HTML page that logs in, steers with the arrow keys and draws the room.
 
 ## WebSocket next to TCP
 
-A WebSocket connection starts as an HTTP request that asks to switch protocols. After that, both sides send whole messages, and WebSocket marks where each one ends. A browser can open one with `new WebSocket(url)`.
+`WebSocketBootstrap` runs on `Bun.serve`, and Bun handles the upgrade, framing and pings. Your pipeline gets one frame per message, a `TextWebSocketFrame` for text. There's no framer or length prefix. A small decoder turns text frames into strings for the JSON handlers.
 
-Netify's `WebSocketBootstrap` runs on `Bun.serve`, and Bun deals with the upgrade, the framing and pings. Your pipeline gets one frame object per message, a `TextWebSocketFrame` for text. Since WebSocket already keeps messages apart, there's no framer and no length prefix. A small decoder that turns text frames into strings is enough to reach the JSON handlers you already have.
-
-Both servers share one `World`, and a player in a browser can stand in the same room as a player on TCP.
+Both servers share one `World`. Browser and TCP players can stand in the same room.
 
 ## The server
 
@@ -433,17 +431,17 @@ console.log(`Open ${page.url.href} in a browser`)
 
 ## What changed
 
-`TextFrameDecoder` turns each `TextWebSocketFrame` into a string with `text()`. From there `JsonDecoder` takes over as it does on TCP.
+`TextFrameDecoder` turns each `TextWebSocketFrame` into a string with `text()`, and `JsonDecoder` takes over from there.
 
-`play` adds the handlers both servers share. The TCP server adds its framer and string codecs before calling it, while the WebSocket server only adds `TextFrameDecoder`. `GameHandler` hasn't changed at all.
+`play` adds the handlers both servers share. The TCP server adds its framer and string codecs first, and the WebSocket server only adds `TextFrameDecoder`. `GameHandler` hasn't changed.
 
-Writes need no new code either. `JsonEncoder` turns a `ServerMessage` into a string and a WebSocket channel sends a string as a text message, and that's all `Room.send` and the replies need to reach a browser.
+Writes need no new code. A WebSocket channel sends a string from `JsonEncoder` as a text message.
 
-`path` makes the server answer upgrades on `/play` only, and `maxPayloadLength` caps the size of a message from the browser, much as `maxFrameLength` does on TCP.
+`path` answers upgrades on `/play` only, and `maxPayloadLength` caps message size like `maxFrameLength` on TCP.
 
-The tick is the one place that knows about the two kinds of player. `broadcast` sends bytes exactly as you give them, and the two sides want different bytes. TCP players need the 4-byte length in front, but WebSocket frames each message itself and its players don't. The tick still encodes the state once, then sends the prefixed copy to TCP channels and the plain bytes to WebSocket channels, picked by two matchers. Bytes sent to a WebSocket channel go out as a binary message, which the page turns back into text.
+The tick is the one place that knows about both kinds of player. It encodes the state once, then sends the length-prefixed copy to TCP channels and the plain bytes to WebSocket channels, picked by two matchers. Bytes sent to a WebSocket channel go out as a binary message.
 
-`Bun.serve` at the bottom serves `client.html` on port 3000. The game itself uses ports 9000 and 8080.
+`Bun.serve` at the bottom serves `client.html` on port 3000. The game uses ports 9000 and 8080.
 
 ## The page
 
@@ -583,9 +581,9 @@ Save this as `client.html` next to `server.ts`.
 
 :::
 
-The form opens the socket, then sends `login` and `join` once it's open. `binaryType = 'arraybuffer'` makes binary messages arrive as an `ArrayBuffer`, and `TextDecoder` turns those back into text. Replies and chat come in as text already.
+The form opens the socket and sends `login` and `join`. `binaryType = 'arraybuffer'` makes binary messages arrive as an `ArrayBuffer` for `TextDecoder`. Replies and chat arrive as text.
 
-Arrow keys go into the `held` set, and `steer` adds up their directions and sends a `move`. Holding a key down fires `keydown` over and over, and the `held.has` check stops each repeat from sending another `move`. The page doesn't move anything itself. It draws whatever the latest `state` says, with your own dot in red.
+Arrow keys go into the `held` set and `steer` sends a `move`. The `held.has` check stops key repeat from sending more. The page draws whatever the latest `state` says, with your own dot in red.
 
 ## Playing
 
@@ -593,7 +591,7 @@ Arrow keys go into the `held` set, and `steer` adds up their directions and send
 bun server.ts
 ```
 
-Open `http://localhost:3000` in two browser windows and log in with a different name in each. Move in one and the dot moves in both. The TCP client from the last part joins the same lobby with `bun client.ts ada lobby`.
+Open `http://localhost:3000` in two browser windows and log in with a different name in each. Move in one and the dot moves in both. The TCP client joins the same lobby with `bun client.ts ada lobby`.
 
 ## Next
 

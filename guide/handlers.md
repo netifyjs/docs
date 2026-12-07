@@ -5,7 +5,7 @@ description: 'Write Netify handlers that read and write messages, pass events on
 
 # Handlers
 
-Your server's logic lives in handlers, classes that react to what happens on a channel. This one writes back whatever it reads.
+Handlers are classes that react to what happens on a channel. This one writes back whatever it reads.
 
 ::: code-group
 
@@ -34,14 +34,14 @@ export class EchoHandler extends InboundHandlerAdapter<ByteBuf> {
 
 :::
 
-Most handlers extend `InboundHandlerAdapter`, which passes every event on to the next handler and lets you override the ones you care about. Two other base classes are worth knowing (the [reference](/reference/api#handlers) has the full list):
+`InboundHandlerAdapter` passes every event on, and you override the ones you need. The [reference](/reference/api#handlers) lists the rest:
 
-- `OutboundHandlerAdapter` lets you change or watch what goes out.
-- `DuplexHandlerAdapter` works in both directions, which is what a codec needs.
+- `OutboundHandlerAdapter` changes or watches what goes out.
+- `DuplexHandlerAdapter` works both ways, as a codec does.
 
-`context` is the handler's place in the [pipeline](/guide/pipeline). Writing, closing and passing events on all go through it, and `context.channel` is the connection itself.
+`context` is the handler's place in the [pipeline](/guide/pipeline). You write, close and pass events on through it, and `context.channel` is the connection.
 
-Handler methods run synchronously. `writeAndFlush` returns nothing, and the reply leaves once the read is done, in one write with every other reply to the same chunk of data (more on that under [Writing](/guide/how-it-works#writing)).
+Handler methods run synchronously. `writeAndFlush` returns nothing, and replies to one chunk leave in one write once the read is done. There's more under [Writing](/guide/how-it-works#writing).
 
 ## The callbacks
 
@@ -57,9 +57,9 @@ Every inbound callback is optional.
 | `exceptionCaught`           | When a handler throws or rejects                               |
 | `channelInactive`           | Once, after the socket has closed, if the channel was active   |
 
-On a TCP channel the first handler gets raw `ByteBuf` chunks, which might hold half a message or several. Put a [codec](/guide/codecs) in front and your handler gets whole messages.
+On TCP the first handler gets raw `ByteBuf` chunks that can hold half a message or several. A [codec](/guide/codecs) in front gives you whole messages.
 
-`handlerAdded` and `handlerRemoved` run as a handler goes into and comes out of a pipeline. They're a good place to start and stop timers. Leave `override` off them, since the base classes don't define them.
+`handlerAdded` and `handlerRemoved` run as a handler joins and leaves a pipeline. Leave `override` off them, since the base classes don't define them.
 
 ```ts twoslash
 import { InboundHandlerAdapter, type HandlerContext } from '@netifyjs/netify'
@@ -105,7 +105,7 @@ export class PingHandler extends InboundHandlerAdapter<unknown> {
 
 ## Passing events on
 
-An event stops at your handler unless you pass it on with the matching `fire` method, like `fireChannelRead` for `channelRead`. It doesn't have to be the value you got. Decoders take in bytes and fire messages.
+An event stops at your handler unless you pass it on with the matching `fire` method, like `fireChannelRead`. You can pass on a different value.
 
 ```ts twoslash
 import { InboundHandlerAdapter, type HandlerContext } from '@netifyjs/netify'
@@ -129,11 +129,11 @@ export class TrimHandler extends InboundHandlerAdapter<string> {
 }
 ```
 
-A message nobody takes reaches the end of the pipeline and gets logged at debug level. An error nobody handles gets logged as a warning. Neither closes the channel.
+A message nobody takes is logged at debug level. An error nobody handles is logged as a warning. Neither closes the channel.
 
 ## Typed messages
 
-The type parameter in `InboundHandlerAdapter<string>` is only a promise to the compiler. If an earlier handler passes on a `ByteBuf`, your `channelRead` gets it anyway. For a handler that only makes sense for one type, extend `SimpleInboundHandler` and write a type guard. Messages that pass it go to `messageReceived` and everything else carries on down the pipeline.
+The type in `InboundHandlerAdapter<string>` isn't checked at runtime. If an earlier handler passes on a `ByteBuf`, `channelRead` gets it anyway. `SimpleInboundHandler` takes a type guard. Messages that pass go to `messageReceived` and the rest carry on down the pipeline.
 
 ```ts twoslash
 import { SimpleInboundHandler, type HandlerContext } from '@netifyjs/netify'
@@ -162,11 +162,9 @@ export class ChatHandler extends SimpleInboundHandler<string> {
 }
 ```
 
-Several handlers can each pick their own type of message out of the same stream this way.
-
 ## Async work
 
-Netify doesn't wait for a handler to finish. If `channelRead` returns a promise, the channel only watches it for a rejection to pass to `exceptionCaught`. The next message can arrive while your work is still running, and its reply can overtake yours. When order matters, pause reads before the first `await` and resume them once you're done.
+Netify doesn't wait for a returned promise. It only passes a rejection to `exceptionCaught`. The next message can arrive meanwhile and its reply can overtake yours. When order matters, pause reads before the first `await`.
 
 ```ts twoslash
 import { InboundHandlerAdapter, type HandlerContext } from '@netifyjs/netify'
@@ -198,19 +196,19 @@ export class LookupHandler extends InboundHandlerAdapter<string> {
 }
 ```
 
-Replies now go out in the order the requests came in. Later messages from this client wait in a queue while reads are paused, and no other connection slows down. Pauses are counted, so reads only start again once every `pauseReads` has a matching `resumeReads`. Put the resume in a `finally`. Otherwise a failed lookup leaves the channel paused for good.
+Later messages from this client queue while reads are paused. Other connections carry on. Pauses are counted, so reads resume once every `pauseReads` has its `resumeReads`. Put the resume in a `finally`, or a failed lookup leaves the channel paused for good.
 
-If order doesn't matter, say a chat line saved to a database in the background, leave reads running. Still return the promise so a failure reaches `exceptionCaught`.
+If order doesn't matter, leave reads running. Still return the promise so a failure reaches `exceptionCaught`.
 
-In a [dispatcher](/protocols/custom) from `@netifyjs/protocol` this happens automatically: an `@on` method that returns a promise holds back that client's later packets until it settles.
+In a [dispatcher](/protocols/custom) from `@netifyjs/protocol`, an `@on` method that returns a promise holds back that client's later packets until it settles.
 
-The channel has two promises of its own for async code. `await channel.flushed()` waits until the bytes written so far are on the socket and `await channel.writable()` waits for a slow reader to catch up. Both are described under [Waiting for the socket](/guide/how-it-works#waiting-for-the-socket).
+`await channel.flushed()` waits until the bytes are on the socket and `await channel.writable()` waits for a slow reader. Both are under [Waiting for the socket](/guide/how-it-works#waiting-for-the-socket).
 
 ## Writes and flushes
 
-`context.write` queues a message and `context.flush` marks the queue as ready to send. Neither returns anything. Flushes made during a read go out together when the read is done, while flushes from a timer or another channel wait for the end of the event loop turn. Usually you'll call `writeAndFlush` and get both. A write that's never flushed stays queued.
+`context.write` queues a message and `context.flush` sends the queue. Neither returns anything. Flushes during a read go out when the read is done, and others at the end of the event loop turn. A write that's never flushed stays queued.
 
-If a client stops reading and more than `maxPendingBytes` (4 MiB by default) piles up unsent, the channel raises a `QueueFullError` and closes. When you send a lot, watch `channel.isWritable` or wait on `channel.writable()` to handle [backpressure](/guide/how-it-works#backpressure).
+Past `maxPendingBytes` (4 MiB) unsent, the channel raises a `QueueFullError` and closes. When you send a lot, watch `channel.isWritable` or wait on `channel.writable()` for [backpressure](/guide/how-it-works#backpressure).
 
 An outbound handler overrides `write` and passes the message on with `context.write`.
 
@@ -255,9 +253,9 @@ export class ByteCounter extends OutboundHandlerAdapter<unknown> {
 
 ## Errors
 
-A callback that throws, or a promise from one that rejects, sends the error to `exceptionCaught`. It starts at the handler that threw and moves towards the end of the pipeline until a handler deals with it. Errors from outbound `write`, `flush` and `close` go the same way.
+A throw or a rejected promise goes to `exceptionCaught`, moving towards the end of the pipeline until a handler overrides it. Errors from outbound `write`, `flush` and `close` do too.
 
-End every pipeline with a handler that catches errors. An uncaught one is logged as a warning and the connection stays open, unless it's the other end dropping the connection (`ECONNRESET` or `EPIPE`). Netify logs that at debug level and closes the channel.
+End every pipeline with a handler that catches errors. An uncaught one is logged as a warning and the connection stays open. A peer dropping the connection (`ECONNRESET` or `EPIPE`) is logged at debug level and closes the channel.
 
 ```ts twoslash
 import {
@@ -288,11 +286,11 @@ export class ErrorHandler extends InboundHandlerAdapter<unknown> {
 }
 ```
 
-Two kinds of error close the channel after `exceptionCaught` has run. One is a throw from a byte decoder (any `ByteToMessageDecoder`, every framer included), though message decoders further up leave the connection open. The other is a `QueueFullError` from a reader that fell too far behind.
+Two errors close the channel after `exceptionCaught` runs. One is a throw from a byte decoder, meaning any `ByteToMessageDecoder` including every framer. Message decoders leave the connection open. The other is a `QueueFullError`.
 
 ## User events
 
-Any value a handler sends down the pipeline with `context.fireUserEventTriggered(event)` is a user event. The first one you meet will probably be the `IdleStateEvent` that `IdleStateHandler` fires when a connection goes quiet.
+`context.fireUserEventTriggered(event)` sends any value down the pipeline. `IdleStateHandler` uses it to fire an `IdleStateEvent` when a connection goes quiet.
 
 ```ts twoslash
 import {
@@ -336,13 +334,13 @@ const server = await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-`IdleStateHandler` goes first so it sees every read and write. It keeps firing as long as the channel stays quiet, with `event.first` false on the repeats. Writes only count as activity once they're flushed.
+`IdleStateHandler` goes first to see every read and write. It keeps firing while the channel stays quiet, with `event.first` false on repeats. Writes count as activity once they're flushed.
 
-Your own events work the same way. Fire an instance of a class of yours, like a `LoggedIn` event after a player logs in, and check for it with `instanceof`. Don't forget to pass on anything you don't recognise, or later handlers never see it.
+For your own events, fire an instance of your own class and check it with `instanceof`. Pass on anything you don't recognise, or later handlers never see it.
 
 ## Sharing a handler
 
-A handler created inside the setup function is fresh for each connection, which is what you want when its fields track one connection, like this counter.
+A handler created inside the setup function is fresh for each connection, which is what a counter like this needs.
 
 ```ts twoslash
 import {
@@ -390,11 +388,11 @@ const server = await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-To share one instance, create it outside the setup function and add it to every pipeline. That's safe for handlers with no per-connection state, and sometimes sharing is the whole idea (a handler that owns a room's `ChannelGroup`, say). Netify doesn't mark handlers as shareable. Every decoder keeps state, as does every built-in handler that runs a timer, and each needs its own instance.
+To share one instance, create it outside the setup function. That's safe for handlers with no per-connection state, like one that owns a room's `ChannelGroup`. Netify doesn't mark handlers as shareable. Every decoder and every built-in handler with a timer needs its own instance.
 
 ## Built-in handlers
 
-Netify comes with a few handlers of its own, with their settings in the [options reference](/reference/options#handlers).
+Their settings are in the [options reference](/reference/options#handlers).
 
 | Handler              | What it does                                                        |
 | -------------------- | ------------------------------------------------------------------- |
@@ -403,9 +401,9 @@ Netify comes with a few handlers of its own, with their settings in the [options
 | `LoggingHandler`     | Logs every event that passes it at debug level                      |
 | `OffloadHandler`     | Moves CPU-heavy messages to [worker threads](/scaling/workers)      |
 
-On a public server, add `ReadTimeoutHandler` or `IdleStateHandler` with `addFirst` to drop dead connections. If all you want is to close, `ReadTimeoutHandler` is less code. With `IdleStateHandler` you can send a ping first or decide some other way. Idle time counts from the end of the last read, and each connection needs a new instance.
+On a public server, add `ReadTimeoutHandler` or `IdleStateHandler` with `addFirst` to drop dead connections. `IdleStateHandler` lets you ping first. Idle time counts from the end of the last read, and each connection needs a new instance.
 
-A `LoggingHandler` on each side of a codec is a quick way to compare what goes in with what comes out.
+A `LoggingHandler` on each side of a codec shows what goes in and what comes out.
 
 ## Next
 

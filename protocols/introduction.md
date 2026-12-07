@@ -5,13 +5,13 @@ description: 'Run SmartFoxServer Pro, SmartFoxServer 2X or Photon clients agains
 
 # Protocols
 
-With `@netifyjs/protocol` you can run a game server that existing SmartFoxServer or Photon clients connect to unchanged, or build a protocol of your own from the same parts. If you'd like something running before you read any explanation, go to the [Quick start](/protocols/quickstart).
+`@netifyjs/protocol` runs servers that existing SmartFoxServer and Photon clients connect to unchanged. You can also build your own protocol from the same parts. For something running straight away, go to the [Quick start](/protocols/quickstart).
 
 ## What it's for
 
-Usually you've got a game whose clients are already in players' hands. They speak one particular wire format, and a replacement server has to match it byte for byte. The package does that for three well-known servers. The clients keep working, and the server behind them becomes a Netify pipeline written in TypeScript that you can test and change like any other code.
+Clients already in players' hands need a server that matches their wire format byte for byte. The package does that for three servers, and the server behind them is a Netify pipeline in TypeScript.
 
-You might also be designing a format of your own. The ready-made protocols are built from a handful of classes, and nothing stops you using the same classes for yours.
+The same classes work for a format of your own.
 
 ## Install
 
@@ -19,7 +19,7 @@ You might also be designing a format of your own. The ready-made protocols are b
 bun add @netifyjs/netify @netifyjs/protocol
 ```
 
-Like Netify, it ships as TypeScript source and needs the same [TypeScript settings](/guide/installation#typescript-settings).
+It ships as TypeScript source and needs the same [TypeScript settings](/guide/installation#typescript-settings) as Netify.
 
 ## What's in it
 
@@ -33,7 +33,7 @@ Like Netify, it ships as TypeScript source and needs the same [TypeScript settin
 
 ## How the parts fit
 
-All the protocols in the package are put together the same way. You build one `Protocol` for the whole server, and it knows the wire format. From it, each connection gets a codec: a pipeline handler that turns incoming bytes into packet objects and the packets you send back into bytes. Behind the codec sits a `PacketDispatcher`, which calls the method you wrote for whichever packet arrived.
+One `Protocol` per server knows the wire format. Each connection gets a codec from it, a handler that turns bytes into packets and back. A `PacketDispatcher` behind it calls your method for each packet.
 
 ```ts twoslash
 import { ServerBootstrap, type Channel } from '@netifyjs/netify'
@@ -59,9 +59,9 @@ await new ServerBootstrap()
   .bind({ port: 9339 })
 ```
 
-Because the codec and the dispatcher are ordinary handlers, anything else in Netify fits around them. Put an `IdleStateHandler` in front to catch clients that went quiet, say, or turn on TLS in the bootstrap, or add handlers of your own after the dispatcher.
+Both are ordinary handlers, and anything else in Netify fits around them, like an `IdleStateHandler` or TLS.
 
-Your game code goes in a class. Each method has a decorator naming the packet it handles, and it's called with the player's session and the packet, already typed.
+Each method in your game class has a decorator naming its packet. It gets the player's session and the typed packet.
 
 ```ts twoslash
 import { ServerBootstrap, type Channel } from '@netifyjs/netify'
@@ -87,9 +87,9 @@ class MoveHandler {
 dispatcher.add<MoveHandler>(new MoveHandler())
 ```
 
-`session.send` doesn't wait for the socket. The reply is queued and goes out in one write with everything else from the same read (the [write model](/guide/how-it-works#writing) has the details). If a method has to wait on a database or another service, make it `async`. Later packets from that client are held back until it finishes.
+`session.send` queues the reply, and it goes out with everything else from the same read (see the [write model](/guide/how-it-works#writing)). A method can be `async`. Later packets from that client wait until it finishes.
 
-These are standard decorators. You don't need `experimentalDecorators` or `reflect-metadata`.
+These are standard decorators, with no `experimentalDecorators` or `reflect-metadata`.
 
 ## Next
 

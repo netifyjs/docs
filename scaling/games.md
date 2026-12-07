@@ -5,7 +5,7 @@ description: 'Build a multiplayer game server on Bun with Netify. The tick loop,
 
 # Game servers
 
-Most real-time game servers run the same loop. When a player sends input, like a move or a jump, the server applies it to the world straight away. Separately, a timer fires 20 or 30 times a second, and on each of those ticks the server tells every player what changed in the part of the world they can see. Handling input costs very little, and it's the work in the tick that decides how many players one server can carry.
+Player input is applied to the world as it arrives. A timer fires 20 or 30 times a second, and each tick tells every player what changed near them. The tick decides how many players one server can carry.
 
 The examples follow the `mmo` server in [netifyjs/benchmarks](https://github.com/netifyjs/benchmarks), which runs 5000 players in zones of 50 at 20 ticks a second.
 
@@ -214,23 +214,23 @@ setInterval((): void => {
 }, 50)
 ```
 
-The world is split into zones of up to 50 players, since nobody needs to hear about someone on the far side of the map. Each `Zone` keeps a `ChannelGroup` (a set of channels you can send to in one call) alongside its own set of players. Every 50 ms the timer at the bottom asks each zone to pack all its players into one snapshot, and the zone sends those same bytes to everyone in it.
+Each `Zone` holds up to 50 players and a `ChannelGroup`, a set of channels you can send to in one call. Every 50 ms each zone packs its players into one snapshot and sends the same bytes to everyone in it.
 
-There's a single `GameHandler` shared by every connection's pipeline. It stores each player in their channel's attributes, which is per-connection storage you read and write with an `AttributeKey`. When a connection closes, Netify removes its channel from the `ChannelGroup`. The players set belongs to your code, though, and `channelInactive` has to take the player out of it.
+One `GameHandler` is shared by every pipeline. It keeps each player in their channel's attributes under an `AttributeKey`. Netify removes a closed channel from the `ChannelGroup`, but the players set is yours, so `channelInactive` takes the player out.
 
-Before any input moves a player, `clamp` limits the step to what's allowed. The framer at the front of the pipeline already rejects frames that are too big, but only your game knows how far a player can move in one go. Other checks worth adding are in [Safety limits](/scaling/safety).
+`clamp` limits each step. The framer rejects oversized frames, but only your game knows how far a player can move. More checks are in [Safety limits](/scaling/safety).
 
-`ChannelGroup.broadcast` sends finished bytes straight to each socket and skips the pipeline. No encoders run, and `Zone.broadcast` has to write the `uint16` length prefix itself for the client's framer to find where each snapshot ends. The bytes are queued by reference, so don't change them after you've sent them.
+`ChannelGroup.broadcast` skips the pipeline, so `Zone.broadcast` writes the `uint16` length prefix itself. The bytes are queued by reference. Don't change them after sending.
 
 ## Writes in a tick
 
-Writes don't return anything, and a tick can send to thousands of players without creating a promise for each one. Anything you flush from a timer goes out together at the end of that turn of the event loop, as described in [How it works](/guide/how-it-works#writing).
+Writes return nothing, so a tick to thousands of players creates no promises. Anything flushed from a timer goes out at the end of that event loop turn, as [How it works](/guide/how-it-works#writing) describes.
 
-When the bytes are already encoded there are two shortcuts, both described under [broadcasting](/guide/how-it-works#broadcasting). `channel.send` writes them straight to one socket, and `ChannelGroup.broadcast` sends them to a whole group and returns how many channels it reached. To leave someone out, like the player who sent a chat message, pass a matcher such as `ChannelGroup.except(channel)`.
+For bytes that are already encoded, `channel.send` writes to one socket and `ChannelGroup.broadcast` to a whole group, returning how many channels it reached. Pass a matcher like `ChannelGroup.except(channel)` to leave someone out. Both are under [broadcasting](/guide/how-it-works#broadcasting).
 
-If a write fails, the error goes to `exceptionCaught`. The one you're likely to see is `QueueFullError`, raised when a channel has more than `maxPendingBytes` waiting to go out. Usually that's a player whose connection has died, and Netify closes the channel. Replies you write in `channelRead` go out in one write when the read ends.
+A failed write goes to `exceptionCaught`. The usual one is `QueueFullError`, when a channel has more than `maxPendingBytes` waiting. That's mostly a dead connection, and Netify closes the channel. Replies you write in `channelRead` go out in one write when the read ends.
 
-With thousands of players, most of a server's time goes on socket writes. Netify already writes to each socket at most once per turn of the event loop. Set `flushDelay` in `childOptions` and it holds writes a few milliseconds longer. You get fewer, bigger writes, but every message can wait up to that long.
+Netify writes to each socket at most once per event loop turn. Set `flushDelay` in `childOptions` to hold writes a few milliseconds longer. You get fewer, bigger writes, and every message can wait up to that long.
 
 ## Packing state
 
@@ -251,15 +251,15 @@ const health = reader.read(7)
 const crouching = reader.readBoolean()
 ```
 
-Keep snapshots small. Every byte in one goes to every player in the zone, 20 times a second. Most game state doesn't need whole bytes. A position on a 4 km map fits in 20 bits if a step of about 4 mm is precise enough, health from 0 to 100 fits in 7 bits, and a crouching flag needs 1.
+Every byte in a snapshot goes to every player in the zone 20 times a second. A position on a 4 km map fits in 20 bits at about 4 mm a step, health from 0 to 100 in 7 bits, and a crouching flag in 1.
 
-Three classes help with this:
+| Class       | What it does                                                                   |
+| ----------- | ------------------------------------------------------------------------------ |
+| `Quantizer` | Turns a float in a fixed range into an integer and back, clamping out of range |
+| `BitWriter` | Packs fields of 1 to 32 bits into a `ByteBuf`. `finish` writes the last byte   |
+| `BitReader` | Reads the fields back in the order you wrote them                              |
 
-- `Quantizer` turns a float in a fixed range into an integer and back, clamping anything outside the range.
-- `BitWriter` packs fields of 1 to 32 bits into a `ByteBuf`. Call `finish` at the end to write out the last partly filled byte.
-- `BitReader` reads the fields back, in the same order you wrote them.
-
-Packed like this, the three fields above take 4 bytes on the wire, against 6 as a `float32`, a `uint8` and a flag byte. The zone snapshot in the tick example packs each player into 7 bytes, which makes a full zone of 50 a 354 byte frame.
+The three fields above take 4 bytes, against 6 as a `float32`, a `uint8` and a flag byte. The tick example packs each player into 7 bytes, so a full zone of 50 is a 354 byte frame.
 
 ## Picking a transport
 
@@ -269,7 +269,7 @@ Packed like this, the three fields above take 4 bytes on the wire, against 6 as 
 | Native clients sending positions many times a second | [Reliable UDP](/transports/reliable)           | A lost packet doesn't hold up newer ones |
 | Native clients in a slower game, or on good networks | [TCP](/transports/tcp) with a length framer    | The simplest of the three                |
 
-TCP is what the tick example uses. Its weakness is that when one packet is lost, every snapshot behind it waits until that packet has been resent, and by the time they arrive they're out of date. In a slow-paced game, or on a good network, that rarely matters.
+The tick example uses TCP. On TCP one lost packet holds up every snapshot behind it until it's resent.
 
 ### Reliable UDP
 
@@ -341,9 +341,9 @@ setInterval((): void => {
 }, 50)
 ```
 
-Reliable UDP splits each connection into lanes, and every lane has its own delivery rule. Positions go on an `unreliable-sequenced` lane, which throws away any snapshot that turns up after a newer one. Chat and game events go on a `reliable-ordered` lane, where every message arrives in order. The client has to list the same lanes. Without a `lanes` option you'd get `reliable-ordered` on lane 0 and `unreliable` on lane 1.
+Each connection has lanes with their own delivery rule. Positions go on `unreliable-sequenced`, which drops a snapshot that arrives after a newer one. Chat and events go on `reliable-ordered`. The client has to list the same lanes. Without a `lanes` option you get `reliable-ordered` on lane 0 and `unreliable` on lane 1.
 
-`ReliableBootstrap.bind` returns the channel along with the `ReliableHandler`, and the handler's `peers` set can serve as your player list. Each delivery mode is described under [Lanes](/transports/reliable#lanes). While you develop, the `simulate` option from [Testing with bad networks](/transports/reliable#testing-with-bad-networks) fakes loss and lag.
+`ReliableBootstrap.bind` returns the channel and the `ReliableHandler`, whose `peers` set can be your player list. The modes are under [Lanes](/transports/reliable#lanes). While you develop, the `simulate` option from [Testing with bad networks](/transports/reliable#testing-with-bad-networks) fakes loss and lag.
 
 ### WebSocket for browsers
 
@@ -392,15 +392,15 @@ setInterval((): void => {
 }, 50)
 ```
 
-With WebSocket, zones become topics. Each socket subscribes to its zone's topic, and the tick publishes one snapshot per topic. Bun then copies it to every subscriber in native code, without calling into JavaScript once per socket. In the `fanout` benchmark that reached about 1.8M deliveries a second to a room of 1000.
+Zones become topics. Each socket subscribes to its zone, and the tick publishes one snapshot per topic. Bun copies it to every subscriber in native code. In the `fanout` benchmark that reached about 1.8M deliveries a second to a room of 1000.
 
-`server.publish` reaches every subscriber, while `channel.publish` leaves out the sender (usually what you want for chat). Bytes go out as binary messages and strings as text. There's more on topics under [Rooms](/transports/websocket#rooms).
+`server.publish` reaches every subscriber, and `channel.publish` leaves out the sender. Bytes go out as binary messages and strings as text. There's more under [Rooms](/transports/websocket#rooms).
 
 ## Sharding zones across cores
 
-Once a server has a few thousand players, its time goes on sending snapshots rather than building them. Every player costs one socket write per tick. At 20 ticks a second, 5000 players make 100,000 writes a second. On the MMO benchmark, a single process got through each tick in about 0.7 ms but used a little over half a core doing it, and more than half of that was those writes. Faster JavaScript wouldn't change much, but more cores do. With the work split into four shards (separate processes, each running part of the world), each one used under 20% of a core.
+With a few thousand players, the time goes on sending snapshots. Each player costs one socket write per tick, so 5000 players at 20 ticks make 100,000 writes a second. On the MMO benchmark one process took about 0.7 ms a tick but used a little over half a core, more than half of it on those writes. Split into four shards (separate processes, each with part of the world), each used under 20% of a core.
 
-A zone has to live in one process, because its `ChannelGroup` only holds that process's channels. If every shard listened on the same port, a zone's players would end up scattered across shards. So each shard gets its own port instead. A `ShardMap` decides which shard owns each zone, and your login or lobby service sends each player to that shard's port.
+A zone's `ChannelGroup` only holds channels in its own process, so a zone lives in one shard. Each shard gets its own port, a `ShardMap` decides who owns each zone, and your login or lobby service sends players to that port.
 
 ```ts twoslash
 import {
@@ -418,13 +418,13 @@ await new ServerBootstrap()
   .bind({ port: shards.portOf(link.id) })
 ```
 
-The `mmo` benchmark is set up like this, with one process per shard on consecutive ports and a slice of the clients pointed at each. Messages between shards and moving players from one shard to another are on the [Sharding](/scaling/sharding) page.
+The `mmo` benchmark runs one process per shard on consecutive ports, with a slice of the clients on each. Messages between shards and moving players are on the [Sharding](/scaling/sharding) page.
 
-Size your zones by how far players can see. Smaller zones keep both the snapshots and the tick small, because a tick costs roughly the number of players times the zone size. Once zones are the right size, the number of shards decides how many zones each core carries.
+Size zones by how far players can see. A tick costs roughly players times zone size. The number of shards then decides how many zones each core carries.
 
 ## Gateways
 
-Sharding splits the world into pieces. If your game needs the whole world in one process, you can move the sockets out instead. With a `Gateway`, one process runs the game and the others hold the player connections. On each tick the world publishes every zone's snapshot once, and each gateway writes it to whichever of its own players are in that zone.
+If the whole world needs to stay in one process, move the sockets out instead. With a `Gateway`, one process runs the game and the others hold the connections. Each tick the world publishes every zone's snapshot once, and each gateway writes it to its own players in that zone.
 
 ```ts twoslash
 import {
@@ -457,20 +457,18 @@ if (link.id === 0) {
 Cluster.ready()
 ```
 
-A player can subscribe to several topics at once, like their own grid cell plus the eight around it, and everything a gateway gets for one player in a tick still goes out in a single write.
+A player can subscribe to several topics, like their grid cell and the eight around it. Everything a gateway gets for one player in a tick still goes out in one write.
 
-You start this layout with a [`Cluster`](/scaling/clustering). Worker 0 runs the world and doesn't listen on any port. The other workers share port 7000, and a zone's players end up spread over all the gateways. That's fine, because gateways tell each other which topics they have subscribers for, and `publish` only sends to the gateways that want each one. `publish` also copies the frame, so you can reuse your buffer straight away.
+Start this layout with a [`Cluster`](/scaling/clustering). Worker 0 runs the world and listens on no port. The others share port 7000, so a zone's players spread over all the gateways. Gateways tell each other which topics they want, and `publish` only sends to those. `publish` copies the frame, so you can reuse your buffer straight away.
 
-A few more things to know:
-
-- Call `unsubscribe` when a player moves out of a zone. Closed channels drop out by themselves.
+- Call `unsubscribe` when a player leaves a zone. Closed channels drop out by themselves.
 - Each link can have one gateway. A second one replaces the first one's listener.
 - `gateway.stats` counts topics, channels, publishes and deliveries.
-- Snapshots skip the pipelines, the same as with `ChannelGroup.broadcast`. Add the length prefix yourself.
+- Snapshots skip the pipelines, as with `ChannelGroup.broadcast`. Add the length prefix yourself.
 
-Input flows the other way. Don't forward every move to the world as it arrives. Have each gateway collect its players' moves and send them as one batch per tick with `link.send(0, 'moves', batch)`, which costs far less than a message per input.
+For input, have each gateway batch its players' moves and send them once per tick with `link.send(0, 'moves', batch)`. Don't forward each move as it arrives.
 
-The `mmo:gateway` benchmark compares the two layouts at 20 ticks a second with zones of 50. Its clients time each snapshot from the start of the tick until it arrives.
+The `mmo:gateway` benchmark compares the two layouts at 20 ticks a second with zones of 50. Clients time each snapshot from the start of the tick until it arrives.
 
 | Players | Layout               | Delivery, median | Delivery, p99 |
 | ------- | -------------------- | ---------------- | ------------- |
@@ -479,7 +477,7 @@ The `mmo:gateway` benchmark compares the two layouts at 20 ticks a second with z
 | 10000   | One process          | 36 ms            | 71 ms         |
 | 10000   | World and 4 gateways | 10 ms            | 21 ms         |
 
-A single process kept up with its ticks at both sizes, but snapshots took about three times as long to reach players. With gateways, the world process used only 3 to 5% of a core. The load generator ran on the same machine.
+One process kept up with its ticks at both sizes. With gateways the world process used 3 to 5% of a core. The load generator ran on the same machine.
 
 ## Next
 

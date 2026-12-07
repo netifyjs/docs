@@ -5,11 +5,11 @@ description: 'Hold back every message until a player logs in, check passwords as
 
 # Log players in
 
-A login step sits in front of your game handlers and lets nothing through until the player has proved who they are. The one below checks passwords asynchronously, drops clients that never log in and turns away a second login for the same account. Once a player is in, it stores them where later handlers can find them.
+A login handler holds back every message until the player has logged in.
 
 ## The server
 
-The protocol is lines of text to keep the sample short. The first line has to be `login <name> <password>`.
+The protocol is lines of text. The first line has to be `login <name> <password>`.
 
 ```ts twoslash
 import {
@@ -274,44 +274,44 @@ await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-Try it with `nc localhost 7000`. Anything before `login alice wonderland` gets `Log in first`, and after the welcome every line comes back with the name in front.
+Try it with `nc localhost 7000`. Anything before `login alice wonderland` gets `Log in first`. After the welcome, every line comes back with the name in front.
 
 ## How the gate works
 
-While `LoginHandler` is in the pipeline it never calls `fireChannelRead`, so `GameHandler` doesn't see a single line. Once the login succeeds it removes itself with `context.pipeline.remove(context.name)` and every later line goes straight through.
+`LoginHandler` never calls `fireChannelRead` and `GameHandler` sees nothing. Once the login succeeds it removes itself with `context.pipeline.remove(context.name)`.
 
-`Accounts` is one instance shared by every connection, since it has to know who's online everywhere. `LoginHandler` is the opposite. Each channel gets its own, because it keeps a timer for that one connection.
+`Accounts` is one instance shared by every connection. Each channel gets its own `LoginHandler`, because it keeps a timer for that connection.
 
 ## Waiting for the check
 
-`Bun.password.verify` is async, and so is any database query or HTTP call you'd use in its place. Netify doesn't wait for a promise a handler returns. Without `pauseReads`, a client that sends its login and a chat line together would have the chat line reach `LoginHandler` while the password check is still running. It would get `Log in first` even though the login was about to succeed.
+Netify doesn't wait for a promise a handler returns. Without `pauseReads`, a chat line sent with the login would reach `LoginHandler` during the password check and get `Log in first`.
 
-`channel.pauseReads()` before the `await` holds every later line back until `resumeReads()`. By then the handler has removed itself, and the held lines go to `GameHandler` in order. The resume sits in `finally`, or a database error would leave the channel paused for good. There's more on pausing in [Async work](/guide/handlers#async-work).
+`channel.pauseReads()` before the `await` holds later lines back until `resumeReads()`. By then the handler is gone and the lines reach `GameHandler` in order. The resume sits in `finally`, or a database error would leave the channel paused for good. There's more in [Async work](/guide/handlers#async-work).
 
-After the `await`, the handler checks `channel.isActive`. The client might have hung up, or the login timer might have closed it, while the check was running.
+After the `await`, the handler checks `channel.isActive`. The client or the login timer might have closed it.
 
 ## Refusing a second login
 
-The duplicate check runs after the `await`, right before `claim`. Code between two `await`s runs without anything else cutting in, and that's what stops two logins for the same account both passing the check. If it ran before the password lookup, there'd be a gap where both could.
+The duplicate check runs after the `await`, right before `claim`. Nothing can cut in between them, and two logins for one account can't both pass.
 
-Some games prefer the new login to win, which helps a player whose old connection hasn't timed out yet. `Accounts` could keep the old channel and close it instead of refusing.
+Some games let the new login win instead. `Accounts` could keep the old channel and close it:
 
 ```ts
 const old = this.online.get(name)
 if (old !== undefined) void old.close()
 ```
 
-`claim` then overwrites the entry. Watch out for the old channel's `closed` handler, which runs a moment later and would delete the new entry. Check that the map still holds the old channel before deleting.
+`claim` then overwrites the entry. The old channel's `closed` handler runs a moment later and would delete the new entry, so check the map still holds the old channel first.
 
 ## Clients that never log in
 
 The timer starts in `channelActive` and closes the connection after ten seconds. It stops in `handlerRemoved` once the login works and in `channelInactive` if the client leaves first. You need both, because closing a channel never calls `handlerRemoved`.
 
-The timer counts from connect, whatever the client sends. A `ReadTimeoutHandler` only notices silence, which a client can avoid by sending any line every few seconds without ever logging in.
+The timer counts from connect. A `ReadTimeoutHandler` only notices silence, and a client could keep sending lines without logging in.
 
 ## Checking against an HTTP API
 
-When accounts live in another service, give `Accounts.check` a `fetch` with a timeout. A login service that hangs would otherwise leave the player's reads paused until the login timer fires.
+When accounts live in another service, give `Accounts.check` a `fetch` with a timeout. Otherwise a hanging service leaves reads paused until the login timer fires.
 
 ```ts twoslash
 /**
@@ -349,11 +349,11 @@ export class RemoteAccounts {
 }
 ```
 
-A timeout or a network error rejects, the `finally` resumes reads, and the error lands in `exceptionCaught` further down the pipeline. `GameHandler` closes the connection there.
+A timeout or network error rejects, the `finally` resumes reads and the error reaches `exceptionCaught`. `GameHandler` closes the connection there.
 
 ## Over WebSocket
 
-Browser clients usually log in over HTTP first and connect with a token. `WebSocketBootstrap` can check that token in its `upgrade` hook before the socket even opens, and then you don't need a gate handler at all (see [Checking a client before it gets in](/transports/websocket#checking-a-client-before-it-gets-in)).
+Browser clients usually log in over HTTP and connect with a token. `WebSocketBootstrap` can check it in its `upgrade` hook and you won't need a gate handler (see [Checking a client before it gets in](/transports/websocket#checking-a-client-before-it-gets-in)).
 
 ## Next
 

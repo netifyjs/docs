@@ -1,6 +1,6 @@
 ---
 title: Create a project
-description: 'Start a new Netify server or client with bun create @netifyjs. Pick a starter and the extras you want, like strict TypeScript, ESLint, Prettier and tests.'
+description: 'Start a new Netify server or client with bun create @netifyjs, a starter and the extras you want.'
 ---
 
 # Create a project
@@ -11,7 +11,7 @@ description: 'Start a new Netify server or client with bun create @netifyjs. Pic
 bun create @netifyjs
 ```
 
-It asks you a few things, one at a time:
+It asks:
 
 1. Where the project goes, `netify-app` by default
 2. Server or client
@@ -27,9 +27,9 @@ cd netify-app
 bun run dev
 ```
 
-`dev` restarts the program whenever you save a file. Each server starter prints the port it's on and how to connect to it, and each client connects to the matching server starter on its default port.
+`dev` restarts on every save. Servers print their port and how to connect. Clients connect to the matching server on its default port.
 
-The folder has to be empty or not exist yet. Its name becomes the package name and has to be valid on npm. `my-game` works and `My Game` doesn't.
+The folder has to be empty or new. Its name becomes the package name and must be valid on npm, like `my-game`.
 
 ## Extras
 
@@ -40,25 +40,25 @@ The folder has to be empty or not exist yet. Its name becomes the package name a
 | Prettier          | Formatting with no semicolons and single quotes               |
 | Tests             | The starter's test, run with `bun test`                       |
 
-Untick strict TypeScript and you get a plain config with `strict` on. The checks it adds match the ones in [Installation](/guide/installation#typescript-settings), plus a few more.
+Without strict TypeScript you get a plain config with `strict` on. The strict checks match [Installation](/guide/installation#typescript-settings), plus a few more.
 
 ## Scripts
 
-| Script              | What it does                                     | Comes with |
-| ------------------- | ------------------------------------------------ | ---------- |
-| `bun run dev`       | Runs the program and restarts it on every change | Always     |
-| `bun run start`     | Runs the program                                 | Always     |
-| `bun run typecheck` | Checks types with `tsc`                          | Always     |
-| `bun run lint`      | Runs ESLint                                      | ESLint     |
-| `bun run format`    | Formats everything with Prettier                 | Prettier   |
-| `bun test`          | Runs the tests                                   | Tests      |
-| `bun run check`     | Runs every check you picked in one go            | Always     |
+| Script              | What it does                          | Comes with |
+| ------------------- | ------------------------------------- | ---------- |
+| `bun run dev`       | Runs the program and restarts on save | Always     |
+| `bun run start`     | Runs the program                      | Always     |
+| `bun run typecheck` | Checks types with `tsc`               | Always     |
+| `bun run lint`      | Runs ESLint                           | ESLint     |
+| `bun run format`    | Formats with Prettier                 | Prettier   |
+| `bun test`          | Runs the tests                        | Tests      |
+| `bun run check`     | Runs every check you picked           | Always     |
 
-Netify comes in at the newest version on npm. The SmartFox, Photon and sharded starters get `@netifyjs/protocol` too.
+You get the newest Netify on npm. The SmartFox, Photon and sharded starters also get `@netifyjs/protocol`.
 
 ## Without the questions
 
-A flag answers its question, and the CLI only asks about what's left. With no terminal attached, nothing gets asked. Anything missing then falls back to a server, every extra, an install and a git repository.
+Each flag answers its question. With no terminal, nothing is asked, and the defaults are a server, every extra, an install and a git repository.
 
 ```sh
 bun create @netifyjs my-bot --kind client --template smartfox --no-prettier --no-git
@@ -76,7 +76,7 @@ bun create @netifyjs my-bot --kind client --template smartfox --no-prettier --no
 | `--no-git`              | Skips `git init` and the first commit |
 | `-h`, `--help`          | Lists the options and starters        |
 
-Giving any of the extras flags skips the extras question, and the extras you didn't mention stay in.
+Any extras flag skips the extras question. Extras you don't mention stay in.
 
 ## What you get
 
@@ -96,17 +96,17 @@ my-game/
 └── package.json
 ```
 
-`src/index.ts` starts the server and stops it on `SIGINT` or `SIGTERM`. The server is a class with `start(port)` and `stop()`, and the tests start it on a free port. They won't clash with a server you have running.
+`src/index.ts` stops the server on `SIGINT` or `SIGTERM`. The server class has `start(port)` and `stop()`, and tests start it on a free port.
 
-A client starter has a class in `src/client` with `connect` and `close`, and its test starts a small server of its own to talk to.
+A client starter has a class in `src/client` with `connect` and `close`. Its test starts its own small server.
 
 ## Secrets
 
-A starter that needs secrets gets a `.env` with fresh random values. Bun reads it on its own when the program starts, and `.gitignore` keeps it out of git. Right now that's only the [Photon server](/cli/starters#photon-server), which needs a token key and an HMAC key.
+A starter that needs secrets gets a `.env` with random values. Bun reads it at start and `.gitignore` keeps it out of git. Only the [Photon server](/cli/starters#photon-server) has one, for its token and HMAC keys.
 
-For production, set the values in your deployment's environment.
+In production, set them in the environment.
 
 ## Next
 
-- [Starters](/cli/starters) lists what each starter builds
-- [Your first server](/guide/first-server) walks through a server by hand
+- [Starters](/cli/starters)
+- [Your first server](/guide/first-server)
