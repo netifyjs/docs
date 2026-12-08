@@ -1,0 +1,305 @@
+---
+title: Packets
+description: 'Describe packets once with typed fields and limits, and every format reads, writes and checks them from that schema.'
+---
+
+# Packets
+
+A packet is a class built from its fields. Every format reads and writes it from the same schema and checks each value on the way in and out.
+
+```ts twoslash
+import { Field, Packet } from '@netifyjs/protocol'
+
+/**
+ * A line said in a room
+ * @class
+ */
+class Chat extends Packet.of({
+  room: Field.uint16(),
+  text: Field.string({ max: 200 }),
+}) {}
+
+const chat = Chat.of({ room: 7, text: 'hi' })
+chat.text
+//   ^?
+```
+
+Fields go on the wire in the order you write them. `Chat.of` takes every field by name and TypeScript knows each one's type.
+
+## Fields
+
+| Builder                                             | Holds              | On binary wires                     |
+| --------------------------------------------------- | ------------------ | ----------------------------------- |
+| `Field.int8()` to `Field.uint32()`                  | `number`           | 1, 2 or 4 bytes                     |
+| `Field.float32()`, `Field.float64()`                | `number`           | 4 or 8 bytes                        |
+| `Field.varint()`, `Field.varuint()`                 | `number`           | 1 to 8 bytes, zigzag for signed     |
+| `Field.int64()`, `Field.uint64()`                   | `bigint`           | 8 bytes                             |
+| `Field.boolean()`                                   | `boolean`          | 1 byte, 0 or 1                      |
+| `Field.string({ min, max, pattern, prefix })`       | `string`           | UTF-8 after a 1, 2 or 4 byte length |
+| `Field.bytes({ min, max, prefix })`                 | `Uint8Array`       | Bytes after their length            |
+| `Field.choice<'red' \| 'blue'>([...])`              | One of the names   | Its index in 1 or 2 bytes           |
+| `Field.literal<'move'>('move')`                     | Exactly that value | Nothing                             |
+| `Field.list<T>(item, { min, max, prefix })`         | `T[]`              | A count, then each item             |
+| `Field.tuple<[A, B]>([a, b])`                       | `[A, B]`           | Each item in order                  |
+| `Field.map<K, V>(key, value, { min, max, prefix })` | `Map<K, V>`        | A count, then each key and value    |
+| `Field.union<[A, B]>([a, b])`                       | `A \| B`           | The member's index, then its value  |
+| `Field.optional<T>(inner)`                          | `T \| null`        | A flag byte, then the value         |
+| `Field.packet<P>(Type)`                             | Another packet     | Its fields inline                   |
+| `Field.json({ depth, prefix })`                     | Any JSON value     | JSON text after its length          |
+| `Field.default<T>(inner, value)`                    | `T`                | Same as `inner`                     |
+| `Field.transform<W, T>(inner, { decode, encode })`  | `T`                | `inner`'s form of the encoded value |
+| `Field.custom<T>({ ... })`                          | Whatever you read  | Whatever you write                  |
+
+`prefix` is the size of the length, 2 by default. `Field.bytes({ prefix: 0 })` takes the rest of the packet and has to be its last field.
+
+Numbers take `{ min, max }` inside their width.
+
+```ts twoslash
+import { Field, Packet } from '@netifyjs/protocol'
+// ---cut---
+/**
+ * A player picking a seat
+ * @class
+ */
+class Sit extends Packet.of({
+  table: Field.uint16({ max: 500 }),
+  seat: Field.uint8({ min: 1, max: 6 }),
+  name: Field.string({ min: 3, max: 16, pattern: /[a-z0-9_]+/ }),
+}) {}
+```
+
+Patterns always match the whole string.
+
+## Nesting
+
+```ts twoslash
+import { Field, Packet } from '@netifyjs/protocol'
+// ---cut---
+/**
+ * Somewhere on the map
+ * @class
+ */
+class Point extends Packet.of({
+  x: Field.float32(),
+  y: Field.float32(),
+}) {}
+
+/**
+ * Everyone a player can see
+ * @class
+ */
+class Snapshot extends Packet.of({
+  tick: Field.varuint(),
+  players: Field.list<Point>(Field.packet<Point>(Point), { max: 64 }),
+  target: Field.optional<Point>(Field.packet<Point>(Point)),
+}) {}
+```
+
+## Unions
+
+A union holds whichever member a value fits, tried in order.
+
+```ts twoslash
+import {
+  Field,
+  Packet,
+  type NestedField,
+  type NumberField,
+  type TextField,
+} from '@netifyjs/protocol'
+// ---cut---
+/**
+ * Walking somewhere
+ * @class
+ */
+class Move extends Packet.of({
+  kind: Field.literal<'move'>('move'),
+  x: Field.int16(),
+  y: Field.int16(),
+}) {}
+
+/**
+ * Saying something
+ * @class
+ */
+class Say extends Packet.of({
+  kind: Field.literal<'say'>('say'),
+  text: Field.string({ max: 64 }),
+}) {}
+
+/**
+ * Everything a player did this turn
+ * @class
+ */
+class Turn extends Packet.of({
+  cmds: Field.list<string | number>(
+    Field.union<[TextField, NumberField]>([
+      Field.string({ max: 32 }),
+      Field.int32(),
+    ]),
+    { max: 16 },
+  ),
+  action: Field.union<[NestedField<Move>, NestedField<Say>]>([
+    Field.packet<Move>(Move),
+    Field.packet<Say>(Say),
+  ]),
+}) {}
+```
+
+```json
+{
+  "type": "turn",
+  "cmds": ["jump", 5],
+  "action": { "kind": "say", "text": "gg" }
+}
+```
+
+JSON and MessagePack tell members apart by the value's shape.
+
+| Value         | Member                                                                   |
+| ------------- | ------------------------------------------------------------------------ |
+| A list        | The only list or tuple member                                            |
+| An object     | The only packet or map member, or the packet whose literal field matches |
+| Anything else | The first other member that reads it                                     |
+
+Adding a packet whose union JSON can't tell apart throws `Union is ambiguous`. Two packets need a literal field under the same name, like `kind` above. XML wraps each value in `<_0>`, `<_1>` and so on, naming the member.
+
+Switch on the literal to find out which member you got. TypeScript narrows each case.
+
+```ts
+switch (turn.action.kind) {
+  case 'move':
+    walk(turn.action.x, turn.action.y)
+    break
+  case 'say':
+    chat(turn.action.text)
+    break
+}
+```
+
+`typeof` tells scalar members apart and `instanceof` works for packets. Members that share a type, like `Field.uint8()` and `Field.float64()`, need `field.pick(value)`, which gives the index of the member that writes it.
+
+## Defaults and transforms
+
+```ts twoslash
+import { Field, Packet } from '@netifyjs/protocol'
+// ---cut---
+/**
+ * Who a player is
+ * @class
+ */
+class Profile extends Packet.of({
+  name: Field.string({ max: 16 }),
+  seen: Field.transform<number, Date>(Field.float64(), {
+    decode: (wire: number): Date => new Date(wire),
+    encode: (value: Date): number => value.getTime(),
+  }),
+  level: Field.default<number>(Field.uint8({ max: 99 }), 1),
+}) {}
+
+const profile = Profile.of({ name: 'ada', seen: new Date() })
+profile.level
+//      ^?
+```
+
+`Packet.of` lets you skip a field with a default, and JSON, XML and MessagePack peers can leave it out. Binary wires always carry it. A default the field refuses throws `Default is invalid`.
+
+A transform checks the wire value against `inner` and runs its own rules on the packet value. A `decode` that throws, or hands back a value that doesn't encode again, closes the connection with `Field is invalid`.
+
+## Rules
+
+`check` adds a rule to any field. A rule gives the reason a value fails, or null. Any [Standard Schema](https://standardschema.dev) validator works too, like a zod, valibot or arktype schema.
+
+```ts twoslash
+import { Field, Packet, type StandardSchema } from '@netifyjs/protocol'
+declare const z: { email(): StandardSchema }
+// ---cut---
+/**
+ * A new account
+ * @class
+ */
+class Signup extends Packet.of(
+  {
+    name: Field.string({ min: 3, max: 16 }),
+    email: Field.string({ max: 254 }).check(z.email()),
+    low: Field.uint8().check((value: number): string | null =>
+      value % 2 === 0 ? null : 'Number is odd',
+    ),
+    high: Field.uint8(),
+  },
+  {
+    check: (packet: {
+      readonly low: number
+      readonly high: number
+    }): string | null =>
+      packet.low <= packet.high ? null : 'Range is backwards',
+  },
+) {}
+```
+
+`check` hands back a new field and leaves the old one alone. The second argument to `Packet.of` holds rules across fields, run once every field fits. A Standard Schema's first issue becomes the message, and validators that need to `await` throw `Check is async`.
+
+## Checks
+
+A value that breaks a rule closes the connection on the way in and throws on the way out.
+
+| Message                               | Cause                                        |
+| ------------------------------------- | -------------------------------------------- |
+| `Number is out of range`              | Outside `min` and `max` or the field's width |
+| `Number is not whole`                 | A fraction in an integer field               |
+| `Number is not finite`                | `NaN` or `Infinity` in a float               |
+| `Text is too short`, `too long`       | Outside `min` and `max`, in UTF-16 units     |
+| `Text does not match`                 | Fails `pattern`                              |
+| `List is too long`                    | More items than `max`                        |
+| `Choice is unknown`                   | Not one of the names                         |
+| `Value is unexpected`                 | Not the literal's value                      |
+| `Value matches no member`             | Fits none of a union's members               |
+| `Tuple is invalid`                    | Not a list of the tuple's length             |
+| `Map is too long`, `Key is repeated`  | Over `max`, or the same key twice            |
+| `Value is too deep`, `Key is invalid` | JSON past `depth`, or a `__proto__` key      |
+| `Field is unknown`                    | A text format sent a field the schema lacks  |
+| `Field is missing`                    | A text format left out a field               |
+
+Binary lists and maps check their count before reading a single item. Map keys can be text, choices, literals or numbers, and on JSON they're object keys.
+
+Use `accepts` to check a value yourself.
+
+```ts twoslash
+import { Field } from '@netifyjs/protocol'
+// ---cut---
+const seat = Field.uint8({ min: 1, max: 6 })
+
+seat.accepts(7)
+seat.refusal(7)
+//   ^?
+```
+
+## Custom fields
+
+Give a custom field a check and the forms you need. `read` and `write` are for binary wires, `parse` and `serialize` for JSON, XML and MessagePack.
+
+```ts twoslash
+import { Field, type PacketReader, type PacketWriter } from '@netifyjs/protocol'
+// ---cut---
+const colour = Field.custom<number>({
+  refusal: (value: unknown): string | null =>
+    typeof value === 'number' && value >= 0 && value <= 0xffffff
+      ? null
+      : 'Colour is invalid',
+  read: (reader: PacketReader): number => reader.uint32(),
+  write: (value: number, writer: PacketWriter): void => {
+    writer.uint32(value)
+  },
+  parse: (raw: unknown): number =>
+    typeof raw === 'string' ? Number.parseInt(raw.slice(1), 16) : Number.NaN,
+  serialize: (value: number): string =>
+    `#${value.toString(16).padStart(6, '0')}`,
+})
+```
+
+A format refuses to add a packet whose custom field has no form for it.
+
+## Next
+
+- [Formats](/protocols/formats): binary, JSON, XML and MessagePack from the same packets
+- [Your own protocol](/protocols/custom): a wire format none of them cover

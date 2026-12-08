@@ -72,18 +72,31 @@ Past `maxConnections` or `maxConnectionsPerAddress`, new sockets are closed as t
 
 `ReadTimeoutHandler` closes a connection that's been silent for 30 seconds. For protocols that keep talking, `IdleStateHandler` tells you the connection went quiet and lets you decide. [Spot dead connections](/recipes/heartbeats) sends a ping the first time and closes the second.
 
+## Slow connections
+
+A client can open a socket and then send nothing, or send its first bytes one at a time.
+
+| Limit              | Where                                   | Default                        |
+| ------------------ | --------------------------------------- | ------------------------------ |
+| `firstReadTimeout` | `childOptions` on `ServerBootstrap`     | Off                            |
+| `handshakeTimeout` | `options` on `ServerBootstrap`          | 10 seconds, TLS only           |
+| `headerTimeout`    | `HttpServerCodec`, `HttpRequestDecoder` | 10 seconds on the server codec |
+
+`firstReadTimeout` closes a connection that hasn't sent a byte in that many milliseconds. Turn it on for protocols where the client speaks first.
+
 ## Slow readers
 
 A client that stops reading lets your writes pile up in its queue.
 
-| Limit             | Default   | What happens                                                                                        |
-| ----------------- | --------- | --------------------------------------------------------------------------------------------------- |
-| `highWaterMark`   | 64 KiB    | `channel.isWritable` turns false and `channelWritabilityChanged` fires. Stopping is up to you       |
-| `maxPendingBytes` | 4 MiB     | A `QueueFullError` with `Write queue is full` goes to `exceptionCaught` and the channel closes      |
-| `closeTimeout`    | 5 seconds | A close stops waiting for the queue to send and cuts the socket                                     |
-| `maxBacklogBytes` | 1 MiB     | Bytes arriving while reads are paused overflow, `Read backlog is full` fires and the channel closes |
+| Limit                 | Default   | What happens                                                                                        |
+| --------------------- | --------- | --------------------------------------------------------------------------------------------------- |
+| `highWaterMark`       | 64 KiB    | `channel.isWritable` turns false and `channelWritabilityChanged` fires. Stopping is up to you       |
+| `maxPendingBytes`     | 4 MiB     | A `QueueFullError` with `Write queue is full` goes to `exceptionCaught` and the channel closes      |
+| `closeTimeout`        | 5 seconds | A close stops waiting for the queue to send and cuts the socket                                     |
+| `maxBacklogBytes`     | 1 MiB     | Bytes arriving while reads are paused overflow, `Read backlog is full` fires and the channel closes |
+| `pauseWhenUnwritable` | Off       | Reads stop while `isWritable` is false and start again once it drains                               |
 
-Past the high water mark, stop sending, wait for the channel to [drain](/guide/how-it-works#backpressure), or drop the client. In a game, a client that's stopped reading has usually lost its connection, and a cap of a few snapshots notices sooner.
+Past the high water mark, stop sending, wait for the channel to [drain](/guide/how-it-works#backpressure), or drop the client. With `pauseWhenUnwritable` on, a client can't keep sending requests while it ignores the replies. In a game, a client that's stopped reading has usually lost its connection, and a cap of a few snapshots notices sooner.
 
 ## Rate limits
 
@@ -191,7 +204,7 @@ A new connect request gets a challenge back with a cookie tied to the sender's a
 
 Connect packets are padded to 64 bytes and shorter ones are ignored, while the challenge is 29 bytes. Every reply is smaller than its request, so the server can't amplify an attack on someone else.
 
-Set `maxPeers` to the number of players you expect. The default is 4096. With `encryption` on, have clients pin the server's key with `serverPublicKey`, or anyone in the middle can pose as the server (see [Encryption](/transports/reliable#encryption)). The remaining limits are under [`ReliableOptions`](/reference/options#reliableoptions).
+Set `maxPeers` to the number of players you expect. The default is 4096. `maxPeersPerAddress` stops one host taking them all, at 64 per IP or per `/64` for IPv6. With `encryption` on, have clients pin the server's key with `serverPublicKey`, or anyone in the middle can pose as the server (see [Encryption](/transports/reliable#encryption)). The remaining limits are under [`ReliableOptions`](/reference/options#reliableoptions).
 
 ## Checking what clients send
 

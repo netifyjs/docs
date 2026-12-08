@@ -53,30 +53,30 @@ type Group = {
 const GROUPS: readonly Group[] = [
   {
     title: 'Packets',
-    text: 'Describe each packet once. The format reads and writes it, and the codec does the framing.',
+    text: 'Describe each packet once. Every format reads, writes and checks it from that.',
     choices: [
       {
+        title: 'Schemas',
+        entry: 'Packet.of, Field',
+        text: 'Typed fields with limits, unions, maps and your own rules.',
+        link: '/protocols/packets',
+      },
+      {
         title: 'Formats',
-        entry: 'PacketFormat, FormatRegistry',
-        text: 'A plain class per packet, and a format that turns it into bytes and back.',
-        link: '/protocols/custom#formats',
+        entry: 'BinaryProtocol, JsonProtocol',
+        text: 'The same packets as binary, JSON, XML or MessagePack, on TCP or WebSocket.',
+        link: '/protocols/formats',
       },
       {
-        title: 'The protocol',
-        entry: 'Protocol',
-        text: 'Finds formats by opcode or class, and hands each connection a codec.',
-        link: '/protocols/custom#the-protocol',
-      },
-      {
-        title: 'The codec',
-        entry: 'PacketCodec',
-        text: 'Cuts the stream into frames. Outbound packets are encoded for you.',
-        link: '/protocols/custom#the-codec',
+        title: 'Your own format',
+        entry: 'Protocol, PacketCodec',
+        text: 'For a wire format none of them cover, with the same checks.',
+        link: '/protocols/custom',
       },
       {
         title: 'Straight writes',
         entry: 'DirectWriter',
-        text: "Busy packets go into the socket's buffer with no array in between.",
+        text: "Packets go into the socket's buffer with no array in between.",
         link: '/protocols/custom#writing-straight-to-the-socket',
       },
     ],

@@ -14,18 +14,10 @@ A `PacketDispatcher` after the codec routes replies to decorated methods.
 This one logs into the chat server from [Your own protocol](/protocols/custom) and prints every line it gets.
 
 ```ts twoslash
-import { PacketCodec, Protocol } from '@netifyjs/protocol'
+import { Field, Packet, PacketCodec, Protocol } from '@netifyjs/protocol'
 
-declare class Login {
-  public readonly name: string
-  private constructor()
-  public static of(name: string): Login
-}
-declare class Chat {
-  public readonly text: string
-  private constructor()
-  public static of(text: string): Chat
-}
+class Login extends Packet.of({ name: Field.string({ min: 1, max: 16 }) }) {}
+class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 declare class ChatCodec extends PacketCodec<object> {
   public constructor(protocol: ChatProtocol)
   protected decode(): void
@@ -56,7 +48,7 @@ class Chatter {
    */
   @when<Opened>(Opened)
   public opened(session: Session): void {
-    session.send(Login.of('ada'))
+    session.send(Login.of({ name: 'ada' }))
   }
 
   /**
@@ -81,7 +73,7 @@ const channel = await new Bootstrap()
   })
   .connect({ hostname: '127.0.0.1', port: 7000 })
 
-channel.writeAndFlush(Chat.of('hello everyone'))
+channel.writeAndFlush(Chat.of({ text: 'hello everyone' }))
 ```
 
 `Opened` fires before `connect` resolves. You can send from there or from the channel `connect` returns.
@@ -91,18 +83,16 @@ channel.writeAndFlush(Chat.of('hello everyone'))
 This handler keeps incoming packets and hands out the first one of a given class.
 
 ```ts twoslash
-import { PacketCodec, Protocol, type PacketType } from '@netifyjs/protocol'
+import {
+  Field,
+  Packet,
+  PacketCodec,
+  Protocol,
+  type PacketType,
+} from '@netifyjs/protocol'
 
-declare class Login {
-  public readonly name: string
-  private constructor()
-  public static of(name: string): Login
-}
-declare class Chat {
-  public readonly text: string
-  private constructor()
-  public static of(text: string): Chat
-}
+class Login extends Packet.of({ name: Field.string({ min: 1, max: 16 }) }) {}
+class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 declare class ChatCodec extends PacketCodec<object> {
   public constructor(protocol: ChatProtocol)
   protected decode(): void
@@ -186,8 +176,8 @@ const channel = await new Bootstrap()
   })
   .connect({ hostname: '127.0.0.1', port: 7000 })
 
-channel.writeAndFlush(Login.of('ada'))
-channel.writeAndFlush(Chat.of('ping'))
+channel.writeAndFlush(Login.of({ name: 'ada' }))
+channel.writeAndFlush(Chat.of({ text: 'ping' }))
 
 const echo = await inbox.next<Chat>(Chat)
 ```
@@ -200,18 +190,16 @@ One Bun process can run hundreds of clients. These bots use the `Inbox` from abo
 
 ```ts twoslash
 import { InboundHandlerAdapter, type HandlerContext } from '@netifyjs/netify'
-import { PacketCodec, Protocol, type PacketType } from '@netifyjs/protocol'
+import {
+  Field,
+  Packet,
+  PacketCodec,
+  Protocol,
+  type PacketType,
+} from '@netifyjs/protocol'
 
-declare class Login {
-  public readonly name: string
-  private constructor()
-  public static of(name: string): Login
-}
-declare class Chat {
-  public readonly text: string
-  private constructor()
-  public static of(text: string): Chat
-}
+class Login extends Packet.of({ name: Field.string({ min: 1, max: 16 }) }) {}
+class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 declare class ChatCodec extends PacketCodec<object> {
   public constructor(protocol: ChatProtocol)
   protected decode(): void
@@ -256,13 +244,13 @@ for (let index = 0; index < 200; index++) {
     })
     .connect({ hostname: '127.0.0.1', port: 7000 })
 
-  channel.writeAndFlush(Login.of(`bot-${String(index)}`))
+  channel.writeAndFlush(Login.of({ name: `bot-${String(index)}` }))
   bots.push({ channel, inbox })
 }
 
 const started = performance.now()
 for (const bot of bots) {
-  bot.channel.writeAndFlush(Chat.of('ping'))
+  bot.channel.writeAndFlush(Chat.of({ text: 'ping' }))
 }
 
 for (const bot of bots) {

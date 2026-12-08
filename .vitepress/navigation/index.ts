@@ -88,6 +88,10 @@ export const SIDEBAR: DefaultTheme.Sidebar = [
     items: [
       { text: 'Introduction', link: '/protocols/introduction' },
       { text: 'Quick start', link: '/protocols/quickstart' },
+      { text: 'Packets', link: '/protocols/packets' },
+      { text: 'Formats', link: '/protocols/formats' },
+      { text: 'UDP', link: '/protocols/udp' },
+      { text: 'Versions', link: '/protocols/versions' },
       { text: 'Your own protocol', link: '/protocols/custom' },
       { text: 'Clients', link: '/protocols/clients' },
       { text: 'Across cores', link: '/protocols/scaling' },

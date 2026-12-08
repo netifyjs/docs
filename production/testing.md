@@ -1,73 +1,29 @@
 ---
 title: Testing
-description: 'Test Netify handlers, codecs, timeouts and whole servers with bun test, with or without real sockets.'
+description: 'Test Netify handlers, codecs, protocols, timeouts and whole servers with bun test and EmbeddedChannel, with or without real sockets.'
 ---
 
 # Testing
 
-Test in memory with no ports, or start the real server on loopback. Both run under `bun test`.
+Test in memory with `EmbeddedChannel`, or start the real server on loopback. Both run under `bun test`.
 
 ## A pipeline without sockets
 
-A `Channel` talks to the socket through a `Transport` with four methods: `write`, `end`, `pause` and `resume`. Give it a fake one that records writes, then feed bytes in and check the replies.
+`EmbeddedChannel` runs a pipeline with no socket. Push bytes in, read what comes out either end.
 
 ::: code-group
 
 ```ts twoslash [tests/shout/index.test.ts]
 import { expect, test } from 'bun:test'
 import {
-  Channel,
-  ConsoleLogger,
+  DecoderError,
+  EmbeddedChannel,
   InboundHandlerAdapter,
   LineBasedFrameDecoder,
   StringDecoder,
   StringEncoder,
   type HandlerContext,
-  type Transport,
 } from '@netifyjs/netify'
-
-/**
- * A socket that keeps whatever is written to it
- * @class
- */
-class RecordingTransport implements Transport {
-  public readonly remoteAddress: string
-  public readonly remotePort: number
-  public readonly chunks: Uint8Array[]
-  public ended: boolean
-
-  public constructor() {
-    this.remoteAddress = '127.0.0.1'
-    this.remotePort = 40000
-    this.chunks = []
-    this.ended = false
-  }
-
-  public write(bytes: Uint8Array): number {
-    this.chunks.push(bytes.slice())
-    return bytes.length
-  }
-
-  public end(): void {
-    this.ended = true
-  }
-
-  public pause(): boolean {
-    return true
-  }
-
-  public resume(): void {
-    return
-  }
-
-  public text(): string {
-    const decoder = new TextDecoder()
-
-    return this.chunks
-      .map((chunk: Uint8Array): string => decoder.decode(chunk))
-      .join('')
-  }
-}
 
 /**
  * Answers every line in capitals
@@ -80,160 +36,86 @@ class ShoutHandler extends InboundHandlerAdapter<string> {
 }
 
 /**
- * The same setup function the server passes to childHandler
- * @param channel the new connection
+ * A line server with its pipeline in place
  */
-const setup = (channel: Channel): void => {
-  channel.pipeline
-    .addLast<LineBasedFrameDecoder>(
-      'framer',
-      new LineBasedFrameDecoder({ maxLength: 16 }),
-    )
-    .addLast<StringDecoder>('decoder', new StringDecoder())
-    .addLast<StringEncoder>('encoder', new StringEncoder())
-    .addLast<ShoutHandler>('shout', new ShoutHandler())
-}
-
-/**
- * A channel on a fake socket with its pipeline in place
- * @param transport where the replies land
- */
-const open = (transport: RecordingTransport): Channel => {
-  const channel = new Channel(transport, {
-    logger: new ConsoleLogger({ level: 'silent' }),
-  })
-
-  channel.activate(setup)
-  return channel
-}
+const open = (): EmbeddedChannel =>
+  EmbeddedChannel.of(
+    new LineBasedFrameDecoder({ maxLength: 16 }),
+    new StringDecoder(),
+    new StringEncoder(),
+    new ShoutHandler(),
+  )
 
 const encoder = new TextEncoder()
+const decoder = new TextDecoder()
 
 test('answers lines that arrive in pieces', (): void => {
-  const transport = new RecordingTransport()
-  const channel = open(transport)
+  const channel = open()
 
-  channel.receiveBytes(encoder.encode('hel'))
-  channel.receiveBytes(encoder.encode('lo\nwor'))
-  channel.receiveBytes(encoder.encode('ld\n'))
+  channel.writeInbound(encoder.encode('hel'), encoder.encode('lo\nwor'))
+  channel.writeInbound(encoder.encode('ld\n'))
 
-  expect<string>(transport.text()).toBe('HELLO\nWORLD\n')
+  expect<string[]>(
+    channel.outboundMessages.map((bytes: Uint8Array): string =>
+      decoder.decode(bytes),
+    ),
+  ).toEqual(['HELLO\n', 'WORLD\n'])
 })
 
-test('hangs up on a line past the limit', async (): Promise<void> => {
-  const transport = new RecordingTransport()
-  const channel = open(transport)
+test('hangs up on a line past the limit', (): void => {
+  const channel = open()
 
-  channel.receiveBytes(encoder.encode('x'.repeat(40)))
-  await channel.closed
-
-  expect<boolean>(transport.ended).toBe(true)
+  expect<() => void>((): void => {
+    channel.writeInbound(encoder.encode('x'.repeat(40)))
+  }).toThrow(DecoderError)
+  expect<boolean>(channel.isActive).toBe(false)
 })
 ```
 
 :::
 
-Worth noticing:
+| Member                       | What it does                                              |
+| ---------------------------- | --------------------------------------------------------- |
+| `EmbeddedChannel.of(...)`    | An active channel running these handlers in order         |
+| `writeInbound(...messages)`  | Feeds bytes or messages in as if the socket read them     |
+| `readInbound<T>()`           | The next message that came out the far end, or null       |
+| `writeOutbound(...messages)` | Writes and flushes through the pipeline                   |
+| `readOutbound()`             | The next flushed bytes, or null                           |
+| `outboundMessages`           | Every flushed write not read yet                          |
+| `userEvents`                 | Events that reached the end of the pipeline               |
+| `settle()`                   | Lets promises and zero timers run, then checks for errors |
+| `done()`                     | Closes, and says whether anything was left unread         |
 
-- `write` copies with `slice()`, because Netify reuses the buffer it stages small writes in. Returning `bytes.length` means it all went out.
-- `pause` returning `true` says the socket can hold reads back, for handlers that [pause reads](/guide/handlers#async-work).
-- `channel.activate(setup)` runs the setup function and fires `channelActive`. Pass it the function your server gives `childHandler`.
-- `receiveBytes` hands the pipeline one chunk. Split lines across calls to test framing.
-- Replies written during a read are on the transport when `receiveBytes` returns.
-- `channel.closed` settles once the channel has shut, whoever closed it.
-
-Writes from outside a read, like from the test itself, leave at the end of the turn. `await channel.flushed()` before you check them.
+Writes and pooled frames are copied as they come out. `writeInbound` and `writeOutbound` throw the first error that reached the end of the pipeline, and a decoder error closes the channel like a socket would. `EmbeddedChannel.with(options, ...handlers)` takes channel settings, like a logger to read.
 
 ## Codecs
 
-Build awkward input with `ByteBuf`: one byte at a time, two messages in one chunk, or a lying length. The sample reuses `RecordingTransport`. Keep it in a shared file under `tests/`.
+Build awkward input with `ByteBuf`: one byte at a time, two messages in one chunk, or a lying length.
 
 ```ts twoslash
-import { type Transport } from '@netifyjs/netify'
-
-declare class RecordingTransport implements Transport {
-  public readonly remoteAddress: string
-  public readonly remotePort: number
-  public readonly chunks: Uint8Array[]
-  public ended: boolean
-  public constructor()
-  public write(bytes: Uint8Array): number
-  public end(): void
-  public pause(): boolean
-  public resume(): void
-}
-// ---cut---
 import { expect, test } from 'bun:test'
 import {
   ByteBuf,
-  Channel,
-  ConsoleLogger,
-  InboundHandlerAdapter,
+  EmbeddedChannel,
   LengthFieldBasedFrameDecoder,
   LengthFieldPrepender,
-  type HandlerContext,
 } from '@netifyjs/netify'
 
 /**
- * Copies out every frame and error that reaches it
- * @class
+ * A framed channel
  */
-class Collector extends InboundHandlerAdapter<ByteBuf> {
-  public readonly frames: number[][]
-  public readonly errors: unknown[]
+const open = (): EmbeddedChannel =>
+  EmbeddedChannel.of(
+    new LengthFieldBasedFrameDecoder({
+      maxFrameLength: 8,
+      lengthFieldLength: 2,
+      initialBytesToStrip: 2,
+    }),
+    new LengthFieldPrepender({ lengthFieldLength: 2 }),
+  )
 
-  public constructor() {
-    super()
-
-    this.frames = []
-    this.errors = []
-  }
-
-  public override channelRead(context: HandlerContext, frame: ByteBuf): void {
-    this.frames.push([...frame.readBytes(frame.readableBytes)])
-  }
-
-  public override exceptionCaught(
-    context: HandlerContext,
-    error: unknown,
-  ): void {
-    this.errors.push(error)
-  }
-}
-
-/**
- * A framed channel with a collector at the end
- * @param transport where the replies land
- * @param collector gets the frames
- */
-const open = (transport: RecordingTransport, collector: Collector): Channel => {
-  const channel = new Channel(transport, {
-    logger: new ConsoleLogger({ level: 'silent' }),
-  })
-
-  channel.activate((child: Channel): void => {
-    child.pipeline
-      .addLast<LengthFieldBasedFrameDecoder>(
-        'framer',
-        new LengthFieldBasedFrameDecoder({
-          maxFrameLength: 8,
-          lengthFieldLength: 2,
-          initialBytesToStrip: 2,
-        }),
-      )
-      .addLast<LengthFieldPrepender>(
-        'prepender',
-        new LengthFieldPrepender({ lengthFieldLength: 2 }),
-      )
-      .addLast<Collector>('collector', collector)
-  })
-  return channel
-}
-
-test('frames bytes that arrive one at a time', async (): Promise<void> => {
-  const transport = new RecordingTransport()
-  const collector = new Collector()
-  const channel = open(transport, collector)
+test('frames bytes that arrive one at a time', (): void => {
+  const channel = open()
   const input = ByteBuf.allocate()
     .writeUint16(3)
     .writeBytes(Uint8Array.of(1, 2, 3))
@@ -241,33 +123,31 @@ test('frames bytes that arrive one at a time', async (): Promise<void> => {
     .writeUint8(9)
 
   for (const byte of input.readBytes(input.readableBytes)) {
-    channel.receiveBytes(Uint8Array.of(byte))
+    channel.writeInbound(Uint8Array.of(byte))
   }
 
-  channel.writeAndFlush(Uint8Array.of(7, 8))
-  await channel.flushed()
+  const frames = [
+    channel.readInbound<ByteBuf>(),
+    channel.readInbound<ByteBuf>(),
+  ]
+  expect<number[][]>(
+    frames.map((frame: ByteBuf | null): number[] => [
+      ...(frame?.toUint8Array() ?? []),
+    ]),
+  ).toEqual([[1, 2, 3], [9]])
 
-  const output = ByteBuf.wrap(transport.chunks[0] ?? new Uint8Array())
-  expect<number[][]>(collector.frames).toEqual([[1, 2, 3], [9]])
-  expect<number>(output.readUint16()).toBe(2)
-  expect<number[]>([...output.readBytes(2)]).toEqual([7, 8])
+  channel.writeOutbound(Uint8Array.of(7, 8))
+  expect<number[]>([...(channel.readOutbound() ?? [])]).toEqual([0, 2, 7, 8])
 })
 
-test('closes on a frame past the limit', async (): Promise<void> => {
-  const transport = new RecordingTransport()
-  const collector = new Collector()
-  const channel = open(transport, collector)
+test('closes on a frame past the limit', (): void => {
+  const channel = open()
 
-  channel.receiveBytes(ByteBuf.allocate().writeUint16(100).toUint8Array())
-  await channel.closed
-
-  expect<string>(String(collector.errors[0])).toBe(
-    'DecoderError: Frame is too large',
-  )
+  expect<() => void>((): void => {
+    channel.writeInbound(ByteBuf.allocate().writeUint16(100))
+  }).toThrow('Frame is too large')
 })
 ```
-
-The collector copies each frame with `readBytes`. Framers hand out [pooled frames](/guide/bytebuf#pooled-frames) that go back to the pool when `channelRead` returns.
 
 Your own `ByteToMessageDecoder` or `MessageToByteEncoder` goes in the same place. Feeding it one byte at a time finds a decoder that reads past what it has.
 
@@ -276,22 +156,8 @@ Your own `ByteToMessageDecoder` or `MessageToByteEncoder` goes in the same place
 `jest.useFakeTimers()` takes over `setTimeout` and `performance.now()`, and `jest.advanceTimersByTime()` moves them forward.
 
 ```ts twoslash
-import { type Transport } from '@netifyjs/netify'
-
-declare class RecordingTransport implements Transport {
-  public readonly remoteAddress: string
-  public readonly remotePort: number
-  public readonly chunks: Uint8Array[]
-  public ended: boolean
-  public constructor()
-  public write(bytes: Uint8Array): number
-  public end(): void
-  public pause(): boolean
-  public resume(): void
-}
-// ---cut---
 import { afterEach, expect, jest, test } from 'bun:test'
-import { Channel, ConsoleLogger, ReadTimeoutHandler } from '@netifyjs/netify'
+import { EmbeddedChannel, ReadTimeoutHandler } from '@netifyjs/netify'
 
 afterEach((): void => {
   jest.useRealTimers()
@@ -299,100 +165,47 @@ afterEach((): void => {
 
 test('drops a client that goes quiet', (): void => {
   jest.useFakeTimers()
-  const transport = new RecordingTransport()
-  const channel = new Channel(transport, {
-    logger: new ConsoleLogger({ level: 'silent' }),
-  })
-
-  channel.activate((child: Channel): void => {
-    child.pipeline.addLast<ReadTimeoutHandler>(
-      'timeout',
-      new ReadTimeoutHandler(30_000),
-    )
-  })
+  const channel = EmbeddedChannel.of(new ReadTimeoutHandler(30_000))
 
   jest.advanceTimersByTime(20_000)
-  channel.receiveBytes(Uint8Array.of(1))
+  channel.writeInbound(Uint8Array.of(1))
   jest.advanceTimersByTime(20_000)
   expect<boolean>(channel.isActive).toBe(true)
 
   jest.advanceTimersByTime(11_000)
   expect<boolean>(channel.isActive).toBe(false)
-  expect<boolean>(transport.ended).toBe(true)
 })
 ```
 
 The read at 20 seconds resets the countdown. Switch back to real timers in `afterEach`, or a failed assertion leaves the fake clock on for the next test. `IdleStateHandler` works the same way.
 
-## Protocol handlers
+## Protocols
 
-Leave the codec out. `channel.receive(packet, size)` hands in a decoded packet, and an outbound handler at the front catches what your handlers send. The size only counts towards `channel.bytesRead`.
+Put the protocol's codec and your dispatcher in an embedded channel and talk to it in bytes. A second channel with the codec in the client role plays the other end.
 
 ```ts twoslash
-import { type Transport } from '@netifyjs/netify'
-
-declare class RecordingTransport implements Transport {
-  public readonly remoteAddress: string
-  public readonly remotePort: number
-  public readonly chunks: Uint8Array[]
-  public ended: boolean
-  public constructor()
-  public write(bytes: Uint8Array): number
-  public end(): void
-  public pause(): boolean
-  public resume(): void
-}
-// ---cut---
 import { expect, test } from 'bun:test'
+import { EmbeddedChannel } from '@netifyjs/netify'
 import {
-  Channel,
-  ConsoleLogger,
-  OutboundHandlerAdapter,
-  type HandlerContext,
-} from '@netifyjs/netify'
-import { PacketDispatcher, on, type Session } from '@netifyjs/protocol'
-
-/**
- * Keeps every packet the handlers send and stops it there
- * @class
- */
-class Outbox extends OutboundHandlerAdapter<unknown> {
-  public readonly sent: unknown[]
-
-  public constructor() {
-    super()
-
-    this.sent = []
-  }
-
-  public override write(context: HandlerContext, message: unknown): void {
-    this.sent.push(message)
-  }
-}
+  Field,
+  JsonProtocol,
+  Packet,
+  PacketDispatcher,
+  on,
+  type Session,
+} from '@netifyjs/protocol'
 
 /**
  * A request to join a room
  * @class
  */
-class Join {
-  public readonly room: string
-
-  public constructor(room: string) {
-    this.room = room
-  }
-}
+class Join extends Packet.of({ room: Field.string({ max: 16 }) }) {}
 
 /**
  * The answer to a join
  * @class
  */
-class Joined {
-  public readonly room: string
-
-  public constructor(room: string) {
-    this.room = room
-  }
-}
+class Joined extends Packet.of({ room: Field.string({ max: 16 }) }) {}
 
 /**
  * Lets players into rooms after a slow check
@@ -402,38 +215,44 @@ class Rooms {
   @on<Join>(Join)
   public async join(session: Session<string>, packet: Join): Promise<void> {
     await Bun.sleep(1)
-    session.send(new Joined(packet.room))
+    session.send(Joined.of({ room: packet.room }))
   }
 }
 
+const server = JsonProtocol.of()
+  .add<Join>('join', Join)
+  .add<Joined>('joined', Joined)
+const client = JsonProtocol.of({ role: 'client' })
+  .add<Join>('join', Join)
+  .add<Joined>('joined', Joined)
+
 test('answers joins in the order they came', async (): Promise<void> => {
-  const outbox = new Outbox()
-  const channel = new Channel(new RecordingTransport(), {
-    logger: new ConsoleLogger({ level: 'silent' }),
-  })
+  const channel = EmbeddedChannel.of(
+    server.codec(),
+    PacketDispatcher.of<string>().add<Rooms>(new Rooms()),
+  )
+  const player = EmbeddedChannel.of(client.codec())
 
-  channel.activate((child: Channel): void => {
-    child.pipeline
-      .addLast<Outbox>('outbox', outbox)
-      .addLast<
-        PacketDispatcher<string>
-      >('rooms', PacketDispatcher.of<string>().add<Rooms>(new Rooms()))
-  })
+  player.writeOutbound(Join.of({ room: 'lobby' }), Join.of({ room: 'arena' }))
+  for (
+    let bytes = player.readOutbound();
+    bytes !== null;
+    bytes = player.readOutbound()
+  ) {
+    channel.writeInbound(bytes)
+  }
 
-  channel.receive(new Join('lobby'), 1)
-  channel.receive(new Join('arena'), 1)
-  while (outbox.sent.length < 2) await Bun.sleep(1)
+  while (channel.outboundMessages.length < 2) await channel.settle()
+  player.writeInbound(...channel.outboundMessages)
 
-  expect<unknown[]>(outbox.sent).toEqual([
-    new Joined('lobby'),
-    new Joined('arena'),
-  ])
+  expect<(Joined | null)[]>([
+    player.readInbound<Joined>(),
+    player.readInbound<Joined>(),
+  ]).toEqual([Joined.of({ room: 'lobby' }), Joined.of({ room: 'arena' })])
 })
 ```
 
-`Outbox` doesn't pass writes on, so no codec is needed. The dispatcher holds the second `Join` until the first handler settles. If two packets never arrive, `bun test` fails after its five second timeout.
-
-To test your protocol end to end, use real sockets with its codec in the client role, as in [Clients](/protocols/clients).
+The dispatcher holds the second `Join` until the first handler settles. If the replies never come, `bun test` fails after its five second timeout.
 
 ## Against a real server
 
@@ -545,7 +364,7 @@ test('shouts back over a real socket', async (): Promise<void> => {
 
 `server.port` is the port the OS picked. `server.close()` in `afterEach` closes every connection. Without it `bun test` never exits.
 
-Fake transport tests are quicker and repeatable. Keep most there and add a few over real sockets.
+Embedded tests are quicker and repeatable. Keep most there and add a few over real sockets.
 
 ## Next
 

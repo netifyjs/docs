@@ -19,22 +19,14 @@ Your protocol is a codec and a dispatcher in a Netify pipeline. It scales like a
 A room's sessions only see each other in one process, so each room lives on one shard. `ShardMap` picks the shard, and a player heading for a room on another shard gets a token and that shard's port. The client reconnects there and hands the token in.
 
 ```ts twoslash
-import { PacketCodec, Protocol } from '@netifyjs/protocol'
+import { Field, Packet, PacketCodec, Protocol } from '@netifyjs/protocol'
 
-declare class Travel {
-  public readonly room: string
-  private constructor()
-}
-declare class Moved {
-  public readonly port: number
-  public readonly token: string
-  private constructor()
-  public static of(port: number, token: string): Moved
-}
-declare class Arrive {
-  public readonly token: string
-  private constructor()
-}
+class Travel extends Packet.of({ room: Field.string({ max: 32 }) }) {}
+class Moved extends Packet.of({
+  port: Field.uint16(),
+  token: Field.string(),
+}) {}
+class Arrive extends Packet.of({ token: Field.string() }) {}
 declare class ChatCodec extends PacketCodec<object> {
   public constructor(protocol: ChatProtocol)
   protected decode(): void
@@ -93,7 +85,7 @@ class Doors {
     }
 
     const token = link.handoff(target, player)
-    session.send(Moved.of(shards.portOf(target), token))
+    session.send(Moved.of({ port: shards.portOf(target), token }))
     void session.close()
   }
 

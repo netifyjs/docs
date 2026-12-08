@@ -297,9 +297,9 @@ The codec doesn't join fragmented messages. The first frame has `finalFragment` 
 
 ### Decoding without a copy
 
-The decoder copies each frame by default. Set `inPlace: true` on `WebSocketServerProtocolHandler`, `WebSocketClientProtocolHandler` or `WebSocketFrameDecoder` to unmask in place and get slices of the read buffer.
+The decoder unmasks frames in place and hands out slices of the read buffer. A kept frame holds its whole read in memory, and its content can't grow. Copy the bytes out to keep or append to them.
 
-A kept frame then holds its whole read in memory, and its content can't grow. Copy the bytes out to keep or append to them.
+Set `inPlace: false` on `WebSocketServerProtocolHandler`, `WebSocketClientProtocolHandler` or `WebSocketFrameDecoder` to get a copy of each frame instead.
 
 ### A client
 

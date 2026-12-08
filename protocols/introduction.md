@@ -1,17 +1,17 @@
 ---
 title: Protocols
-description: 'Write your own game protocol on Netify, with packets, formats, a codec and a dispatcher that calls your methods for each packet.'
+description: 'Write your own game protocol on Netify. Describe packets once, send them as binary, JSON, XML or MessagePack, and have a dispatcher call your methods for each one.'
 ---
 
 # Protocols
 
-`@netifyjs/protocol` is for writing your own game protocol on Netify. You describe the packets, and it reads them off the socket and calls your methods. For something running straight away, go to the [Quick start](/protocols/quickstart).
+`@netifyjs/protocol` is for writing your own game protocol on Netify. You describe the packets once, pick a format, and it reads them off the socket, checks every value and calls your methods. For something running straight away, go to the [Quick start](/protocols/quickstart).
 
 ## What it's for
 
 Every game server ends up with the same parts: frames cut out of a stream, a table of opcodes, a switch over packet types and some state per connection. The package has a class for each, and they sit in an ordinary Netify pipeline.
 
-It doesn't pick a format for you. Length-prefixed binary, JSON lines or a format your game already speaks all fit.
+Packets come from a schema, and binary, JSON, XML and MessagePack all read and write them from it. A format nothing covers fits too, with your own codec.
 
 ## Install
 
@@ -25,46 +25,49 @@ It ships as TypeScript source and needs the same [TypeScript settings](/guide/in
 
 Everything comes from `@netifyjs/protocol`.
 
-| Part                     | What it does                                                         |
-| ------------------------ | -------------------------------------------------------------------- |
-| `PacketFormat`           | Reads and writes one kind of packet                                  |
-| `FormatRegistry`         | Finds a format by opcode when reading and by class when writing      |
-| `Protocol`               | Knows the wire format, hands out codecs and turns packets into bytes |
-| `PacketCodec`            | Cuts the stream into packets and sends outbound ones to the protocol |
-| `PacketDispatcher`       | Calls your method for each packet                                    |
-| `@on`, `@keyed`, `@when` | Route by packet class, by a field's value or by connection event     |
-| `Session`                | One per connection, with the logged-in user and `send`               |
-| `Opened`, `Closed`       | Events for a connection opening and closing                          |
-| `DirectWriter`           | Writes busy packets straight into the socket's buffer                |
+| Part                      | What it does                                                     |
+| ------------------------- | ---------------------------------------------------------------- |
+| `Packet`, `Field`         | Describe a packet's fields, limits and types                     |
+| `BinaryProtocol`          | Length-prefixed frames with an opcode                            |
+| `JsonProtocol`            | JSON lines, or JSON text messages on WebSocket                   |
+| `XmlProtocol`             | XML documents ended by a null byte or a newline                  |
+| `MessagePackProtocol`     | Length-prefixed MessagePack maps                                 |
+| `PacketGroup`             | Encodes a packet once for a whole room                           |
+| `PacketDispatcher`        | Calls your method for each packet                                |
+| `@on`, `@keyed`, `@when`  | Route by packet class, by a field's value or by connection event |
+| `Session`                 | One per connection, with the logged-in user and `send`           |
+| `Opened`, `Closed`        | Events for a connection opening and closing                      |
+| `Protocol`, `PacketCodec` | Bases for a wire format of your own                              |
 
 ## How the parts fit
 
-One `Protocol` per server knows the wire format. Each connection gets a codec from it, a handler that turns bytes into packets and back. A `PacketDispatcher` behind it calls your method for each packet.
+One protocol per server knows the packets. Each connection gets a codec from it, a handler that turns bytes into packets and back. A `PacketDispatcher` behind it calls your method for each packet.
 
 ```ts twoslash
-import { PacketCodec, Protocol } from '@netifyjs/protocol'
+import { ServerBootstrap, type Channel } from '@netifyjs/netify'
+import {
+  BinaryProtocol,
+  Field,
+  Packet,
+  PacketDispatcher,
+  type BinaryCodec,
+} from '@netifyjs/protocol'
 
 type Player = { readonly name: string }
-declare class ChatCodec extends PacketCodec<object> {
-  public constructor(protocol: ChatProtocol)
-  protected decode(): void
-}
-declare class ChatProtocol extends Protocol {
-  public constructor(role: 'server' | 'client')
-  public codec(): ChatCodec
-  public encode(packet: unknown): Uint8Array | null
-}
-// ---cut---
-import { ServerBootstrap, type Channel } from '@netifyjs/netify'
-import { PacketDispatcher } from '@netifyjs/protocol'
 
-const protocol = new ChatProtocol('server')
+/**
+ * A line of chat
+ * @class
+ */
+class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
+
+const protocol = BinaryProtocol.of({ length: 2, opcode: 1 }).add<Chat>(1, Chat)
 const dispatcher = PacketDispatcher.of<Player>()
 
 await new ServerBootstrap()
   .childHandler((channel: Channel): void => {
     channel.pipeline
-      .addLast<ChatCodec>('chat', protocol.codec())
+      .addLast<BinaryCodec>('chat', protocol.codec())
       .addLast<PacketDispatcher<Player>>('game', dispatcher)
   })
   .bind({ port: 7000 })
@@ -75,14 +78,10 @@ Both are ordinary handlers, and anything else in Netify fits around them, like a
 Each method in your game class has a decorator naming its packet. It gets the player's session and the typed packet.
 
 ```ts twoslash
-import { PacketDispatcher } from '@netifyjs/protocol'
+import { Field, Packet, PacketDispatcher } from '@netifyjs/protocol'
 
 type Player = { readonly name: string }
-declare class Chat {
-  public readonly text: string
-  private constructor()
-  public static of(text: string): Chat
-}
+class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 declare const dispatcher: PacketDispatcher<Player>
 // ---cut---
 import { type Session, on } from '@netifyjs/protocol'
@@ -99,7 +98,7 @@ class Echo {
    */
   @on<Chat>(Chat)
   public chat(session: Session<Player>, packet: Chat): void {
-    session.send(Chat.of(`You said ${packet.text}`))
+    session.send(Chat.of({ text: `You said ${packet.text}` }))
   }
 }
 
@@ -117,5 +116,7 @@ A protocol runs under Netify's [clustering](/scaling/clustering), [sharding](/sc
 ## Next
 
 - [Quick start](/protocols/quickstart): a JSON lines server you can talk to with `nc`
-- [Your own protocol](/protocols/custom): designing a binary protocol from scratch
+- [Packets](/protocols/packets): fields, limits and checks
+- [Formats](/protocols/formats): binary, JSON, XML, MessagePack and WebSocket
+- [Your own protocol](/protocols/custom): a wire format of your own
 - [Clients](/protocols/clients): connecting from Bun, waiting for replies and load testing

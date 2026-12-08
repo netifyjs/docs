@@ -1,11 +1,11 @@
 ---
 title: Your own protocol
-description: 'Design a binary wire protocol for Netify with packets, formats, a Protocol and a PacketCodec, then handle it on a server and a client with decorated methods.'
+description: 'Write a wire format of your own for Netify with a Protocol and a PacketCodec, keep schema packets and their checks, and handle it on a server and a client.'
 ---
 
 # Your own protocol
 
-A small binary chat protocol, with a server and a client. Porting a format your game already speaks takes the same steps.
+The [built-in formats](/protocols/formats) cover most games. When your game already speaks something they don't, like a header with flags or text with its own escaping, write a `Protocol` and a `PacketCodec` yourself. This page builds a small binary chat by hand to show the parts.
 
 ## The wire format
 
@@ -23,9 +23,8 @@ An existing server's parts line up like this:
 
 | In your old server               | Here                                  |
 | -------------------------------- | ------------------------------------- |
-| A message struct or class        | A packet class                        |
-| Its read and write functions     | A `PacketFormat`                      |
-| The opcode table                 | A `FormatRegistry`                    |
+| A message struct or class        | A [packet](/protocols/packets) class  |
+| Its read and write functions     | `read` and `encode` on a `Protocol`   |
 | The loop that cuts up the stream | `decode` on a `PacketCodec`           |
 | The switch over opcodes          | `@on` methods on a `PacketDispatcher` |
 | Per connection state             | `session.user`                        |
@@ -33,130 +32,41 @@ An existing server's parts line up like this:
 
 ## Packets
 
-A packet is a plain class holding what was on the wire, with no bytes in it.
+Packets are schema classes, the same as with the built-in formats. Your protocol does the reading and writing, and the schema still holds the rules.
 
 ```ts twoslash
+import { Field, Packet } from '@netifyjs/protocol'
+
 /**
  * A client giving its name
  * @class
  */
-class Login {
-  /**
-   * Name they asked for
-   */
-  public readonly name: string
-
-  /**
-   * @param name name they asked for
-   */
-  private constructor(name: string) {
-    this.name = name
-  }
-
-  /**
-   * A login under a name
-   * @param name name they asked for
-   */
-  public static of(name: string): Login {
-    return new Login(name)
-  }
-}
-```
-
-`Chat` is the same with a `text` field. Each kind of packet needs its own class, since the dispatcher routes by class.
-
-## Formats
-
-A format reads and writes one kind of packet. `PacketFormat<P, R, W>` is generic over the packet, its source and its target, here both a `ByteBuf` holding the body. It carries its opcode too.
-
-```ts twoslash
-declare class Login {
-  public readonly name: string
-  private constructor()
-  public static of(name: string): Login
-}
-// ---cut---
-import { type ByteBuf } from '@netifyjs/netify'
-import { type PacketFormat } from '@netifyjs/protocol'
+class Login extends Packet.of({ name: Field.string({ min: 1, max: 16 }) }) {}
 
 /**
- * How a packet's body is read and written, with its opcode
- */
-type ChatFormat = PacketFormat<object, ByteBuf, ByteBuf> & {
-  /**
-   * The byte that names the packet
-   */
-  readonly opcode: number
-}
-
-/**
- * Login on the wire
+ * A line of chat
  * @class
  */
-class LoginFormat implements ChatFormat {
-  /**
-   * The byte that names the packet
-   */
-  public readonly opcode: number = 1
-
-  /**
-   * Reads the name
-   * @param reader the packet's body
-   */
-  public read(reader: ByteBuf): Login {
-    return Login.of(reader.readString(reader.readableBytes))
-  }
-
-  /**
-   * Writes the name
-   * @param packet the login
-   * @param writer the packet's body
-   */
-  public write(packet: Login, writer: ByteBuf): void {
-    writer.writeString(packet.name)
-  }
-}
+class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 ```
 
-`ChatLineFormat` does the same for `Chat` with opcode 2.
+The dispatcher routes by class, so each kind of packet needs its own.
 
 ## The protocol
 
-Every connection shares one `Protocol`. It hands out codecs and turns packets into bytes. Its `FormatRegistry` finds formats by opcode when reading and by class when writing.
+Every connection shares one `Protocol`. It hands out codecs, reads packets out of frames and turns packets into bytes.
 
 ```ts twoslash
-import { type PacketCodec, type PacketFormat } from '@netifyjs/protocol'
-
-declare class Login {
-  public readonly name: string
-  private constructor()
-  public static of(name: string): Login
-}
-declare class Chat {
-  public readonly text: string
-  private constructor()
-  public static of(text: string): Chat
-}
-type ChatFormat = PacketFormat<object, ByteBuf, ByteBuf> & {
-  readonly opcode: number
-}
-declare class LoginFormat implements ChatFormat {
-  public readonly opcode: number
-  public read(reader: ByteBuf): Login
-  public write(packet: Login, writer: ByteBuf): void
-}
-declare class ChatLineFormat implements ChatFormat {
-  public readonly opcode: number
-  public read(reader: ByteBuf): Chat
-  public write(packet: Chat, writer: ByteBuf): void
-}
+import { Field, Packet, PacketCodec } from '@netifyjs/protocol'
+class Login extends Packet.of({ name: Field.string({ min: 1, max: 16 }) }) {}
+class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 declare class ChatCodec extends PacketCodec<object> {
   public constructor(protocol: ChatProtocol)
   protected decode(): void
 }
 // ---cut---
-import { ByteBuf } from '@netifyjs/netify'
-import { FormatRegistry, Protocol, type Role } from '@netifyjs/protocol'
+import { ByteBuf, DecoderError, EncoderError } from '@netifyjs/netify'
+import { Protocol, type Role, type SchemaType } from '@netifyjs/protocol'
 
 /**
  * Frames of a two byte length, an opcode and a body
@@ -164,19 +74,10 @@ import { FormatRegistry, Protocol, type Role } from '@netifyjs/protocol'
  */
 class ChatProtocol extends Protocol {
   /**
-   * Every packet it knows
-   */
-  private readonly formats: FormatRegistry<number, ChatFormat>
-
-  /**
    * @param role which end of the connection this is
    */
   public constructor(role: Role) {
     super(role)
-
-    this.formats = new FormatRegistry<number, ChatFormat>()
-      .add(1, Login, new LoginFormat())
-      .add(2, Chat, new ChatLineFormat())
   }
 
   /**
@@ -187,12 +88,22 @@ class ChatProtocol extends Protocol {
   }
 
   /**
-   * A packet from its opcode and body, or null
+   * A packet from its opcode and body
    * @param opcode the byte that names the packet
    * @param body everything after it
    */
-  public read(opcode: number, body: ByteBuf): object | null {
-    return this.formats.keyed(opcode)?.read(body) ?? null
+  public read(opcode: number, body: ByteBuf): Login | Chat {
+    const text = body.readString(body.readableBytes)
+
+    if (opcode === 1) {
+      return ChatProtocol.checked<Login>(Login, Login.of({ name: text }))
+    }
+
+    if (opcode === 2) {
+      return ChatProtocol.checked<Chat>(Chat, Chat.of({ text }))
+    }
+
+    throw new DecoderError('Opcode is unknown')
   }
 
   /**
@@ -200,24 +111,42 @@ class ChatProtocol extends Protocol {
    * @param packet what's being sent
    */
   public encode(packet: unknown): Uint8Array | null {
-    if (typeof packet !== 'object' || packet === null) return null
+    if (!(packet instanceof Login || packet instanceof Chat)) return null
 
-    const format = this.formats.typed(packet)
-    if (format === null) return null
+    const type = packet instanceof Login ? Login : Chat
+    const reason = type.schema.refusal(packet)
+    if (reason !== null) throw new EncoderError(reason)
 
     const frame = ByteBuf.allocate(64)
-    frame.writeUint16(0).writeUint8(format.opcode)
-    format.write(packet, frame)
+    frame.writeUint16(0).writeUint8(packet instanceof Login ? 1 : 2)
+    frame.writeString(packet instanceof Login ? packet.name : packet.text)
     frame.setUint16(0, frame.readableBytes - 2)
 
     return frame.readBytes(frame.readableBytes)
   }
+
+  /**
+   * A packet that keeps to its schema
+   * @param type the packet class
+   * @param packet what was read
+   */
+  private static checked<P>(type: SchemaType<P>, packet: P): P {
+    const reason = type.schema.refusal(packet)
+    if (reason !== null) throw new DecoderError(reason)
+
+    return packet
+  }
 }
 ```
 
-`encode` writes a placeholder length, then the opcode and body, then fills in the length. For anything that isn't its packet it returns null, and the codec passes it through untouched.
+| Piece                    | What it does                                                |
+| ------------------------ | ----------------------------------------------------------- |
+| `Login.of(values)`       | Builds a packet without checking it                         |
+| `schema.refusal(packet)` | The first rule a packet breaks, or null                     |
+| `encode` returning null  | Hands anything that isn't its packet on down the pipeline   |
+| The role                 | `'server'` or `'client'`, which end the protocol speaks for |
 
-The role, `'server'` or `'client'`, says which end the protocol speaks for. Here both ends send the same packets. When they differ, register different formats per role.
+`encode` writes a placeholder length, then the opcode and body, then fills in the length.
 
 ## The codec
 
@@ -229,7 +158,7 @@ import { Protocol } from '@netifyjs/protocol'
 declare class ChatProtocol extends Protocol {
   public constructor()
   public codec(): ChatCodec
-  public read(opcode: number, body: ByteBuf): object | null
+  public read(opcode: number, body: ByteBuf): object
   public encode(packet: unknown): Uint8Array | null
 }
 // ---cut---
@@ -274,8 +203,6 @@ class ChatCodec extends PacketCodec<object> {
       input.skipBytes(2)
       const opcode = input.readUint8()
       const packet = this.chat.read(opcode, input.readSlice(length - 1))
-      if (packet === null) throw new Error('Opcode is unknown')
-
       this.push(out, packet, start)
     }
   }
@@ -296,18 +223,9 @@ class ChatCodec extends PacketCodec<object> {
 `@on(Login)` sends every `Login` to that method with the connection's session. `PacketDispatcher.of<Player>()` sets the type of `session.user`.
 
 ```ts twoslash
-import { PacketCodec, Protocol } from '@netifyjs/protocol'
-
-declare class Login {
-  public readonly name: string
-  private constructor()
-  public static of(name: string): Login
-}
-declare class Chat {
-  public readonly text: string
-  private constructor()
-  public static of(text: string): Chat
-}
+import { Field, Packet, PacketCodec, Protocol } from '@netifyjs/protocol'
+class Login extends Packet.of({ name: Field.string({ min: 1, max: 16 }) }) {}
+class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 declare class ChatCodec extends PacketCodec<object> {
   public constructor(protocol: ChatProtocol)
   protected decode(): void
@@ -374,7 +292,7 @@ class ChatRoom {
   public chat(session: Session<Player>, packet: Chat): void {
     if (session.user === null) return
 
-    const line = Chat.of(`${session.user.name}: ${packet.text}`)
+    const line = Chat.of({ text: `${session.user.name}: ${packet.text}` })
     for (const other of this.sessions) other.send(line)
   }
 
@@ -425,16 +343,9 @@ Outside a handler, use `Session.of<Player>(channel)`. A send from outside a read
 `@when` listens for events that aren't packets, like `Opened` and `Closed`. Anything fired with `fireUserEventTriggered` arrives too, such as idle events from an [`IdleStateHandler`](/guide/handlers).
 
 ```ts twoslash
-declare class Login {
-  public readonly name: string
-  private constructor()
-  public static of(name: string): Login
-}
-declare class Chat {
-  public readonly text: string
-  private constructor()
-  public static of(text: string): Chat
-}
+import { Field, Packet } from '@netifyjs/protocol'
+class Login extends Packet.of({ name: Field.string({ min: 1, max: 16 }) }) {}
+class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 type Player = { readonly name: string }
 // ---cut---
 import { IdleStateEvent } from '@netifyjs/netify'
@@ -443,7 +354,7 @@ import { Opened, type Session, when } from '@netifyjs/protocol'
 class Doorman {
   @when<Opened>(Opened)
   public opened(session: Session<Player>): void {
-    session.send(Chat.of('Who are you'))
+    session.send(Chat.of({ text: 'Who are you' }))
   }
 
   @when<IdleStateEvent>(IdleStateEvent)
@@ -452,6 +363,8 @@ class Doorman {
   }
 }
 ```
+
+`@on(Opened)` throws `Event is routed with on` as soon as the class is defined. Any other event that only has an `@on` method, or a packet that only has `@when`, sends the same kind of error to `exceptionCaught`.
 
 Listeners on one event run in the order they were added. An `async` one holds reads and the next listener waits.
 
@@ -462,24 +375,28 @@ A session that moves to another worker doesn't get `Opened` again. `Closed` fire
 When one packet carries every command with its name inside, give it a `route` field and `@keyed` picks the method by its value.
 
 ```ts twoslash
-declare class Command {
-  public readonly route: string
-  public readonly parameters: readonly string[]
-  private constructor()
-  public static of(route: string, parameters: readonly string[]): Command
-}
+import { Field, Packet } from '@netifyjs/protocol'
 // ---cut---
 import { type Session, keyed } from '@netifyjs/protocol'
+
+/**
+ * Every command, named by its route
+ * @class
+ */
+class Command extends Packet.of({
+  route: Field.string({ max: 16 }),
+  parameters: Field.list<string>(Field.string({ max: 32 }), { max: 8 }),
+}) {}
 
 class GameHandler {
   @keyed<Command>(Command, 'move')
   public move(session: Session, packet: Command): void {
-    session.send(Command.of('moved', packet.parameters))
+    session.send(Command.of({ route: 'moved', parameters: packet.parameters }))
   }
 
   @keyed<Command>(Command, 'take')
   public take(session: Session, packet: Command): void {
-    session.send(Command.of('taken', packet.parameters))
+    session.send(Command.of({ route: 'taken', parameters: packet.parameters }))
   }
 }
 ```
@@ -491,18 +408,9 @@ class GameHandler {
 The client builds the protocol in the client role on a Netify `Bootstrap`, with its own dispatcher.
 
 ```ts twoslash
-import { PacketCodec, Protocol } from '@netifyjs/protocol'
-
-declare class Login {
-  public readonly name: string
-  private constructor()
-  public static of(name: string): Login
-}
-declare class Chat {
-  public readonly text: string
-  private constructor()
-  public static of(text: string): Chat
-}
+import { Field, Packet, PacketCodec, Protocol } from '@netifyjs/protocol'
+class Login extends Packet.of({ name: Field.string({ min: 1, max: 16 }) }) {}
+class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 declare class ChatCodec extends PacketCodec<object> {
   public constructor(protocol: ChatProtocol)
   protected decode(): void
@@ -525,8 +433,8 @@ import {
 class Chatter {
   @when<Opened>(Opened)
   public opened(session: Session): void {
-    session.send(Login.of('ada'))
-    session.send(Chat.of('hello everyone'))
+    session.send(Login.of({ name: 'ada' }))
+    session.send(Chat.of({ text: 'hello everyone' }))
   }
 
   @on<Chat>(Chat)
@@ -546,7 +454,7 @@ const channel = await new Bootstrap()
   })
   .connect({ hostname: '127.0.0.1', port: 7000 })
 
-channel.writeAndFlush(Chat.of('and one more'))
+channel.writeAndFlush(Chat.of({ text: 'and one more' }))
 ```
 
 It prints `ada: hello everyone` and then `ada: and one more`. Waiting for replies and running bots are in [Clients](/protocols/clients).
@@ -559,11 +467,8 @@ Each packet `encode` returns is a new `Uint8Array` that gets copied into the soc
 - `write(packet, target, offset)` writes the packet into `target` at `offset` and returns how many bytes it used, or -1.
 
 ```ts twoslash
-declare class Chat {
-  public readonly text: string
-  private constructor()
-  public static of(text: string): Chat
-}
+import { Field, Packet } from '@netifyjs/protocol'
+class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 // ---cut---
 import { type DirectWriter } from '@netifyjs/protocol'
 
@@ -617,7 +522,7 @@ class ChatWriter implements DirectWriter {
 
 `ChatProtocol` returns one with `public override straight(): DirectWriter { return new ChatWriter() }`. Each codec asks once.
 
-It's used only with no outbound handler between the codec and the socket. A packet over 4 KiB, a WebSocket channel or a `write` that returns -1 falls back to `encode`.
+It's used only with no outbound handler between the codec and the socket. A packet over 4 KiB, a WebSocket channel or a `write` that returns -1 falls back to `encode`. `BinaryProtocol` already writes this way.
 
 ## Next
 
