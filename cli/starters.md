@@ -9,25 +9,19 @@ Pick one when `bun create @netifyjs` asks, or pass `--kind` and `--template`.
 
 ## Servers
 
-| Name           | What it builds                      | Port                 |
-| -------------- | ----------------------------------- | -------------------- |
-| `tcp`          | Line based chat room                | 9000                 |
-| `websocket`    | Chat room for browsers              | 8080, path `/chat`   |
-| `udp`          | Echoes every datagram back          | 9000                 |
-| `reliable`     | Reliable UDP game with lanes        | 7777                 |
-| `http`         | JSON API with routes                | 8080                 |
-| `smartfox`     | SmartFoxServer 2X server            | 9933                 |
-| `smartfox-pro` | SmartFoxServer Pro server           | 9339                 |
-| `photon`       | Photon name, master and game server | Photon's usual ports |
-| `sharded`      | SmartFoxServer 2X over every core   | 9933                 |
+| Name        | What it builds               | Port               |
+| ----------- | ---------------------------- | ------------------ |
+| `tcp`       | Line based chat room         | 9000               |
+| `websocket` | Chat room for browsers       | 8080, path `/chat` |
+| `udp`       | Echoes every datagram back   | 9000               |
+| `reliable`  | Reliable UDP game with lanes | 7777               |
+| `http`      | JSON API with routes         | 8080               |
 
-Every server but `photon` reads `PORT`:
+Every server reads `PORT`:
 
 ```sh
 PORT=4000 bun run dev
 ```
-
-The last four also get `@netifyjs/protocol`.
 
 ### TCP chat
 
@@ -75,59 +69,19 @@ curl localhost:8080/health
 
 See [HTTP](/transports/http).
 
-### SmartFoxServer 2X
-
-A [SmartFoxServer 2X](/protocols/smartfox-2x) server for existing clients. The `game` zone is in `src/zones`, and `src/score` has a score extension. Point a client at port 9933, zone `game`.
-
-### SmartFoxServer Pro
-
-The same game for [SmartFoxServer Pro](/protocols/smartfox-pro). The `game` zone has a lobby and a two seat room, and `src/score` has a JSON extension. A client calls `sendXtMessage('game', 'score', { points: 10 }, 'json')`. Point it at port 9339, zone `game`.
-
-### Photon server
-
-A [Photon](/protocols/photon) name, master and game server in one process.
-
-| Server | UDP  | TCP  |
-| ------ | ---- | ---- |
-| Name   | 5058 | 4533 |
-| Master | 5055 | 4530 |
-| Game   | 5056 | 4531 |
-
-| Variable    | What it is                                          |
-| ----------- | --------------------------------------------------- |
-| `TOKEN_KEY` | Key the servers seal login tokens with              |
-| `HMAC_KEY`  | Key that signs the tokens                           |
-| `ADDRESS`   | Address clients get sent to, `127.0.0.1` by default |
-
-`.env` fills the keys with random values. Set `ADDRESS` to the public address for remote clients.
-
-### Sharded SmartFox
-
-The SmartFoxServer 2X game over a [cluster](/scaling/clustering), one shard per worker on the same port. A zone lives on one shard, and players on any shard can join it. Zones sit in [slots](/scaling/membership#slots) and move between shards with their players. See [Protocols and scaling](/protocols/scaling).
-
-| Variable  | What it is                                   |
-| --------- | -------------------------------------------- |
-| `PORT`    | Port every shard listens on, 9933 by default |
-| `WORKERS` | How many shards, one per core by default     |
-
-On Ctrl+C each shard hands its zones to the others before closing. The test puts players from two shards in one zone.
-
 ## Clients
 
 Each client talks to the server of the same name on its default port.
 
-| Name           | What it does                            | Settings                       |
-| -------------- | --------------------------------------- | ------------------------------ |
-| `tcp`          | Sends what you type, prints the room    | `HOST`, `PORT`                 |
-| `websocket`    | The same over WebSocket                 | `URL`                          |
-| `udp`          | Sends what you type, prints replies     | `HOST`, `PORT`                 |
-| `reliable`     | Chats and sends a position each second  | `HOST`, `PORT`                 |
-| `http`         | Calls `/` and `/health` and prints them | `HOST`, `PORT`                 |
-| `smartfox`     | Bot that logs in, joins and scores      | `HOST`, `PORT`, `NAME`         |
-| `smartfox-pro` | The same bot for SmartFoxServer Pro     | `HOST`, `PORT`, `NAME`         |
-| `photon`       | Bot that joins a room and chats         | `HOST`, `PORT`, `NAME`, `ROOM` |
+| Name        | What it does                            | Settings       |
+| ----------- | --------------------------------------- | -------------- |
+| `tcp`       | Sends what you type, prints the room    | `HOST`, `PORT` |
+| `websocket` | The same over WebSocket                 | `URL`          |
+| `udp`       | Sends what you type, prints replies     | `HOST`, `PORT` |
+| `reliable`  | Chats and sends a position each second  | `HOST`, `PORT` |
+| `http`      | Calls `/` and `/health` and prints them | `HOST`, `PORT` |
 
-`HOST` defaults to `127.0.0.1`. Without `NAME`, a bot picks one like `bot-417`.
+`HOST` defaults to `127.0.0.1`.
 
 ### TCP chat client
 
@@ -148,18 +102,6 @@ Uses the lanes of the [reliable server](#reliable-udp-game). Typed lines go on t
 ### HTTP client
 
 Sends `GET` requests over one keep-alive connection with `HttpClientCodec`. In your own code, `fetch` is usually enough.
-
-### SmartFoxServer 2X bot
-
-Handshakes, logs in to `game` and joins `Lobby`. Every two seconds it sends points to the score extension and prints the total. The bot is an `@on` class in `src/bot`.
-
-### SmartFoxServer Pro bot
-
-Joins the first free room and sends its score as a JSON extension message.
-
-### Photon bot
-
-Logs in with `PhotonClient` and joins or makes the room in `ROOM`. Typed lines go to the room as events. Run two against the [Photon server](#photon-server).
 
 ## Next
 

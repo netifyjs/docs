@@ -151,10 +151,6 @@ A slot is never served by two shards at once. During a move the old shard keeps 
 
 `drop` throws a slot away, like after a fence. Its players are disconnected and anything unsaved is gone.
 
-::: tip
-The protocols in `@netifyjs/protocol` write the mover for you, players and sockets included. See [Protocols across cores](/protocols/scaling#adding-and-removing-shards).
-:::
-
 ### Balancing
 
 Each shard reports every slot's `weight` to the others. One shard reads the numbers and moves the busiest slots off any shard above the average by more than `tolerance`.
@@ -194,5 +190,4 @@ The handshake signs the version, so nobody in between can force an older one.
 
 ## Next
 
-- [Protocols across cores](/protocols/scaling) for SmartFox and Photon zones that move with their players
 - [Deploying](/production/deploying)

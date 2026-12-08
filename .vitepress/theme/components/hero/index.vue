@@ -52,8 +52,8 @@ const copy = async (): Promise<void> => {
       </h1>
       <p class="lead">
         NetifyJS gives you channels, pipelines and codecs for TCP, UDP and
-        WebSocket, built for game servers. SmartFoxServer and Photon protocols
-        come ready-made.
+        WebSocket, built for game servers. Write your game's own protocol on top
+        and run it on every core.
       </p>
       <div class="actions">
         <a class="button primary" :href="withBase('/guide/introduction')">

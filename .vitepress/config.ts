@@ -38,9 +38,9 @@ const STRUCTURED = JSON.stringify({
       name: 'NetifyJS',
       alternateName: ['netifyjs', 'Netify', 'netify.js', '@netifyjs/netify'],
       description:
-        'A Netty-inspired networking framework for Bun, for TCP, UDP, reliable UDP and WebSocket servers, with ready-made SmartFoxServer and Photon protocols.',
+        'A Netty-inspired networking framework for Bun, for TCP, UDP, reliable UDP and WebSocket servers, with the parts to write your own game protocol.',
       keywords:
-        'Bun, TypeScript, Netty, networking, game server, multiplayer, TCP, UDP, WebSocket, Socket.IO alternative, SmartFoxServer, SFS2X, Photon, game protocol',
+        'Bun, TypeScript, Netty, networking, game server, multiplayer, TCP, UDP, WebSocket, Socket.IO alternative, game protocol',
       url: SITE,
       codeRepository: 'https://github.com/netifyjs/netify',
       sameAs: [
@@ -54,12 +54,12 @@ const STRUCTURED = JSON.stringify({
     {
       '@type': 'SoftwareSourceCode',
       '@id': `${SITE}/#protocol`,
-      name: 'Netify protocols',
-      alternateName: ['@netifyjs/protocol'],
+      name: 'NetifyJS protocol',
+      alternateName: ['@netifyjs/protocol', 'netifyjs protocol'],
       description:
-        'SmartFoxServer Pro, SmartFoxServer 2X and Photon servers for Netify, and the parts for writing your own game protocol.',
+        'Packets, codecs and routing for writing your own game protocol on NetifyJS.',
       keywords:
-        'SmartFoxServer Pro, SmartFoxServer 2X, SFS2X, Photon Realtime, Photon Server, BlueBox, game protocol, Bun, TypeScript',
+        'game protocol, binary protocol, packet codec, packet dispatcher, multiplayer, Bun, TypeScript',
       url: `${SITE}/protocols/introduction`,
       isPartOf: { '@id': `${SITE}/#software` },
       programmingLanguage: 'TypeScript',
@@ -125,7 +125,7 @@ export default defineConfig({
    * The site description
    */
   description:
-    'A Netty-inspired networking framework for Bun, for TCP, UDP, reliable UDP and WebSocket servers, with ready-made SmartFoxServer and Photon protocols.',
+    'A Netty-inspired networking framework for Bun, for TCP, UDP, reliable UDP and WebSocket servers, with the parts to write your own game protocol.',
   /**
    * Extra head tags
    */
@@ -189,12 +189,12 @@ export default defineConfig({
          * Line under the heading
          */
         description:
-          'A Netty-inspired networking framework for Bun. TCP, UDP, reliable UDP and WebSocket servers with one handler model, built for game servers. SmartFoxServer and Photon protocols come ready-made.',
+          'A Netty-inspired networking framework for Bun. TCP, UDP, reliable UDP and WebSocket servers with one handler model, built for game servers and their own wire protocols.',
         /**
          * Short pitch before the page list
          */
         details:
-          "Install it with `bun add @netifyjs/netify`. It ports Netty's channels, pipelines, handlers and codecs to TypeScript on Bun, and adds clustering, sharding with player handoff, and gateways for multiplayer games. `@netifyjs/protocol` is a second package with SmartFoxServer Pro, SmartFoxServer 2X and Photon servers that existing clients connect to, and the parts for writing your own protocol.",
+          "Install it with `bun add @netifyjs/netify`. It ports Netty's channels, pipelines, handlers and codecs to TypeScript on Bun, and adds clustering, sharding with player handoff, and gateways for multiplayer games. `@netifyjs/protocol` is a second package for writing your own game protocol, with packets, codecs and decorator routing.",
         /**
          * The landing page is all components
          */
@@ -302,18 +302,6 @@ export default defineConfig({
             paths: {
               '@netifyjs/netify': [resolve(SOURCE.root, 'src/index.ts')],
               '@netifyjs/protocol': [resolve(SOURCE.protocol, 'src/index.ts')],
-              '@netifyjs/protocol/scale': [
-                resolve(SOURCE.protocol, 'src/scale/index.ts'),
-              ],
-              '@netifyjs/protocol/photon': [
-                resolve(SOURCE.protocol, 'src/photon/index.ts'),
-              ],
-              '@netifyjs/protocol/smartfox/pro': [
-                resolve(SOURCE.protocol, 'src/smartfox/pro/index.ts'),
-              ],
-              '@netifyjs/protocol/smartfox/x2': [
-                resolve(SOURCE.protocol, 'src/smartfox/x2/index.ts'),
-              ],
             },
           },
         },

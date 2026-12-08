@@ -1,0 +1,7 @@
+/protocols/smartfox-pro /protocols/custom 301
+/protocols/smartfox-2x /protocols/custom 301
+/protocols/photon /protocols/custom 301
+/protocols/stores /protocols/custom 301
+/migrating/smartfox-pro /protocols/custom 301
+/migrating/smartfox-2x /protocols/custom 301
+/migrating/photon /protocols/custom 301

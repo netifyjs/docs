@@ -1,17 +1,17 @@
 ---
 title: Protocols
-description: 'Run SmartFoxServer Pro, SmartFoxServer 2X or Photon clients against a Netify server, or write a wire protocol of your own.'
+description: 'Write your own game protocol on Netify, with packets, formats, a codec and a dispatcher that calls your methods for each packet.'
 ---
 
 # Protocols
 
-`@netifyjs/protocol` runs servers that existing SmartFoxServer and Photon clients connect to unchanged. You can also build your own protocol from the same parts. For something running straight away, go to the [Quick start](/protocols/quickstart).
+`@netifyjs/protocol` is for writing your own game protocol on Netify. You describe the packets, and it reads them off the socket and calls your methods. For something running straight away, go to the [Quick start](/protocols/quickstart).
 
 ## What it's for
 
-Clients already in players' hands need a server that matches their wire format byte for byte. The package does that for three servers, and the server behind them is a Netify pipeline in TypeScript.
+Every game server ends up with the same parts: frames cut out of a stream, a table of opcodes, a switch over packet types and some state per connection. The package has a class for each, and they sit in an ordinary Netify pipeline.
 
-The same classes work for a format of your own.
+It doesn't pick a format for you. Length-prefixed binary, JSON lines or a format your game already speaks all fit.
 
 ## Install
 
@@ -23,40 +23,51 @@ It ships as TypeScript source and needs the same [TypeScript settings](/guide/in
 
 ## What's in it
 
-| Import                            | What you get                                                        |
-| --------------------------------- | ------------------------------------------------------------------- |
-| `@netifyjs/protocol`              | `Protocol`, `PacketCodec`, `FormatRegistry` and the dispatcher      |
-| `@netifyjs/protocol/smartfox/pro` | [SmartFoxServer Pro](/protocols/smartfox-pro), zones and BlueBox    |
-| `@netifyjs/protocol/smartfox/x2`  | [SmartFoxServer 2X](/protocols/smartfox-2x), with UDP and WebSocket |
-| `@netifyjs/protocol/photon`       | [Photon](/protocols/photon), with its Name, Master and Game servers |
-| `@netifyjs/protocol/scale`        | [Running a protocol on several cores](/protocols/scaling)           |
+Everything comes from `@netifyjs/protocol`.
+
+| Part                     | What it does                                                         |
+| ------------------------ | -------------------------------------------------------------------- |
+| `PacketFormat`           | Reads and writes one kind of packet                                  |
+| `FormatRegistry`         | Finds a format by opcode when reading and by class when writing      |
+| `Protocol`               | Knows the wire format, hands out codecs and turns packets into bytes |
+| `PacketCodec`            | Cuts the stream into packets and sends outbound ones to the protocol |
+| `PacketDispatcher`       | Calls your method for each packet                                    |
+| `@on`, `@keyed`, `@when` | Route by packet class, by a field's value or by connection event     |
+| `Session`                | One per connection, with the logged-in user and `send`               |
+| `Opened`, `Closed`       | Events for a connection opening and closing                          |
+| `DirectWriter`           | Writes busy packets straight into the socket's buffer                |
 
 ## How the parts fit
 
 One `Protocol` per server knows the wire format. Each connection gets a codec from it, a handler that turns bytes into packets and back. A `PacketDispatcher` behind it calls your method for each packet.
 
 ```ts twoslash
-import { ServerBootstrap, type Channel } from '@netifyjs/netify'
-import { PacketDispatcher, type Session } from '@netifyjs/protocol'
-import {
-  RawReply,
-  type RawRequest,
-  SmartFoxPro,
-  type SmartFoxProCodec,
-  type User,
-  raw,
-} from '@netifyjs/protocol/smartfox/pro'
+import { PacketCodec, Protocol } from '@netifyjs/protocol'
+
+type Player = { readonly name: string }
+declare class ChatCodec extends PacketCodec<object> {
+  public constructor(protocol: ChatProtocol)
+  protected decode(): void
+}
+declare class ChatProtocol extends Protocol {
+  public constructor(role: 'server' | 'client')
+  public codec(): ChatCodec
+  public encode(packet: unknown): Uint8Array | null
+}
 // ---cut---
-const smartfox = SmartFoxPro.server()
-const dispatcher = PacketDispatcher.of<User>()
+import { ServerBootstrap, type Channel } from '@netifyjs/netify'
+import { PacketDispatcher } from '@netifyjs/protocol'
+
+const protocol = new ChatProtocol('server')
+const dispatcher = PacketDispatcher.of<Player>()
 
 await new ServerBootstrap()
   .childHandler((channel: Channel): void => {
     channel.pipeline
-      .addLast<SmartFoxProCodec>('smartfox', smartfox.codec())
-      .addLast<PacketDispatcher<User>>('game', dispatcher)
+      .addLast<ChatCodec>('chat', protocol.codec())
+      .addLast<PacketDispatcher<Player>>('game', dispatcher)
   })
-  .bind({ port: 9339 })
+  .bind({ port: 7000 })
 ```
 
 Both are ordinary handlers, and anything else in Netify fits around them, like an `IdleStateHandler` or TLS.
@@ -64,35 +75,47 @@ Both are ordinary handlers, and anything else in Netify fits around them, like a
 Each method in your game class has a decorator naming its packet. It gets the player's session and the typed packet.
 
 ```ts twoslash
-import { ServerBootstrap, type Channel } from '@netifyjs/netify'
-import { PacketDispatcher, type Session } from '@netifyjs/protocol'
-import {
-  RawReply,
-  type RawRequest,
-  SmartFoxPro,
-  type SmartFoxProCodec,
-  type User,
-  raw,
-} from '@netifyjs/protocol/smartfox/pro'
+import { PacketDispatcher } from '@netifyjs/protocol'
 
-const dispatcher = PacketDispatcher.of<User>()
+type Player = { readonly name: string }
+declare class Chat {
+  public readonly text: string
+  private constructor()
+  public static of(text: string): Chat
+}
+declare const dispatcher: PacketDispatcher<Player>
 // ---cut---
-class MoveHandler {
-  @raw('move')
-  public move(session: Session<User>, packet: RawRequest): void {
-    session.send(RawReply.of(['moved', ...packet.parameters]))
+import { type Session, on } from '@netifyjs/protocol'
+
+/**
+ * Answers chat lines
+ * @class
+ */
+class Echo {
+  /**
+   * Says a line back
+   * @param session who said it
+   * @param packet their line
+   */
+  @on<Chat>(Chat)
+  public chat(session: Session<Player>, packet: Chat): void {
+    session.send(Chat.of(`You said ${packet.text}`))
   }
 }
 
-dispatcher.add<MoveHandler>(new MoveHandler())
+dispatcher.add<Echo>(new Echo())
 ```
 
 `session.send` queues the reply, and it goes out with everything else from the same read (see the [write model](/guide/how-it-works#writing)). A method can be `async`. Later packets from that client wait until it finishes.
 
 These are standard decorators, with no `experimentalDecorators` or `reflect-metadata`.
 
+## Scaling
+
+A protocol runs under Netify's [clustering](/scaling/clustering), [sharding](/scaling/sharding) and [gateways](/scaling/games#gateways) like any other pipeline. [Across cores](/protocols/scaling) shows rooms living on shards, with players handed between them.
+
 ## Next
 
-- [Quick start](/protocols/quickstart): a running server for each protocol, with a client connected
+- [Quick start](/protocols/quickstart): a JSON lines server you can talk to with `nc`
 - [Your own protocol](/protocols/custom): designing a binary protocol from scratch
-- [Clients](/protocols/clients): every way to connect to these servers, including bots for load tests
+- [Clients](/protocols/clients): connecting from Bun, waiting for replies and load testing

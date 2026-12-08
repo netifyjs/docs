@@ -217,7 +217,7 @@ class ChatProtocol extends Protocol {
 
 `encode` writes a placeholder length, then the opcode and body, then fills in the length. For anything that isn't its packet it returns null, and the codec passes it through untouched.
 
-The role, `'server'` or `'client'`, says which end the protocol speaks for. Here both ends send the same packets. When they differ, register different formats per role, as `SmartFoxPro.server()` and `SmartFoxPro.client()` do.
+The role, `'server'` or `'client'`, says which end the protocol speaks for. Here both ends send the same packets. When they differ, register different formats per role.
 
 ## The codec
 
@@ -484,7 +484,7 @@ class GameHandler {
 }
 ```
 
-`route` can be a string or a number. A value with no `@keyed` method falls back to `@on(Command)` if there is one. SmartFox's `@extension('move')` is built on `@keyed`.
+`route` can be a string or a number. A value with no `@keyed` method falls back to `@on(Command)` if there is one.
 
 ## A client
 
@@ -549,11 +549,11 @@ const channel = await new Bootstrap()
 channel.writeAndFlush(Chat.of('and one more'))
 ```
 
-It prints `ada: hello everyone` and then `ada: and one more`. Waiting for replies and running bots are in [Clients](/protocols/clients#your-own-protocol).
+It prints `ada: hello everyone` and then `ada: and one more`. Waiting for replies and running bots are in [Clients](/protocols/clients).
 
 ## Writing straight to the socket
 
-Each packet `encode` returns is a new `Uint8Array` that gets copied into the socket's buffer. To skip it for busy packets, override `straight()` to return a `DirectWriter`, as SmartFoxServer Pro does for raw extension replies:
+Each packet `encode` returns is a new `Uint8Array` that gets copied into the socket's buffer. To skip it for busy packets, override `straight()` to return a `DirectWriter`:
 
 - `measure(packet)` gives the most bytes a packet can take, or -1 to leave it to `encode`.
 - `write(packet, target, offset)` writes the packet into `target` at `offset` and returns how many bytes it used, or -1.
@@ -622,4 +622,4 @@ It's used only with no outbound handler between the codec and the socket. A pack
 ## Next
 
 - [Clients](/protocols/clients): the full client, with bots for load tests
-- [Across cores](/protocols/scaling#your-own-protocol): running the protocol under `Cluster` once it works on one core
+- [Across cores](/protocols/scaling): running the protocol on several shards once it works on one core

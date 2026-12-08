@@ -54,14 +54,14 @@ Without strict TypeScript you get a plain config with `strict` on. The strict ch
 | `bun test`          | Runs the tests                        | Tests      |
 | `bun run check`     | Runs every check you picked           | Always     |
 
-You get the newest Netify on npm. The SmartFox, Photon and sharded starters also get `@netifyjs/protocol`.
+You get the newest Netify on npm.
 
 ## Without the questions
 
 Each flag answers its question. With no terminal, nothing is asked, and the defaults are a server, every extra, an install and a git repository.
 
 ```sh
-bun create @netifyjs my-bot --kind client --template smartfox --no-prettier --no-git
+bun create @netifyjs my-bot --kind client --template websocket --no-prettier --no-git
 ```
 
 | Option                  | What it does                          |
@@ -99,12 +99,6 @@ my-game/
 `src/index.ts` stops the server on `SIGINT` or `SIGTERM`. The server class has `start(port)` and `stop()`, and tests start it on a free port.
 
 A client starter has a class in `src/client` with `connect` and `close`. Its test starts its own small server.
-
-## Secrets
-
-A starter that needs secrets gets a `.env` with random values. Bun reads it at start and `.gitignore` keeps it out of git. Only the [Photon server](/cli/starters#photon-server) has one, for its token and HMAC keys.
-
-In production, set them in the environment.
 
 ## Next
 

@@ -33,9 +33,9 @@ A Bun process uses one core. [`Cluster`](/scaling/clustering) runs one process p
 
 Netify is in beta. The API is settled, but a breaking change could land before 1.0. Pin the exact version and read the release notes before upgrading. See [Deploying](/production/deploying) and [Safety limits](/scaling/safety).
 
-## Existing SmartFox and Photon clients
+## Writing a game protocol
 
-Yes. `@netifyjs/protocol` speaks the SmartFoxServer Pro, SmartFoxServer 2X and Photon wire protocols, so clients connect unchanged. Server code moves to TypeScript classes. See [Protocols](/protocols/introduction).
+`@netifyjs/protocol` has the parts: packets and formats, a codec base, and a dispatcher that calls your methods for each packet. It runs on Netify's clustering and sharding like any other pipeline. See [Protocols](/protocols/introduction).
 
 ## Async work in a handler
 

@@ -433,7 +433,7 @@ test('answers joins in the order they came', async (): Promise<void> => {
 
 `Outbox` doesn't pass writes on, so no codec is needed. The dispatcher holds the second `Join` until the first handler settles. If two packets never arrive, `bun test` fails after its five second timeout.
 
-To test a ready-made protocol end to end, use real sockets with the protocol's client codec. `SmartFoxPro.client()` gives you one for SmartFoxServer Pro.
+To test your protocol end to end, use real sockets with its codec in the client role, as in [Clients](/protocols/clients).
 
 ## Against a real server
 

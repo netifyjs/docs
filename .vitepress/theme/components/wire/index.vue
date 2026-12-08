@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-vue-next'
 import { withBase } from 'vitepress'
 
 /**
- * One way to speak a game's protocol
+ * One part of the package
  */
 type Choice = {
   /**
@@ -52,86 +52,92 @@ type Group = {
  */
 const GROUPS: readonly Group[] = [
   {
-    title: 'Ready-made',
-    text: 'Servers the package already speaks. Your clients connect as they do today.',
+    title: 'Packets',
+    text: 'Describe each packet once. The format reads and writes it, and the codec does the framing.',
     choices: [
       {
-        title: 'SmartFoxServer Pro',
-        entry: '@netifyjs/protocol/smartfox/pro',
-        text: 'Zones, rooms, variables, buddy lists, extension messages and BlueBox.',
-        link: '/protocols/smartfox-pro',
+        title: 'Formats',
+        entry: 'PacketFormat, FormatRegistry',
+        text: 'A plain class per packet, and a format that turns it into bytes and back.',
+        link: '/protocols/custom#formats',
       },
       {
-        title: 'SmartFoxServer 2X',
-        entry: '@netifyjs/protocol/smartfox/x2',
-        text: 'TCP, UDP, WebSocket and BlueBox, with MMO rooms and encrypted sessions.',
-        link: '/protocols/smartfox-2x',
+        title: 'The protocol',
+        entry: 'Protocol',
+        text: 'Finds formats by opcode or class, and hands each connection a codec.',
+        link: '/protocols/custom#the-protocol',
       },
       {
-        title: 'Photon',
-        entry: '@netifyjs/protocol/photon',
-        text: 'Name, Master and Game servers with lobbies, custom authentication, WebRPC and webhooks.',
-        link: '/protocols/photon',
+        title: 'The codec',
+        entry: 'PacketCodec',
+        text: 'Cuts the stream into frames. Outbound packets are encoded for you.',
+        link: '/protocols/custom#the-codec',
       },
       {
-        title: 'Stores',
-        entry: 'BanStore, CounterStore',
-        text: 'Bans, buddy lists and flood counters in Redis or a database.',
-        link: '/protocols/stores',
+        title: 'Straight writes',
+        entry: 'DirectWriter',
+        text: "Busy packets go into the socket's buffer with no array in between.",
+        link: '/protocols/custom#writing-straight-to-the-socket',
       },
     ],
   },
   {
-    title: 'Your own',
-    text: 'The same parts the ready-made ones are built from.',
+    title: 'Routing',
+    text: 'A class with one decorated method per packet. The dispatcher calls it with the session.',
     choices: [
       {
-        title: 'Packets and codecs',
-        entry: 'Protocol, PacketCodec',
-        text: 'Describe each packet once. The codec reads and writes it.',
-        link: '/protocols/custom',
-      },
-      {
-        title: 'Handlers',
-        entry: 'PacketDispatcher',
-        text: 'A class with one decorated method per packet.',
+        title: 'By class',
+        entry: '@on',
+        text: 'Every packet of a class goes to one method, typed.',
         link: '/protocols/custom#handling-packets',
       },
       {
-        title: 'Across cores',
-        entry: 'Mesh, Portable',
-        text: 'Sessions move to the worker that owns their room, under every scaling layout.',
-        link: '/protocols/scaling#your-own-protocol',
+        title: 'By field',
+        entry: '@keyed',
+        text: 'One packet that carries a command name picks the method by its value.',
+        link: '/protocols/custom#routing-on-a-field',
+      },
+      {
+        title: 'Sessions',
+        entry: 'Session',
+        text: "One per connection, with the player's state and a send that batches.",
+        link: '/protocols/custom#sessions',
+      },
+      {
+        title: 'Events',
+        entry: '@when, Opened, Closed',
+        text: 'Connects, disconnects and idle events reach the same class.',
+        link: '/protocols/custom#connection-events',
       },
     ],
   },
   {
     title: 'Scaling',
-    text: "Every protocol runs under each of Netify's scaling layouts.",
+    text: "A protocol is a pipeline, so it runs under each of Netify's scaling layouts.",
     choices: [
       {
         title: 'Every core',
         entry: 'Cluster',
-        text: 'A zone lives on one worker. Clients connect to any of them and the session moves.',
-        link: '/protocols/scaling#what-happens-to-a-session',
+        text: 'The same server in a process per core, sharing one port.',
+        link: '/scaling/clustering',
+      },
+      {
+        title: 'Shards',
+        entry: 'ShardMap, ShardLink',
+        text: 'Each room lives on one shard. Players move with a token and reconnect.',
+        link: '/protocols/scaling#rooms-on-shards',
       },
       {
         title: 'Gateways',
         entry: 'Gateway',
-        text: 'A room broadcast is published once and every worker writes it to its own sockets.',
-        link: '/protocols/scaling#gateways',
+        text: 'One process runs the game and the others write to the sockets.',
+        link: '/scaling/games#gateways',
       },
       {
         title: 'Slow work',
         entry: 'WorkerPool',
-        text: 'Password hashes and database calls run on threads while the zone carries on.',
-        link: '/protocols/scaling#slow-work',
-      },
-      {
-        title: 'Across machines',
-        entry: 'ShardLink',
-        text: 'Workers on other machines join the link with a list of peers and a secret.',
-        link: '/protocols/scaling#across-machines',
+        text: 'Password hashes and other slow jobs run on threads while the game carries on.',
+        link: '/scaling/workers#workerpool',
       },
     ],
   },
@@ -142,11 +148,11 @@ const GROUPS: readonly Group[] = [
   <section class="tools">
     <div class="intro">
       <p class="label">Game protocols</p>
-      <h2 class="title">SmartFoxServer and<br />Photon servers on Bun</h2>
+      <h2 class="title">Your own protocol,<br />in TypeScript</h2>
       <p class="lead">
-        <code>@netifyjs/protocol</code> runs SmartFoxServer and Photon servers
-        on Bun. Your clients don't change, and there's no JVM or Windows box to
-        look after. You can write your own protocol with it too.
+        <code>@netifyjs/protocol</code> has the parts for a game protocol of
+        your own. You describe the packets, and it reads them off the socket,
+        calls your methods and writes the replies.
       </p>
     </div>
 
