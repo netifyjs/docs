@@ -16,26 +16,15 @@ Your protocol is a codec and a dispatcher in a Netify pipeline. It scales like a
 
 ## Rooms on shards
 
-A room's sessions only see each other in one process, so each room lives on one shard. `ShardMap` picks the shard, and a player heading for a room on another shard gets a token and that shard's port. The client reconnects there and hands the token in.
+A room's sessions only see each other in one process, so each room lives on one shard. `ShardMap` picks the shard, and `session.move` sends a player there with their state. The client follows on its own.
 
 ```ts twoslash
-import { Field, Packet, PacketCodec, Protocol } from '@netifyjs/protocol'
+import { Field, Packet } from '@netifyjs/protocol'
 
+class Login extends Packet.of({ name: Field.string({ max: 16 }) }) {}
 class Travel extends Packet.of({ room: Field.string({ max: 32 }) }) {}
-class Moved extends Packet.of({
-  port: Field.uint16(),
-  token: Field.string(),
-}) {}
-class Arrive extends Packet.of({ token: Field.string() }) {}
-declare class ChatCodec extends PacketCodec<object> {
-  public constructor(protocol: ChatProtocol)
-  protected decode(): void
-}
-declare class ChatProtocol extends Protocol {
-  public constructor(role: 'server' | 'client')
-  public codec(): ChatCodec
-  public encode(packet: unknown): Uint8Array | null
-}
+declare const save: (player: Player) => Promise<void>
+type Player = { readonly name: string; readonly room: string }
 // ---cut---
 import {
   Cluster,
@@ -44,24 +33,23 @@ import {
   ShardMap,
   type Channel,
 } from '@netifyjs/netify'
-import { PacketDispatcher, type Session, on } from '@netifyjs/protocol'
-
-/**
- * Someone who's logged in
- */
-type Player = {
-  /**
-   * Name they play under
-   */
-  readonly name: string
-  /**
-   * Room they're in
-   */
-  readonly room: string
-}
+import {
+  Closed,
+  JsonProtocol,
+  Moved,
+  PacketDispatcher,
+  on,
+  when,
+  type TextCodec,
+  type Session,
+} from '@netifyjs/protocol'
 
 const shards = new ShardMap({ count: 4, port: 7000 })
 const link = await ShardLink.open()
+const protocol = JsonProtocol.of()
+  .add<Login>('login', Login)
+  .add<Travel>('travel', Travel)
+  .sharded({ link, shards })
 
 /**
  * Sends players to the shard that owns their room
@@ -74,46 +62,40 @@ class Doors {
    * @param packet where to
    */
   @on<Travel>(Travel)
-  public travel(session: Session<Player>, packet: Travel): void {
+  public async travel(session: Session<Player>, packet: Travel): Promise<void> {
     if (session.user === null) return
 
-    const player = { ...session.user, room: packet.room }
+    session.user = { ...session.user, room: packet.room }
     const target = shards.shardOf(packet.room)
-    if (target === link.id) {
-      session.user = player
-      return
-    }
-
-    const token = link.handoff(target, player)
-    session.send(Moved.of({ port: shards.portOf(target), token }))
-    void session.close()
+    if (target !== link.id) await session.move(target)
   }
 
   /**
-   * Takes over a player sent from another shard
-   * @param session the new connection
-   * @param packet token they were given
+   * Welcomes a player from another shard
+   * @param session who arrived, with their state
    */
-  @on<Arrive>(Arrive)
-  public async arrive(session: Session<Player>, packet: Arrive): Promise<void> {
-    const player = await link.claim<Player>(packet.token)
-    if (player === null) {
-      await session.close()
-      return
-    }
+  @when<Moved>(Moved)
+  public moved(session: Session<Player>): void {
+    console.log(`${session.user?.name ?? ''} is in ${session.user?.room ?? ''}`)
+  }
 
-    session.user = player
+  /**
+   * Saves a player who logged off
+   * @param session who left
+   */
+  @when<Closed>(Closed)
+  public async closed(session: Session<Player>): Promise<void> {
+    if (session.user !== null && !session.moving) await save(session.user)
   }
 }
 
-const protocol = new ChatProtocol('server')
 const dispatcher = PacketDispatcher.of<Player>().add<Doors>(new Doors())
 
 await new ServerBootstrap()
   .childHandler((channel: Channel): void => {
     channel.pipeline
-      .addLast<ChatCodec>('chat', protocol.codec())
-      .addLast<PacketDispatcher<Player>>('game', dispatcher)
+      .addLast<TextCodec>('game', protocol.codec())
+      .addLast<PacketDispatcher<Player>>('doors', dispatcher)
   })
   .bind({ port: shards.portOf(link.id) })
 
@@ -127,10 +109,102 @@ Cluster.ready()
 
 Start it with a `Cluster` of four workers, as in [Starting the shards](/scaling/sharding#starting-the-shards).
 
-- `handoff` copies the state there and then. The old shard keeps it until the claim.
-- `claim` works once per token, within 30 seconds.
-- If the claim fails, send the player back with the same token and call `recall` on the old shard. See [Moving a player](/scaling/sharding#moving-a-player).
-- `arrive` is `async`, so the dispatcher holds that client's later packets until the claim settles.
+1. `session.move` hands `session.user` to the new shard, sends the client its port and a token, and hangs up.
+2. The client connects there and hands in the token before anything else.
+3. The new shard claims the player, sets `session.user` and fires `Moved`. That client's later packets wait for the claim.
+
+`session.moving` tells a `Closed` listener the player is moving, not logging off.
+
+| Option   | Default  | What it is                                                     |
+| -------- | -------- | -------------------------------------------------------------- |
+| `link`   | Required | This shard's `ShardLink`, on servers                           |
+| `shards` | Required | The `ShardMap` with every shard's port, on servers             |
+| `host`   | `''`     | Host clients reach the other shards on, empty for the same one |
+
+## The client
+
+The client's protocol calls `sharded()` too, and connects through a [`ReconnectingClient`](/guide/clients#reconnecting).
+
+```ts twoslash
+import { Field, Packet } from '@netifyjs/protocol'
+
+class Login extends Packet.of({ name: Field.string({ max: 16 }) }) {}
+class Travel extends Packet.of({ room: Field.string({ max: 32 }) }) {}
+// ---cut---
+import { Bootstrap, ReconnectingClient, type Channel } from '@netifyjs/netify'
+import {
+  JsonProtocol,
+  Moved,
+  Opened,
+  PacketDispatcher,
+  when,
+  type TextCodec,
+  type Session,
+} from '@netifyjs/protocol'
+
+const protocol = JsonProtocol.of({ role: 'client' })
+  .add<Login>('login', Login)
+  .add<Travel>('travel', Travel)
+  .sharded()
+
+/**
+ * The player's side
+ * @class
+ */
+class Player {
+  /**
+   * Logs in on the first shard
+   * @param session the connection
+   */
+  @when<Opened>(Opened)
+  public opened(session: Session): void {
+    session.send(Login.of({ name: 'ada' }))
+    session.send(Travel.of({ room: 'desert' }))
+  }
+
+  /**
+   * Carries on after a move
+   */
+  @when<Moved>(Moved)
+  public moved(): void {
+    console.log('in the desert')
+  }
+}
+
+const dispatcher = PacketDispatcher.of().add<Player>(new Player())
+const client = new ReconnectingClient(
+  new Bootstrap().handler((channel: Channel): void => {
+    channel.pipeline
+      .addLast<TextCodec>('game', protocol.codec())
+      .addLast<PacketDispatcher>('player', dispatcher)
+  }),
+  { hostname: '127.0.0.1', port: 7000 },
+)
+
+await client.start()
+```
+
+A connection made for a move fires `Moved` instead of `Opened`, so the login doesn't run twice.
+
+Without a `ReconnectingClient`, listen for `Move` with `@when`. It has the `host`, `port` and `token`. Connect there yourself and send `Arrive.of({ token })` first.
+
+## When a move fails
+
+| What happens                           | What the player gets                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| The claim fails or the shard is down   | Sent back to the old shard with the same token, which [recalls](/scaling/sharding#moving-a-player) them |
+| Nobody holds the player any more       | A hang up with `Player is lost`, then a fresh connection to log in again                                |
+| The client has no `ReconnectingClient` | `Move needs a reconnecting client`, unless something listens for `Move`                                 |
+
+## On the wire
+
+| Format            | Move and Arrive                                                               |
+| ----------------- | ----------------------------------------------------------------------------- |
+| Binary            | The two opcodes below the handshake's, like 251 and 252 for a one byte opcode |
+| JSON, MessagePack | `_move` and `_arrive` as the `type`                                           |
+| XML               | `<_move>` and `<_arrive>`                                                     |
+
+A [protocol of your own](/protocols/custom) overrides `reserveMoves()` to add `Move` and `Arrive` under keys it picks. Otherwise `sharded` throws `Protocol has no moves`.
 
 ## Next
 

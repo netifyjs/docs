@@ -96,10 +96,10 @@ These servers send 8 updates of 64 bytes to each of 1000 clients, tick after tic
 
 | How the tick is sent                           | Deliveries a second |
 | ---------------------------------------------- | ------------------- |
-| TCP, a flush after every update                | 440,000             |
-| TCP, one flush per client per tick             | 450,000             |
-| WebSocket, a write per client for every update | 700,000             |
-| WebSocket, published to a topic                | 700,000             |
+| TCP, a flush after every update                | 1,680,000           |
+| TCP, one flush per client per tick             | 1,670,000           |
+| WebSocket, a write per client for every update | 1,590,000           |
+| WebSocket, published to a topic                | 1,790,000           |
 | UDP, a flush per packet or one per tick        | 225,000             |
 
 Flushing style barely matters here. Everything you write to a client in one event loop turn goes out together when it ends. On TCP and WebSocket that's one write per client, and on UDP one batch to the kernel. Before that grouping, a flush after every update ran at about 157,000 deliveries a second on TCP and WebSocket.

@@ -193,6 +193,15 @@ channel.writeAndFlush('hello')
 
 Every reconnect makes a new channel. Read `client.channel` or await `waitForChannel()` each time. The other settings are under [Reconnecting](/transports/tcp#reconnecting).
 
+| Member                           | What it does                                       |
+| -------------------------------- | -------------------------------------------------- |
+| `redirect(address)`              | Hangs up and connects somewhere else straight away |
+| `target`                         | Where it connects to now                           |
+| `attributes`                     | State that outlives each connection                |
+| `ReconnectingClient.of(channel)` | The client that opened a channel, or null          |
+
+Protocol clients use these to [follow a player between shards](/protocols/scaling#the-client).
+
 ## TLS and Unix sockets
 
 `tls: true` trusts the usual public certificate authorities. A self-signed certificate goes in as `ca`.

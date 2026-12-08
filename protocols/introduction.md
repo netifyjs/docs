@@ -35,8 +35,10 @@ Everything comes from `@netifyjs/protocol`.
 | `PacketGroup`             | Encodes a packet once for a whole room                           |
 | `PacketDispatcher`        | Calls your method for each packet                                |
 | `@on`, `@keyed`, `@when`  | Route by packet class, by a field's value or by connection event |
-| `Session`                 | One per connection, with the logged-in user and `send`           |
+| `@limit`, `@guard`        | Rate limits and checks in front of a handler                     |
+| `Session`                 | One per connection, with the logged-in user, `send` and `move`   |
 | `Opened`, `Closed`        | Events for a connection opening and closing                      |
+| `Moved`, `Blocked`        | Events for a player changing shard and a packet turned away      |
 | `Protocol`, `PacketCodec` | Bases for a wire format of your own                              |
 
 ## How the parts fit
@@ -117,6 +119,7 @@ A protocol runs under Netify's [clustering](/scaling/clustering), [sharding](/sc
 
 - [Quick start](/protocols/quickstart): a JSON lines server you can talk to with `nc`
 - [Packets](/protocols/packets): fields, limits and checks
+- [Guards](/protocols/guards): rate limits and checks in front of a handler
 - [Formats](/protocols/formats): binary, JSON, XML, MessagePack and WebSocket
 - [Your own protocol](/protocols/custom): a wire format of your own
 - [Clients](/protocols/clients): connecting from Bun, waiting for replies and load testing

@@ -398,7 +398,7 @@ Zones become topics. Each socket subscribes to its zone, and the tick publishes 
 
 ## Sharding zones across cores
 
-With a few thousand players, the time goes on sending snapshots. Each player costs one socket write per tick, so 5000 players at 20 ticks make 100,000 writes a second. On the MMO benchmark one process took about 0.7 ms a tick but used a little over half a core, more than half of it on those writes. Split into four shards (separate processes, each with part of the world), each used under 20% of a core.
+With a few thousand players, the time goes on sending snapshots. Each player costs one socket write per tick, so 5000 players at 20 ticks make 100,000 writes a second. On the MMO benchmark one process took about 0.7 ms a tick and used just under half a core, more than half of it on those writes. Split into four shards (separate processes, each with part of the world), each used under 15% of a core.
 
 A zone's `ChannelGroup` only holds channels in its own process, so a zone lives in one shard. Each shard gets its own port, a `ShardMap` decides who owns each zone, and your login or lobby service sends players to that port.
 
@@ -472,12 +472,12 @@ The `mmo:gateway` benchmark compares the two layouts at 20 ticks a second with z
 
 | Players | Layout               | Delivery, median | Delivery, p99 |
 | ------- | -------------------- | ---------------- | ------------- |
-| 5000    | One process          | 14 ms            | 30 ms         |
-| 5000    | World and 4 gateways | 5 ms             | 10 ms         |
-| 10000   | One process          | 36 ms            | 71 ms         |
-| 10000   | World and 4 gateways | 10 ms            | 21 ms         |
+| 5000    | One process          | 12 ms            | 25 ms         |
+| 5000    | World and 4 gateways | 4 ms             | 8 ms          |
+| 10000   | One process          | 31 ms            | 64 ms         |
+| 10000   | World and 4 gateways | 9 ms             | 17 ms         |
 
-One process kept up with its ticks at both sizes. With gateways the world process used 3 to 5% of a core. The load generator ran on the same machine.
+One process kept up with its ticks at both sizes. With gateways the world process used 3 to 4% of a core. The load generator ran on the same machine.
 
 ## Next
 

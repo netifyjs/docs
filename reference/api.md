@@ -618,23 +618,27 @@ Every server `bind` resolves to one, `WebSocketServer` included.
 
 ### Bootstrap
 
-| Member    | Signature                                     | What it does          |
-| --------- | --------------------------------------------- | --------------------- |
-| `handler` | `(setup: ChannelSetup): this`                 | Setup for the channel |
-| `options` | `(options: ClientOptions): this`              | Socket settings       |
-| `connect` | `(address: ConnectOptions): Promise<Channel>` | Connects              |
+| Member    | Signature                                                                    | What it does                                    |
+| --------- | ---------------------------------------------------------------------------- | ----------------------------------------------- |
+| `handler` | `(setup: ChannelSetup): this`                                                | Setup for the channel                           |
+| `options` | `(options: ClientOptions): this`                                             | Socket settings                                 |
+| `connect` | `(address: ConnectOptions, before?: ChannelSetup \| null): Promise<Channel>` | Connects, running `before` ahead of the handler |
 
 #### ReconnectingClient
 
 `new ReconnectingClient(bootstrap: Bootstrap, address: ConnectOptions, options?: ReconnectOptions, events?: ReconnectEvents)`
 
-| Member           | Signature              | What it does                     |
-| ---------------- | ---------------------- | -------------------------------- |
-| `channel`        | `get Channel \| null`  | Current channel, or null         |
-| `isRunning`      | `get boolean`          | Started and not given up         |
-| `start`          | `(): Promise<Channel>` | Connects and keeps reconnecting  |
-| `waitForChannel` | `(): Promise<Channel>` | Current channel, or the next one |
-| `stop`           | `(): Promise<void>`    | Stops retrying and closes        |
+| Member                  | Signature                                               | What it does                                       |
+| ----------------------- | ------------------------------------------------------- | -------------------------------------------------- |
+| `channel`               | `get Channel \| null`                                   | Current channel, or null                           |
+| `isRunning`             | `get boolean`                                           | Started and not given up                           |
+| `target`                | `get ConnectOptions`                                    | Where it connects to now                           |
+| `attributes`            | `readonly AttributeMap`                                 | State that outlives each connection                |
+| `start`                 | `(): Promise<Channel>`                                  | Connects and keeps reconnecting                    |
+| `waitForChannel`        | `(): Promise<Channel>`                                  | Current channel, or the next one                   |
+| `redirect`              | `(address: ConnectOptions): void`                       | Hangs up and connects somewhere else straight away |
+| `stop`                  | `(): Promise<void>`                                     | Stops retrying and closes                          |
+| `ReconnectingClient.of` | `static (channel: Channel): ReconnectingClient \| null` | The client that opened a channel                   |
 
 ### DatagramBootstrap
 

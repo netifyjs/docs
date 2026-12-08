@@ -64,7 +64,7 @@ const GROUPS: readonly Group[] = [
         title: 'Clustering',
         entry: 'Cluster',
         text: 'Runs the same server in several processes that share one port, with graceful stops and rolling reloads.',
-        figure: '14.2M msg/s TCP echo on 4 cores',
+        figure: '14.6M msg/s TCP echo on 4 cores',
         link: '/scaling/clustering',
       },
       {
@@ -85,7 +85,7 @@ const GROUPS: readonly Group[] = [
         title: 'Offloading',
         entry: 'OffloadHandler',
         text: 'Sends slow work from the pipeline to a pool of threads and passes the result on.',
-        figure: '3.7x the throughput on 4 threads',
+        figure: '3.9x the throughput on 4 threads',
         link: '/scaling/workers#offloadhandler',
       },
     ],
