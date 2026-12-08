@@ -83,13 +83,7 @@ channel.writeAndFlush(Chat.of({ text: 'hello everyone' }))
 This handler keeps incoming packets and hands out the first one of a given class.
 
 ```ts twoslash
-import {
-  Field,
-  Packet,
-  PacketCodec,
-  Protocol,
-  type PacketType,
-} from '@netifyjs/protocol'
+import { Field, Packet, PacketCodec, Protocol } from '@netifyjs/protocol'
 
 class Login extends Packet.of({ name: Field.string({ min: 1, max: 16 }) }) {}
 class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
@@ -109,6 +103,7 @@ import {
   type Channel,
   type HandlerContext,
 } from '@netifyjs/netify'
+import { type PacketType } from '@netifyjs/protocol'
 
 /**
  * Keeps packets until someone asks for them

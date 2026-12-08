@@ -375,9 +375,7 @@ A session that moves to another worker doesn't get `Opened` again. `Closed` fire
 When one packet carries every command with its name inside, give it a `route` field and `@keyed` picks the method by its value.
 
 ```ts twoslash
-import { Field, Packet } from '@netifyjs/protocol'
-// ---cut---
-import { type Session, keyed } from '@netifyjs/protocol'
+import { Field, Packet, keyed, type Session } from '@netifyjs/protocol'
 
 /**
  * Every command, named by its route

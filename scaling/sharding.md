@@ -176,10 +176,12 @@ If the new shard claimed the player and then crashed, `recall` waits for the res
 A shard holds the state of every player it handed off until they're claimed. Wait for `drain` before you close the link.
 
 ```ts twoslash
-import { Cluster, ShardLink } from '@netifyjs/netify'
+import { ShardLink } from '@netifyjs/netify'
 
 const link = await ShardLink.open()
 // ---cut---
+import { Cluster } from '@netifyjs/netify'
+
 Cluster.onStop(async (): Promise<void> => {
   await link.drain()
   await link.close()

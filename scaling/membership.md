@@ -168,11 +168,13 @@ Each shard reports every slot's `weight` to the others. One shard reads the numb
 `drain` hands every slot to the other shards and resolves once the last one has gone. Call it before you stop a shard and its players carry on elsewhere. It waits 30 seconds at most, or pass your own limit in milliseconds. A slot whose `pack` keeps throwing stays behind with `Slots were left behind` logged, and the others take it over after the shard stops, as after a crash.
 
 ```ts twoslash
-import { Cluster, ShardLink, ShardSlots } from '@netifyjs/netify'
+import { ShardLink, ShardSlots } from '@netifyjs/netify'
 
 declare const link: ShardLink
 declare const slots: ShardSlots
 // ---cut---
+import { Cluster } from '@netifyjs/netify'
+
 Cluster.onStop(async (): Promise<void> => {
   await slots.drain()
   slots.close()

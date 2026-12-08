@@ -56,7 +56,7 @@ Numbers take `{ min, max }` inside their width.
 
 ```ts twoslash
 import { Field, Packet } from '@netifyjs/protocol'
-// ---cut---
+
 /**
  * A player picking a seat
  * @class
@@ -74,7 +74,7 @@ Patterns always match the whole string.
 
 ```ts twoslash
 import { Field, Packet } from '@netifyjs/protocol'
-// ---cut---
+
 /**
  * Somewhere on the map
  * @class
@@ -107,7 +107,7 @@ import {
   type NumberField,
   type TextField,
 } from '@netifyjs/protocol'
-// ---cut---
+
 /**
  * Walking somewhere
  * @class
@@ -183,7 +183,7 @@ switch (turn.action.kind) {
 
 ```ts twoslash
 import { Field, Packet } from '@netifyjs/protocol'
-// ---cut---
+
 /**
  * Who a player is
  * @class
@@ -211,9 +211,11 @@ A transform checks the wire value against `inner` and runs its own rules on the 
 `check` adds a rule to any field. A rule gives the reason a value fails, or null. Any [Standard Schema](https://standardschema.dev) validator works too, like a zod, valibot or arktype schema.
 
 ```ts twoslash
-import { Field, Packet, type StandardSchema } from '@netifyjs/protocol'
+import { type StandardSchema } from '@netifyjs/protocol'
 declare const z: { email(): StandardSchema }
 // ---cut---
+import { Field, Packet } from '@netifyjs/protocol'
+
 /**
  * A new account
  * @class
@@ -266,7 +268,7 @@ Use `accepts` to check a value yourself.
 
 ```ts twoslash
 import { Field } from '@netifyjs/protocol'
-// ---cut---
+
 const seat = Field.uint8({ min: 1, max: 6 })
 
 seat.accepts(7)
@@ -280,7 +282,7 @@ Give a custom field a check and the forms you need. `read` and `write` are for b
 
 ```ts twoslash
 import { Field, type PacketReader, type PacketWriter } from '@netifyjs/protocol'
-// ---cut---
+
 const colour = Field.custom<number>({
   refusal: (value: unknown): string | null =>
     typeof value === 'number' && value >= 0 && value <= 0xffffff

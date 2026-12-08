@@ -50,10 +50,12 @@ A per-session count lives on the session and goes away with it. Plain UDP makes 
 `key` counts something other than the session, like the account or the room.
 
 ```ts twoslash
-import { Field, Packet, limit, on, type Session } from '@netifyjs/protocol'
+import { Field, Packet } from '@netifyjs/protocol'
 type Player = { readonly name: string }
 class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 // ---cut---
+import { limit, on, type Session } from '@netifyjs/protocol'
+
 /**
  * A chat room
  * @class
@@ -87,8 +89,7 @@ A `LimitStore` keeps the counts. `MemoryLimitStore` is the default and keeps the
 This one uses Redis through Bun's `RedisClient`, with a fixed window per key. One script counts the packet and starts the window, so a key can't be left without an expiry.
 
 ```ts twoslash
-import type { LimitStore } from '@netifyjs/protocol'
-// ---cut---
+import { type LimitStore } from '@netifyjs/protocol'
 import { RedisClient } from 'bun'
 
 /**
@@ -149,11 +150,11 @@ Pass it as `store` with a `key`. A store that answers with a promise holds that 
 `@guard` takes a function that returns why a packet is turned away, or null.
 
 ```ts twoslash
-import { Field, Packet, limit, on, type Session } from '@netifyjs/protocol'
+import { Field, Packet } from '@netifyjs/protocol'
 type Player = { readonly name: string }
 class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 // ---cut---
-import { guard } from '@netifyjs/protocol'
+import { guard, limit, on, type Session } from '@netifyjs/protocol'
 
 /**
  * Turns away anyone who hasn't logged in
@@ -188,10 +189,9 @@ Guards run top to bottom and stop at the first one that turns the packet away. P
 Turned away packets are dropped. Listen for `Blocked` to log them, or to hang up on a flood.
 
 ```ts twoslash
-import type { Session } from '@netifyjs/protocol'
 type Player = { readonly name: string }
 // ---cut---
-import { Blocked, when } from '@netifyjs/protocol'
+import { Blocked, when, type Session } from '@netifyjs/protocol'
 
 /**
  * Watches for floods

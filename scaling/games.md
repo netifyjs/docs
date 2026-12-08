@@ -427,6 +427,9 @@ Size zones by how far players can see. A tick costs roughly players times zone s
 If the whole world needs to stay in one process, move the sockets out instead. With a `Gateway`, one process runs the game and the others hold the connections. Each tick the world publishes every zone's snapshot once, and each gateway writes it to its own players in that zone.
 
 ```ts twoslash
+declare const snapshotOf: (zone: string) => Uint8Array
+declare const zoneOf: (channel: Channel) => string
+// ---cut---
 import {
   Cluster,
   Gateway,
@@ -435,9 +438,6 @@ import {
   type Channel,
 } from '@netifyjs/netify'
 
-declare const snapshotOf: (zone: string) => Uint8Array
-declare const zoneOf: (channel: Channel) => string
-// ---cut---
 const link = await ShardLink.open()
 const gateway = new Gateway(link)
 

@@ -2,10 +2,16 @@ import { resolve } from 'node:path'
 
 import { transformerTwoslash } from '@shikijs/vitepress-twoslash'
 import ts from 'typescript'
-import { defineConfig, type HeadConfig, type PageData } from 'vitepress'
+import {
+  defineConfig,
+  type HeadConfig,
+  type PageData,
+  type SiteConfig,
+} from 'vitepress'
 import llmstxt from 'vitepress-plugin-llms'
 
 import { NAV, SIDEBAR } from './navigation/index.ts'
+import { HiddenSetup } from './scripts/llms/index.ts'
 import { THEME_DARK, THEME_LIGHT } from './shiki/index.ts'
 import SOURCE from './source.json' with { type: 'json' }
 
@@ -142,7 +148,7 @@ export default defineConfig({
       'meta',
       {
         property: 'og:image:alt',
-        content: "Netify, networking for game servers on Bun",
+        content: 'Netify, networking for game servers on Bun',
       },
     ],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
@@ -201,6 +207,12 @@ export default defineConfig({
         excludeIndexPage: true,
       }),
     ],
+  },
+  /**
+   * Strips Twoslash setup from the Markdown copies
+   */
+  buildEnd: async (site: SiteConfig): Promise<void> => {
+    await HiddenSetup.clean(site.outDir)
   },
   /**
    * The colour scheme

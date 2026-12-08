@@ -184,11 +184,13 @@ All the defaults are in [Options](/reference/options#channeloptions).
 `ChannelGroup.broadcast` does that for a whole group and returns how many it reached:
 
 ```ts twoslash
-import { ChannelGroup, type Channel } from '@netifyjs/netify'
+import { type Channel } from '@netifyjs/netify'
 
 declare const room: ChannelGroup
 declare const sender: Channel
 // ---cut---
+import { ChannelGroup } from '@netifyjs/netify'
+
 const line = new TextEncoder().encode('Someone joined\n')
 const reached = room.broadcast(line, ChannelGroup.except(sender))
 ```

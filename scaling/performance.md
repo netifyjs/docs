@@ -317,7 +317,7 @@ With `joinFrames: true` on the decoder, your handler gets one buffer per read ho
 
 ```ts twoslash
 import { LengthFieldBasedFrameDecoder } from '@netifyjs/netify'
-// ---cut---
+
 const decoder = new LengthFieldBasedFrameDecoder({
   maxFrameLength: 64 * 1024,
   lengthFieldLength: 4,

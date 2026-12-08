@@ -10,7 +10,6 @@ Every format sends one packet per datagram over [UDP](/transports/udp) and one p
 ## Reliable UDP
 
 ```ts twoslash
-import { Field, Packet } from '@netifyjs/protocol'
 /**
  * A line said in a room
  * @class
@@ -23,7 +22,9 @@ class Chat extends Packet.of({
 import { ReliableBootstrap, type DatagramChannel } from '@netifyjs/netify'
 import {
   BinaryProtocol,
+  Field,
   Opened,
+  Packet,
   PacketDispatcher,
   on,
   when,

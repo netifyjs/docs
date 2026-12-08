@@ -169,10 +169,12 @@ Netify doesn't split payloads. Keep each under about 1200 bytes to fit the path 
 On Linux the kernel receive buffer defaults to about 200 KB. A few hundred busy clients can fill it between reads, and the kernel drops the rest. Ask for a bigger one when you bind:
 
 ```ts twoslash
-import { DatagramBootstrap, type DatagramChannel } from '@netifyjs/netify'
+import { type DatagramChannel } from '@netifyjs/netify'
 
 declare const setup: (channel: DatagramChannel) => void
 // ---cut---
+import { DatagramBootstrap } from '@netifyjs/netify'
+
 await new DatagramBootstrap()
   .handler(setup)
   .bind({ port: 9000, receiveBufferSize: 4 * 1024 * 1024 })

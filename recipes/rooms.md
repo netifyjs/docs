@@ -263,11 +263,13 @@ A closed channel drops out of every `ChannelGroup` by itself, but your maps don'
 `broadcast` sends the bytes exactly as given, newline included. With a length-prefixed protocol you'd add the prefix yourself:
 
 ```ts twoslash
-import { ByteBuf, type ChannelGroup } from '@netifyjs/netify'
+import { type ChannelGroup } from '@netifyjs/netify'
 
 declare const members: ChannelGroup
 declare const message: { readonly type: 'tick'; readonly time: number }
 // ---cut---
+import { ByteBuf } from '@netifyjs/netify'
+
 const body = new TextEncoder().encode(JSON.stringify(message))
 const frame = ByteBuf.allocate(4 + body.length)
   .writeUint32(body.length)

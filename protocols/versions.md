@@ -43,7 +43,7 @@ Nothing else reaches your handlers first. A connection that's refused never fire
 
 ```ts twoslash
 import { Opened, when, type Session } from '@netifyjs/protocol'
-// ---cut---
+
 /**
  * Players coming in
  * @class
@@ -74,7 +74,7 @@ class Lobby {
 
 ```ts twoslash
 import { Refused, when, type Session } from '@netifyjs/protocol'
-// ---cut---
+
 /**
  * The client's side of the handshake
  * @class
