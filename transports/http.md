@@ -42,6 +42,7 @@ class HelloHandler extends InboundHandlerAdapter<unknown> {
       HttpResponseStatus.OK,
       `Hello from ${message.uri}\n`,
     )
+
     response.headers.set('Content-Type', 'text/plain; charset=utf-8')
     response.setContentLength(response.content.readableBytes)
     response.setKeepAlive(message.isKeepAlive())

@@ -140,6 +140,7 @@ class Room {
   private static readonly overTcp: ChannelMatcher = (
     channel: Channel,
   ): boolean => channel.isWritable && !(channel instanceof WebSocketChannel)
+
   private static readonly overWebSocket: ChannelMatcher = (
     channel: Channel,
   ): boolean => channel.isWritable && channel instanceof WebSocketChannel

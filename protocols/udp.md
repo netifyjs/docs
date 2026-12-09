@@ -41,6 +41,7 @@ class Move extends Packet.of({ x: Field.int16(), y: Field.int16() }) {}
 const protocol = BinaryProtocol.of({ length: 2, opcode: 1 })
   .add<Chat>(1, Chat)
   .add<Move>(2, Move)
+
 const room = protocol.group<string>()
 
 /**

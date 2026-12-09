@@ -68,6 +68,7 @@ test('hangs up on a line past the limit', (): void => {
   expect<() => void>((): void => {
     channel.writeInbound(encoder.encode('x'.repeat(40)))
   }).toThrow(DecoderError)
+
   expect<boolean>(channel.isActive).toBe(false)
 })
 ```
@@ -130,6 +131,7 @@ test('frames bytes that arrive one at a time', (): void => {
     channel.readInbound<ByteBuf>(),
     channel.readInbound<ByteBuf>(),
   ]
+
   expect<number[][]>(
     frames.map((frame: ByteBuf | null): number[] => [
       ...(frame?.toUint8Array() ?? []),
@@ -222,6 +224,7 @@ class Rooms {
 const server = JsonProtocol.of()
   .add<Join>('join', Join)
   .add<Joined>('joined', Joined)
+
 const client = JsonProtocol.of({ role: 'client' })
   .add<Join>('join', Join)
   .add<Joined>('joined', Joined)
@@ -231,6 +234,7 @@ test('answers joins in the order they came', async (): Promise<void> => {
     server.codec(),
     PacketDispatcher.of<string>().add<Rooms>(new Rooms()),
   )
+
   const player = EmbeddedChannel.of(client.codec())
 
   player.writeOutbound(Join.of({ room: 'lobby' }), Join.of({ room: 'arena' }))

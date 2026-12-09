@@ -24,6 +24,7 @@ const link = await ShardLink.open({
 link.onJoin((shard: number): void => {
   console.log(`shard ${String(shard)} joined`)
 })
+
 link.onLeave((shard: number): void => {
   console.log(`shard ${String(shard)} left`)
 })
@@ -116,6 +117,7 @@ const mover: SlotMover = {
       string,
       Zone,
     ][]
+
     for (const [name, zone] of entries) zones.set(name, zone)
   },
   release: (slot: number): void => {

@@ -7,7 +7,7 @@ description: 'A Socket.IO alternative for Bun. Move events, rooms, middleware an
 
 Netify's [`WebSocketBootstrap`](/transports/websocket) runs on Bun's native WebSocket server. You get handlers, rooms and a hook that checks each client before it connects. You pick the event names and message format.
 
-In the [framework benchmark](/scaling/performance#websocket), Netify echoed about 3.6 times as many messages as Socket.IO on Bun and delivered about 37 times as many room broadcasts.
+In the [framework benchmark](/scaling/performance#websocket), Netify echoed about 3.6 times as many messages as Socket.IO on Bun and delivered about 39 times as many room broadcasts.
 
 ## What maps to what
 
@@ -107,6 +107,7 @@ class ChatHandler extends InboundHandlerAdapter<unknown> {
           incoming.room,
           JSON.stringify({ event: 'chat', text: incoming.text }),
         )
+
         break
     }
   }

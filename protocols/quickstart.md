@@ -62,6 +62,7 @@ class Greeter {
 const protocol = JsonProtocol.of()
   .add<Hello>('hello', Hello, 'client')
   .add<Welcome>('welcome', Welcome, 'server')
+
 const dispatcher = PacketDispatcher.of().add<Greeter>(new Greeter())
 
 await new ServerBootstrap()

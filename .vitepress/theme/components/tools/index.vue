@@ -64,7 +64,7 @@ const GROUPS: readonly Group[] = [
         title: 'Clustering',
         entry: 'Cluster',
         text: 'Runs the same server in several processes that share one port, with graceful stops and rolling reloads.',
-        figure: '14.6M msg/s TCP echo on 4 cores',
+        figure: '15.1M msg/s TCP echo on 4 cores',
         link: '/scaling/clustering',
       },
       {

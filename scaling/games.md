@@ -73,6 +73,7 @@ class Zone {
         .write(position.encode(player.x), 20)
         .write(position.encode(player.z), 20)
     }
+
     bits.finish()
 
     this.group.broadcast(snapshot)
@@ -332,6 +333,7 @@ const server = await new ReliableBootstrap()
     channel.pipeline.addLast<ChatHandler>('chat', chat)
   })
   .bind({ port: 7777 })
+
 chat.reliable = server.handler
 
 setInterval((): void => {

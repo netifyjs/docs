@@ -237,6 +237,7 @@ This Bun client sends one message and prints the reply.
 const body = new TextEncoder().encode(
   JSON.stringify({ type: 'join', name: 'alice' }),
 )
+
 const frame = new Uint8Array(4 + body.length)
 new DataView(frame.buffer).setUint32(0, body.length)
 frame.set(body, 4)
