@@ -194,7 +194,7 @@ Guards run top to bottom and stop at the first one that turns the packet away. P
 
 ## Class-level guards
 
-Put `@guards.guard`, `@guards.limit` or `@requires` on a handler class to guard every `@on` and `@keyed` route on it. Class-level guards run before method-level guards, and base class guards run before derived ones. `@when` listeners are skipped.
+Put `@guards.guard`, `@guards.limit` or `@guards.requires` on a handler class to guard every `@on` and `@keyed` route on it. Class-level guards run before method-level guards, and base class guards run before derived ones. `@when` listeners are skipped.
 
 ```ts twoslash
 import { Field, Packet } from '@netifyjs/protocol'
@@ -254,24 +254,24 @@ class Social {
 }
 ```
 
-A class-level `@guards.limit` shares one budget across every packet route on the class. You can also destructure `const { guard, limit } = Guards.for<Player>()` if you prefer bare decorator names. Adding a guarded class that has no `@on` or `@keyed` routes throws `Guard needs a route`.
+A class-level `@guards.limit` shares one budget across every packet route on the class. You can also destructure `const { guard, limit, requires } = Guards.for<Player>()` if you prefer bare decorator names. Adding a guarded class that has no `@on` or `@keyed` routes throws `Guard needs a route`.
 
 ## Version and feature checks
 
-`@requires` gates a route or handler class on the version and features agreed during the handshake. Inside a handler, `session.has(feature)` checks for a single agreed feature.
+`@Guards.requires` (or `@guards.requires` on a scoped `Guards.for<U>()`) gates a route or handler class on the version and features agreed during the handshake. Inside a handler, `session.has(feature)` checks for a single agreed feature.
 
 ```ts twoslash
 import { Field, Packet } from '@netifyjs/protocol'
 type Player = { readonly name: string }
 class Trade extends Packet.of({ item: Field.uint32() }) {}
 // ---cut---
-import { on, requires, type Session } from '@netifyjs/protocol'
+import { Guards, on, type Session } from '@netifyjs/protocol'
 
 /**
  * Handles player trades
  * @class
  */
-@requires({ version: 2, feature: 'trading' })
+@Guards.requires({ version: 2, feature: 'trading' })
 class Trading {
   /**
    * Starts a trade offer
@@ -279,7 +279,7 @@ class Trading {
    * @param packet the item offered
    */
   @on<Trade>(Trade)
-  @requires({ features: ['escrow'], reason: 'Escrow is needed' })
+  @Guards.requires({ features: ['escrow'], reason: 'Escrow is needed' })
   public trade(session: Session<Player>, packet: Trade): void {
     if (session.has('preview')) console.log('preview', packet.item)
   }
@@ -321,12 +321,12 @@ class Watch {
 }
 ```
 
-| Reason               | From            |
-| -------------------- | --------------- |
-| `Rate is limited`    | `@guards.limit` |
-| `Version is too old` | `@requires`     |
-| `Feature is missing` | `@requires`     |
-| Your own text        | `@guards.guard` |
+| Reason               | From                                    |
+| -------------------- | --------------------------------------- |
+| `Rate is limited`    | `@Guards.limit` / `@guards.limit`       |
+| `Version is too old` | `@Guards.requires` / `@guards.requires` |
+| `Feature is missing` | `@Guards.requires` / `@guards.requires` |
+| Your own text        | `@Guards.guard` / `@guards.guard`       |
 
 ## Invalid packets
 
@@ -401,16 +401,16 @@ const dispatcher = PacketDispatcher.of<Player>().use(
 
 These throw as the class is defined or added, never on a packet.
 
-| Error                            | Cause                                           |
-| -------------------------------- | ----------------------------------------------- |
-| `Guard needs a route`            | A guard on a method without `@on` or `@keyed`   |
-| `Event cannot be guarded`        | A guard on a `@when` listener                   |
-| `Limit count is invalid`         | `count` isn't a whole number above 0            |
-| `Limit window is invalid`        | `per` isn't a known name or a positive number   |
-| `Limit with a store needs a key` | A `store` without a `key`                       |
-| `Requirement is missing`         | `@requires` with neither `version` nor features |
-| `Version is invalid`             | `@requires` `version` isn't a whole number ≥ 1  |
-| `Feature is invalid`             | `@requires` feature name is empty               |
+| Error                            | Cause                                                 |
+| -------------------------------- | ----------------------------------------------------- |
+| `Guard needs a route`            | A guard on a method without `@on` or `@keyed`         |
+| `Event cannot be guarded`        | A guard on a `@when` listener                         |
+| `Limit count is invalid`         | `count` isn't a whole number above 0                  |
+| `Limit window is invalid`        | `per` isn't a known name or a positive number         |
+| `Limit with a store needs a key` | A `store` without a `key`                             |
+| `Requirement is missing`         | `Guards.requires` with neither `version` nor features |
+| `Version is invalid`             | `Guards.requires` `version` isn't a whole number ≥ 1  |
+| `Feature is invalid`             | `Guards.requires` feature name is empty               |
 
 ## Next
 
