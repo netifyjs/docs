@@ -232,12 +232,6 @@ class Social {
    * @param packet their line
    */
   @on<Chat>(Chat)
-  @guards.guard<Chat>(
-    (session: Session<Player>, packet: Chat): string | null =>
-      packet.text.startsWith('!') && session.user?.name !== 'mod'
-        ? 'No shouting'
-        : null,
-  )
   public chat(session: Session<Player>, packet: Chat): void {
     console.log(packet.text)
   }
@@ -254,7 +248,7 @@ class Social {
 }
 ```
 
-A class-level `@guards.limit` shares one budget across every packet route on the class. You can also destructure `const { guard, limit, requires } = Guards.for<Player>()` if you prefer bare decorator names. Adding a guarded class that has no `@on` or `@keyed` routes throws `Guard needs a route`.
+A class-level `@guards.limit` shares one budget across every packet route on the class. Only add a method guard when one route needs an extra check of its own. You can also destructure `const { guard, limit, requires } = Guards.for<Player>()` if you prefer bare decorator names. Adding a guarded class that has no `@on` or `@keyed` routes throws `Guard needs a route`.
 
 ## Version and feature checks
 
@@ -263,7 +257,8 @@ A class-level `@guards.limit` shares one budget across every packet route on the
 ```ts twoslash
 import { Field, Packet } from '@netifyjs/protocol'
 type Player = { readonly name: string }
-class Trade extends Packet.of({ item: Field.uint32() }) {}
+class Offer extends Packet.of({ item: Field.uint32() }) {}
+class Escrow extends Packet.of({ item: Field.uint32() }) {}
 // ---cut---
 import { Guards, on, type Session } from '@netifyjs/protocol'
 
@@ -274,14 +269,24 @@ import { Guards, on, type Session } from '@netifyjs/protocol'
 @Guards.requires({ version: 2, feature: 'trading' })
 class Trading {
   /**
-   * Starts a trade offer
+   * Starts a direct trade offer
    * @param session who sent it
    * @param packet the item offered
    */
-  @on<Trade>(Trade)
-  @Guards.requires({ features: ['escrow'], reason: 'Escrow is needed' })
-  public trade(session: Session<Player>, packet: Trade): void {
+  @on<Offer>(Offer)
+  public offer(session: Session<Player>, packet: Offer): void {
     if (session.has('preview')) console.log('preview', packet.item)
+  }
+
+  /**
+   * Starts an escrow trade
+   * @param session who sent it
+   * @param packet the item held in escrow
+   */
+  @on<Escrow>(Escrow)
+  @Guards.requires({ features: ['escrow'], reason: 'Escrow is needed' })
+  public escrow(session: Session<Player>, packet: Escrow): void {
+    console.log('escrow', packet.item)
   }
 }
 ```
