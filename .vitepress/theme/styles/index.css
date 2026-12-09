@@ -133,24 +133,24 @@ body {
     border-color 0.2s;
 }
 
-.VPNavBar.top:not(.has-sidebar) {
+.Layout:not(:has(.VPSidebar)) .VPNavBar.top {
   border-bottom-color: transparent;
 }
 
-.VPNavBar.top:not(.has-sidebar) .content-body {
+.Layout:not(:has(.VPSidebar)) .VPNavBar.top .content-body {
   background: transparent !important;
 }
 
-.VPNavBar.top:not(.has-sidebar) .divider-line,
-.VPNavBar.top:not(.has-sidebar) .divider {
+.Layout:not(:has(.VPSidebar)) .VPNavBar.top .divider-line,
+.Layout:not(:has(.VPSidebar)) .VPNavBar.top .divider {
   background-color: transparent !important;
 }
 
-.VPNavBar:not(.has-sidebar) .wrapper {
+.Layout:not(:has(.VPSidebar)) .VPNavBar .wrapper {
   padding: 0 clamp(12px, 2.8vw, 40px) !important;
 }
 
-.VPNavBar:not(.has-sidebar) .container {
+.Layout:not(:has(.VPSidebar)) .VPNavBar .container {
   box-sizing: border-box;
   max-width: 1440px !important;
   padding: 0 clamp(16px, 2.2vw, 32px);
@@ -186,8 +186,7 @@ body {
   display: none !important;
 }
 
-.VPNavBar .divider-line,
-.VPNavBar.has-sidebar .divider-line {
+.VPNavBar .divider-line {
   background-color: var(--nf-line) !important;
 }
 
@@ -227,8 +226,54 @@ body {
 }
 
 @media (min-width: 960px) {
-  .VPNavBar.has-sidebar .VPNavBarSearch {
+  .Layout:has(.VPSidebar) .VPNavBarSearch {
     display: none !important;
+  }
+
+  .Layout:has(.VPSidebar) .VPNavBar .wrapper {
+    padding: 0;
+  }
+
+  .Layout:has(.VPSidebar) .VPNavBar .container {
+    max-width: 100%;
+  }
+
+  .Layout:has(.VPSidebar) .VPNavBar .container > .title {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    padding: 0 32px;
+    width: var(--vp-sidebar-width);
+    height: var(--vp-nav-height);
+    background-color: transparent;
+  }
+
+  .Layout:has(.VPSidebar) .VPNavBar .container > .content {
+    position: relative;
+    z-index: 1;
+    padding-right: 32px;
+    padding-left: var(--vp-sidebar-width);
+  }
+}
+
+@media (min-width: 1440px) {
+  .Layout:has(.VPSidebar) .VPNavBar .container > .title {
+    padding-left: max(
+      32px,
+      calc((100% - (var(--vp-layout-max-width) - 64px)) / 2)
+    );
+    width: calc(
+      (100% - (var(--vp-layout-max-width) - 64px)) / 2 +
+        var(--vp-sidebar-width) - 32px
+    );
+  }
+
+  .Layout:has(.VPSidebar) .VPNavBar .container > .content {
+    padding-right: calc((100vw - var(--vp-layout-max-width)) / 2 + 32px);
+    padding-left: calc(
+      (100vw - var(--vp-layout-max-width)) / 2 + var(--vp-sidebar-width)
+    );
   }
 }
 
@@ -422,9 +467,10 @@ body {
 }
 
 .vp-doc :not(pre) > code {
-  padding: 2px 5px;
-  border-radius: 3px;
-  background: var(--vp-code-bg);
+  padding: 1px 5px;
+  border: 1px solid var(--nf-line-strong);
+  border-radius: 4px;
+  background: transparent;
   color: var(--vp-code-color);
   font-size: 0.875em;
   letter-spacing: 0;
@@ -452,6 +498,27 @@ body {
   padding: 0 24px;
   font-size: 13px;
   letter-spacing: 0;
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-variant-ligatures: none;
+  font-feature-settings:
+    'liga' 0,
+    'calt' 0;
+}
+
+@media (max-width: 639px) {
+  .vp-doc [class*='language-'] pre {
+    padding: 16px 0;
+  }
+
+  .vp-doc [class*='language-'] code {
+    padding: 0 16px;
+    font-size: 12.5px;
+  }
 }
 
 .vp-doc [class*='language-'] > button.copy {

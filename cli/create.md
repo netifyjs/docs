@@ -75,6 +75,7 @@ bun create @netifyjs my-bot --kind client --template websocket --no-prettier --n
 | `--no-install`          | Skips `bun install`                   |
 | `--no-git`              | Skips `git init` and the first commit |
 | `-h`, `--help`          | Lists the options and starters        |
+| `-v`, `--version`       | Prints the version                    |
 
 Any extras flag skips the extras question. Extras you don't mention stay in.
 

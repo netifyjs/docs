@@ -31,7 +31,7 @@ Each client sends its next batch in one write.
 
 <BenchChart group="tcp" title="TCP echo on one core" :baselines="['Bun.listen', 'node:net']" caption="64 clients with 32 length framed messages in flight" />
 
-Netify's server runs a length field decoder, a prepender and an echo handler. It reached 80% of a hand-written `Bun.listen` server doing the same framing, about 22 times ZeroMQ and 31 times NestJS.
+Netify's server runs a length field decoder, a prepender and an echo handler. It reached 83% of a hand-written `Bun.listen` server doing the same framing, about 27 times ZeroMQ and 34 times NestJS.
 
 On 4 cores Netify runs 4 processes through [`Cluster`](/scaling/clustering), Netty runs 4 event loops in one JVM, and `node:net` and perfect-net use `node:cluster`.
 
@@ -41,13 +41,17 @@ On 4 cores Netify runs 4 processes through [`Cluster`](/scaling/clustering), Net
 
 The server is Netty 4.2.21 on Java 21 with native epoll, the same three handlers and void promises for writes. It's in [`Server.java`](https://github.com/netifyjs/benchmarks/blob/main/frameworks/servers/tcp/netty/Server.java). It gets 5 seconds of warm-up against 1 for the rest, and the JVM runs with default flags.
 
-Netify came out about 1.8 times ahead of Netty on one core and 1.6 times on four. It's one test of small messages over loopback, and Netty has years of tuning for real network cards. On that hardware the gap could shrink or flip, so measure your own workload before you move off Netty.
+Netify came out about 2.1 times ahead of Netty on one core and 1.9 times on four. It's one test of small messages over loopback, and Netty has years of tuning for real network cards. On that hardware the gap could shrink or flip, so measure your own workload before you move off Netty.
 
 perfect-net runs every message through the stream and effect machinery of `@spilne/perfect-core`, which costs a lot on tiny messages. Its strengths are typed messages and testing against a simulated network.
 
 ### WebSocket
 
-<BenchChart group="websocket" title="WebSocket echo" :baselines="['uWebSockets.js', 'ws']" caption="64 clients with 32 binary messages in flight" />
+<BenchChart group="websocket" title="WebSocket echo on one core" :baselines="['uWebSockets.js', 'ws']" caption="64 clients with 32 binary messages in flight" />
+
+On 4 cores Netify uses [`Cluster`](/scaling/clustering), `ws` and Socket.IO use `node:cluster`, and Colyseus runs one process per port so each room stays in a single process.
+
+<BenchChart group="websocketcores" title="WebSocket echo on 4 cores" :baselines="['uWebSockets.js', 'ws']" caption="160 clients from ten load processes, 32 binary messages in flight" />
 
 The broadcast test runs for three seconds. Netify publishes to a native topic that Bun copies to each socket in native code. Colyseus and Socket.IO loop over their sockets in JavaScript. Broadcast results vary by about 20% between runs.
 
@@ -61,7 +65,9 @@ There's no close match to compare against for UDP or plain HTTP, so these sit ne
 
 HTTP pipelines `GET /` requests, like the TechEmpower plaintext test. The server runs `HttpServerCodec`, `HttpObjectAggregator` and a handler that checks the method and path.
 
-<BenchChart group="http" title="HTTP plaintext" unit="req/s" :baselines="['Bun.serve', 'node:http']" caption="64 keep-alive connections with 16 pipelined requests" />
+<BenchChart group="http" title="HTTP plaintext on one core" unit="req/s" :baselines="['Bun.serve', 'node:http']" caption="64 keep-alive connections with 16 pipelined requests" />
+
+<BenchChart group="httpcores" title="HTTP plaintext on 4 cores" unit="req/s" :baselines="['Bun.serve', 'node:http']" caption="160 keep-alive connections from ten load processes, 16 pipelined requests" />
 
 ### Running it
 
@@ -94,10 +100,10 @@ Netify runs as 4 processes sharing one port through [`Cluster`](/scaling/cluster
 
 | Test           | 1 core      | 4 cores     |
 | -------------- | ----------- | ----------- |
-| TCP echo       | 4.34M msg/s | 14.6M msg/s |
-| UDP echo       | 244k msg/s  | 830k msg/s  |
-| HTTP plaintext | 443k req/s  | 1.62M req/s |
-| WebSocket echo | 1.28M msg/s | 1.74M msg/s |
+| TCP echo       | 5.21M msg/s | 17.3M msg/s |
+| UDP echo       | 315k msg/s  | 1.06M msg/s |
+| HTTP plaintext | 1.24M req/s | 4.00M req/s |
+| WebSocket echo | 1.72M msg/s | 2.21M msg/s |
 
 With the load on the same machine, 4 cores give a little over three times one core for TCP, UDP and HTTP. WebSocket clients cost more to run and hit their limit first. UDP runs one port per worker, since Bun's UDP sockets can't share a port between processes.
 
@@ -135,7 +141,7 @@ Netify's two WebSocket setups on the `websocket` benchmark, which drives one ser
 
 Bare `Bun.serve` got the same. The load generator holds all three back.
 
-Broadcasting to a room of 1000 sockets, native topics reached about 1.8M deliveries a second in the `fanout` benchmark. The framework suite pushes harder and got 4.1M, against 240k for `ws`.
+Broadcasting to a room of 1000 sockets, native topics reached about 1.8M deliveries a second in the `fanout` benchmark. The framework suite pushes harder and got 5.5M, against 320k for `ws`.
 
 ## Reliable UDP
 
@@ -180,11 +186,11 @@ Each row is the median of three runs. With gateways the world process used 3 to 
 
 | Format      | Echo       | Share of bare | Room chat   | Share of bare |
 | ----------- | ---------- | ------------- | ----------- | ------------- |
-| Bare binary | 691k msg/s | 100%          | 6.51M msg/s | 100%          |
-| Binary      | 652k msg/s | 94%           | 6.27M msg/s | 96%           |
-| MessagePack | 638k msg/s | 92%           | 6.10M msg/s | 94%           |
-| JSON        | 620k msg/s | 90%           | 5.90M msg/s | 91%           |
-| XML         | 608k msg/s | 88%           | 5.90M msg/s | 91%           |
+| Bare binary | 693k msg/s | 100%          | 7.42M msg/s | 100%          |
+| Binary      | 663k msg/s | 96%           | 7.33M msg/s | 99%           |
+| MessagePack | 634k msg/s | 92%           | 6.84M msg/s | 92%           |
+| JSON        | 626k msg/s | 90%           | 6.71M msg/s | 91%           |
+| XML         | 624k msg/s | 90%           | 6.64M msg/s | 90%           |
 
 Room chat counts deliveries through `PacketGroup`, which encodes each packet once per room.
 
