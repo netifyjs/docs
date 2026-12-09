@@ -35,7 +35,7 @@ Everything comes from `@netifyjs/protocol`.
 | `PacketGroup`             | Encodes a packet once for a whole room                           |
 | `PacketDispatcher`        | Calls your method for each packet                                |
 | `@on`, `@keyed`, `@when`  | Route by packet class, by a field's value or by connection event |
-| `@limit`, `@guard`        | Rate limits and checks in front of a handler                     |
+| `Guards`, `@requires`     | Rate limits, custom checks and version or feature guards         |
 | `Session`                 | One per connection, with the logged-in user, `send` and `move`   |
 | `Opened`, `Closed`        | Events for a connection opening and closing                      |
 | `Moved`, `Blocked`        | Events for a player changing shard and a packet turned away      |

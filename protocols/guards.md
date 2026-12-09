@@ -5,7 +5,7 @@ description: 'Rate limit packets per player, per key or across processes, and ru
 
 # Guards
 
-A guard sits in front of a handler and can turn a packet away before it runs. You write it as a decorator under `@on` or `@keyed`, and the dispatcher builds it in when you `add` the handler. Handlers without guards run exactly as before.
+A guard sits in front of a handler or class and can turn a packet away before it runs. Put `@Guards.limit` or `@Guards.guard` directly on a method for one-off checks, or create a typed scope once with `Guards.for<U>()` to share your session user type across classes and methods. Handlers without guards run exactly as before.
 
 ## Rate limits
 
@@ -14,7 +14,7 @@ import { Field, Packet } from '@netifyjs/protocol'
 type Player = { readonly name: string }
 class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 // ---cut---
-import { limit, on, type Session } from '@netifyjs/protocol'
+import { Guards, on, type Session } from '@netifyjs/protocol'
 
 /**
  * A chat room
@@ -27,7 +27,7 @@ class Room {
    * @param packet their line
    */
   @on<Chat>(Chat)
-  @limit<Chat>(10, 'second')
+  @Guards.limit<Chat>(10, 'second')
   public chat(session: Session<Player>, packet: Chat): void {
     console.log(packet.text)
   }
@@ -58,7 +58,7 @@ class Search extends Packet.of({
   limit: Field.uint8({ min: 1, max: 50 }),
 }) {}
 // ---cut---
-import { limit, on, type Session } from '@netifyjs/protocol'
+import { Guards, on, type Session } from '@netifyjs/protocol'
 
 /**
  * Searches the item catalogue
@@ -71,7 +71,7 @@ class Market {
    * @param packet their search terms
    */
   @on<Search>(Search)
-  @limit<Search, Player>(100, 'minute', {
+  @Guards.limit<Search>(100, 'minute', {
     weight: (packet: Search): number => packet.limit,
   })
   public search(session: Session<Player>, packet: Search): void {
@@ -91,7 +91,9 @@ import { Field, Packet } from '@netifyjs/protocol'
 type Player = { readonly name: string }
 class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 // ---cut---
-import { limit, on, type Session } from '@netifyjs/protocol'
+import { Guards, on, type Session } from '@netifyjs/protocol'
+
+const guards = Guards.for<Player>()
 
 /**
  * A chat room
@@ -104,7 +106,7 @@ class Room {
    * @param packet their line
    */
   @on<Chat>(Chat)
-  @limit<Chat, Player>(30, 'minute', {
+  @guards.limit<Chat>(30, 'minute', {
     /**
      * Counts each account, whichever connection it uses
      * @param session who said it
@@ -147,18 +149,20 @@ const store = new RedisLimitStore({
 | `fallbackMaxEntries` | `100000`         | Capacity of the local fallback `MemoryLimitStore`             |
 | `logger`             | None             | Receives a warning on Redis errors                            |
 
-Pass `store` alongside `key` in `@limit`. A store that answers with a promise holds that client's later packets until it answers, the same as an `async` handler. You can also write a custom `LimitStore` with `take(key, count, window, cost?)`.
+Pass `store` alongside `key` in `@guards.limit`. A store that answers with a promise holds that client's later packets until it answers, the same as an `async` handler. You can also write a custom `LimitStore` with `take(key, count, window, cost?)`.
 
 ## Your own checks
 
-`@guard` takes a function that returns why a packet is turned away, or null.
+`@guards.guard` takes a function that returns why a packet is turned away, or null.
 
 ```ts twoslash
 import { Field, Packet } from '@netifyjs/protocol'
 type Player = { readonly name: string }
 class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 // ---cut---
-import { guard, limit, on, type Session } from '@netifyjs/protocol'
+import { Guards, on, type Session } from '@netifyjs/protocol'
+
+const guards = Guards.for<Player>()
 
 /**
  * Turns away anyone who hasn't logged in
@@ -178,8 +182,8 @@ class Room {
    * @param packet their line
    */
   @on<Chat>(Chat)
-  @guard<Chat, Player>(loggedIn)
-  @limit<Chat>(10, 'second')
+  @guards.guard<Chat>(loggedIn)
+  @guards.limit<Chat>(10, 'second')
   public chat(session: Session<Player>, packet: Chat): void {
     console.log(packet.text)
   }
@@ -190,7 +194,7 @@ Guards run top to bottom and stop at the first one that turns the packet away. P
 
 ## Class-level guards
 
-Put `@guard`, `@limit` or `@requires` on a handler class to guard every `@on` and `@keyed` route on it. Class-level guards run before method-level guards, and base class guards run before derived ones. `@when` listeners are skipped.
+Put `@guards.guard`, `@guards.limit` or `@requires` on a handler class to guard every `@on` and `@keyed` route on it. Class-level guards run before method-level guards, and base class guards run before derived ones. `@when` listeners are skipped.
 
 ```ts twoslash
 import { Field, Packet } from '@netifyjs/protocol'
@@ -198,7 +202,9 @@ type Player = { readonly name: string }
 class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 class Emote extends Packet.of({ kind: Field.string({ max: 32 }) }) {}
 // ---cut---
-import { guard, limit, on, type Session } from '@netifyjs/protocol'
+import { Guards, on, type Session } from '@netifyjs/protocol'
+
+const guards = Guards.for<Player>()
 
 /**
  * Turns away anyone who hasn't logged in
@@ -211,8 +217,14 @@ const loggedIn = (session: Session<Player>): string | null =>
  * Social actions that share a login check and rate limit
  * @class
  */
-@guard<unknown, Player>(loggedIn)
-@limit<unknown, Player>(20, 'second')
+@guards.guard(loggedIn)
+@guards.limit(20, 'second', {
+  /**
+   * Counts each account across the class
+   * @param session who sent it
+   */
+  key: (session: Session<Player>): string => session.user?.name ?? 'guest',
+})
 class Social {
   /**
    * Passes a line on
@@ -220,6 +232,12 @@ class Social {
    * @param packet their line
    */
   @on<Chat>(Chat)
+  @guards.guard<Chat>(
+    (session: Session<Player>, packet: Chat): string | null =>
+      packet.text.startsWith('!') && session.user?.name !== 'mod'
+        ? 'No shouting'
+        : null,
+  )
   public chat(session: Session<Player>, packet: Chat): void {
     console.log(packet.text)
   }
@@ -236,7 +254,7 @@ class Social {
 }
 ```
 
-A class-level `@limit` shares one budget across every packet route on the class. Adding a guarded class that has no `@on` or `@keyed` routes throws `Guard needs a route`.
+A class-level `@guards.limit` shares one budget across every packet route on the class. You can also destructure `const { guard, limit } = Guards.for<Player>()` if you prefer bare decorator names. Adding a guarded class that has no `@on` or `@keyed` routes throws `Guard needs a route`.
 
 ## Version and feature checks
 
@@ -303,12 +321,12 @@ class Watch {
 }
 ```
 
-| Reason               | From        |
-| -------------------- | ----------- |
-| `Rate is limited`    | `@limit`    |
-| `Version is too old` | `@requires` |
-| `Feature is missing` | `@requires` |
-| Your own text        | `@guard`    |
+| Reason               | From            |
+| -------------------- | --------------- |
+| `Rate is limited`    | `@guards.limit` |
+| `Version is too old` | `@requires`     |
+| `Feature is missing` | `@requires`     |
+| Your own text        | `@guards.guard` |
 
 ## Invalid packets
 

@@ -910,8 +910,11 @@ Everything below imports from `@netifyjs/protocol`. See [Packets](/protocols/pac
 
 | Export / Member         | Signature                                                                            | What it does                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| `guard`                 | `guard<P, U>(check: GuardCheck<P, U>): GuardDecorator<P>`                            | Decorates a route method or handler class with a custom check                     |
-| `limit`                 | `limit<P, U>(count: number, per: LimitWindow, options?: LimitOptions<P, U>)`         | Rate limits a route method or shares one budget across a handler class            |
+| `Guards.for`            | `Guards.for<U>(): GuardScope<U>`                                                     | Returns `guard` and `limit` decorators bound to one session user type `U`         |
+| `Guards.guard`          | `Guards.guard<P, U>(check: GuardCheck<P, U>): GuardDecorator<P>`                     | One-off custom check decorator for a route method or handler class                |
+| `Guards.limit`          | `Guards.limit<P, U>(count: number, per: LimitWindow, options?: LimitOptions<P, U>)`  | One-off rate limit decorator for a route method or handler class                  |
+| `GuardScope.guard`      | `guards.guard<P>(check: GuardCheck<P, U>): GuardDecorator<P>`                        | User-scoped custom check decorator for a route method or handler class            |
+| `GuardScope.limit`      | `guards.limit<P>(count: number, per: LimitWindow, options?: LimitOptions<P, U>)`     | User-scoped rate limit decorator for a route method or handler class              |
 | `requires`              | `requires(options: RequiresOptions): GuardDecorator<unknown>`                        | Turns away packets unless the handshake agreed on the given version and features  |
 | `RedisLimitStore`       | `new RedisLimitStore(options: RedisLimitStoreOptions)`                               | Atomic Redis GCRA `LimitStore` with local fallback on Redis errors                |
 | `Invalid`               | `event.reason`, `event.error`, `event.raw`, `event.count`                            | Event emitted to `@when(Invalid)` for invalid frames under `action: 'emit'`       |
