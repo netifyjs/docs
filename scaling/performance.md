@@ -31,7 +31,7 @@ Each client sends its next batch in one write.
 
 <BenchChart group="tcp" title="TCP echo on one core" :baselines="['Bun.listen', 'node:net']" caption="64 clients with 32 length framed messages in flight" />
 
-Netify's server runs a length field decoder, a prepender and an echo handler. It reached 83% of a hand-written `Bun.listen` server doing the same framing, about 27 times ZeroMQ and 34 times NestJS.
+Netify's server runs a length field decoder, a prepender and an echo handler. It reached 88% of a hand-written `Bun.listen` server doing the same framing, about 29 times ZeroMQ and 37 times NestJS.
 
 On 4 cores Netify runs 4 processes through [`Cluster`](/scaling/clustering), Netty runs 4 event loops in one JVM, and `node:net` and perfect-net use `node:cluster`.
 
@@ -41,7 +41,7 @@ On 4 cores Netify runs 4 processes through [`Cluster`](/scaling/clustering), Net
 
 The server is Netty 4.2.21 on Java 21 with native epoll, the same three handlers and void promises for writes. It's in [`Server.java`](https://github.com/netifyjs/benchmarks/blob/main/frameworks/servers/tcp/netty/Server.java). It gets 5 seconds of warm-up against 1 for the rest, and the JVM runs with default flags.
 
-Netify came out about 2.1 times ahead of Netty on one core and 1.9 times on four. It's one test of small messages over loopback, and Netty has years of tuning for real network cards. On that hardware the gap could shrink or flip, so measure your own workload before you move off Netty.
+Netify came out about 2.3 times ahead of Netty on one core and 2.0 times on four. It's one test of small messages over loopback, and Netty has years of tuning for real network cards. On that hardware the gap could shrink or flip, so measure your own workload before you move off Netty.
 
 perfect-net runs every message through the stream and effect machinery of `@spilne/perfect-core`, which costs a lot on tiny messages. Its strengths are typed messages and testing against a simulated network.
 
@@ -100,10 +100,10 @@ Netify runs as 4 processes sharing one port through [`Cluster`](/scaling/cluster
 
 | Test           | 1 core      | 4 cores     |
 | -------------- | ----------- | ----------- |
-| TCP echo       | 5.21M msg/s | 17.3M msg/s |
+| TCP echo       | 5.59M msg/s | 18.0M msg/s |
 | UDP echo       | 315k msg/s  | 1.06M msg/s |
-| HTTP plaintext | 1.24M req/s | 4.00M req/s |
-| WebSocket echo | 1.72M msg/s | 2.21M msg/s |
+| HTTP plaintext | 1.28M req/s | 4.13M req/s |
+| WebSocket echo | 1.66M msg/s | 2.19M msg/s |
 
 With the load on the same machine, 4 cores give a little over three times one core for TCP, UDP and HTTP. WebSocket clients cost more to run and hit their limit first. UDP runs one port per worker, since Bun's UDP sockets can't share a port between processes.
 
@@ -141,7 +141,7 @@ Netify's two WebSocket setups on the `websocket` benchmark, which drives one ser
 
 Bare `Bun.serve` got the same. The load generator holds all three back.
 
-Broadcasting to a room of 1000 sockets, native topics reached about 1.8M deliveries a second in the `fanout` benchmark. The framework suite pushes harder and got 5.5M, against 320k for `ws`.
+Broadcasting to a room of 1000 sockets, native topics reached about 1.8M deliveries a second in the `fanout` benchmark. The framework suite pushes harder and got 5.6M, against 320k for `ws`.
 
 ## Reliable UDP
 
@@ -186,13 +186,34 @@ Each row is the median of three runs. With gateways the world process used 3 to 
 
 | Format      | Echo       | Share of bare | Room chat   | Share of bare |
 | ----------- | ---------- | ------------- | ----------- | ------------- |
-| Bare binary | 693k msg/s | 100%          | 7.42M msg/s | 100%          |
-| Binary      | 663k msg/s | 96%           | 7.33M msg/s | 99%           |
-| MessagePack | 634k msg/s | 92%           | 6.84M msg/s | 92%           |
-| JSON        | 626k msg/s | 90%           | 6.71M msg/s | 91%           |
-| XML         | 624k msg/s | 90%           | 6.64M msg/s | 90%           |
+| Bare binary | 831k msg/s | 100%          | 7.42M msg/s | 100%          |
+| Binary      | 792k msg/s | 95%           | 7.33M msg/s | 99%           |
+| MessagePack | 763k msg/s | 92%           | 6.84M msg/s | 92%           |
+| JSON        | 745k msg/s | 90%           | 6.71M msg/s | 91%           |
+| XML         | 740k msg/s | 89%           | 6.64M msg/s | 90%           |
 
 Room chat counts deliveries through `PacketGroup`, which encodes each packet once per room.
+
+## Shared ring buffer
+
+`ring` compares `SharedRingBuffer` against `Worker.postMessage` between two threads in Bun.
+
+| Frame size | `SharedRingBuffer` | `postMessage` | Speedup |
+| ---------- | ------------------ | ------------- | ------- |
+| 64 B       | 16.2M msg/s        | 1.95M msg/s   | 8.3x    |
+| 1 KiB      | 7.77M msg/s        | 1.43M msg/s   | 5.4x    |
+
+## Compression
+
+`compression` measures `CompressionCodec` and `BinaryProtocol` threshold Zstd compression.
+
+| Workload                  | Size change   | Throughput  |
+| ------------------------- | ------------- | ----------- |
+| 2 KiB JSON with Zstd      | 81.9% smaller | 123k ops/s  |
+| 80-entity `WorldSnapshot` | 81.2% smaller | Compressed  |
+| Small `MovePacket`        | Skipped (raw) | 9.29M ops/s |
+
+Small packets below the threshold skip compression completely and stay at full throughput.
 
 ## Running the benchmarks
 
@@ -213,6 +234,8 @@ The benchmarks live in [netifyjs/benchmarks](https://github.com/netifyjs/benchma
 | `bun run websocket`      | WebSocket echo: bare Bun, native, and the JavaScript codec        |
 | `bun run offload`        | `OffloadHandler` with 200 µs of work per message                  |
 | `bun run protocol`       | `@netifyjs/protocol` formats against a hand-written binary server |
+| `bun run ring`           | `SharedRingBuffer` against `Worker.postMessage` across threads    |
+| `bun run compression`    | `CompressionCodec` and `BinaryProtocol` Zstd compression          |
 
 Most take arguments after the script name.
 

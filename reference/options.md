@@ -42,21 +42,32 @@ TCP settings on top of `ChannelOptions`, passed to `ServerBootstrap.childOptions
 
 The listening socket, passed to `ServerBootstrap.options`. See [TCP](/transports/tcp) and [Safety limits](/scaling/safety).
 
-| Option                     | Type         | Default  | What it does                                        |
-| -------------------------- | ------------ | -------- | --------------------------------------------------- |
-| `tls`                      | `TLSOptions` | None     | Certificates for TLS                                |
-| `reusePort`                | `boolean`    | `false`  | Lets several processes share the port               |
-| `maxConnections`           | `number`     | No limit | Open connections at once                            |
-| `maxConnectionsPerAddress` | `number`     | No limit | Open connections from one IP                        |
-| `handshakeTimeout`         | `number`     | `10000`  | Milliseconds a TLS handshake gets, `0` for no limit |
+| Option                     | Type                           | Default  | What it does                                        |
+| -------------------------- | ------------------------------ | -------- | --------------------------------------------------- |
+| `tls`                      | `TLSOptions`                   | None     | Certificates for TLS                                |
+| `reusePort`                | `boolean`                      | `false`  | Lets several processes share the port               |
+| `maxConnections`           | `number`                       | No limit | Open connections at once                            |
+| `maxConnectionsPerAddress` | `number`                       | No limit | Open connections from one IP                        |
+| `handshakeTimeout`         | `number`                       | `10000`  | Milliseconds a TLS handshake gets, `0` for no limit |
+| `admit`                    | `(address: string) => boolean` | None     | Checks an IP before a channel is allocated          |
+
+### `DrainOptions`
+
+Passed to `ServerChannel.drain`.
+
+| Option    | Type          | Default | What it does                                                  |
+| --------- | ------------- | ------- | ------------------------------------------------------------- |
+| `timeout` | `number`      | `5000`  | Milliseconds to wait for open connections before closing them |
+| `signal`  | `AbortSignal` | None    | Cancels the wait early and closes remaining connections       |
 
 ### `ClientOptions`
 
 On top of `SocketOptions`, passed to `Bootstrap.options`.
 
-| Option | Type                    | Default | What it does                                    |
-| ------ | ----------------------- | ------- | ----------------------------------------------- |
-| `tls`  | `TLSOptions \| boolean` | None    | `true` for Bun's defaults, or your own settings |
+| Option           | Type                    | Default | What it does                                                    |
+| ---------------- | ----------------------- | ------- | --------------------------------------------------------------- |
+| `tls`            | `TLSOptions \| boolean` | None    | `true` for Bun's defaults, or your own settings                 |
+| `connectTimeout` | `number`                | `0`     | Milliseconds to wait for the connection to open, `0` for no cap |
 
 ### `BindOptions`
 
@@ -77,6 +88,15 @@ Passed to `Bootstrap.connect`. Give a host and port or a Unix socket path.
 | `hostname` | `string` | Required | Server host name or IP                 |
 | `port`     | `number` | Required | Server port                            |
 | `unix`     | `string` | Required | Socket path, in place of the two above |
+
+### `ConnectCallOptions`
+
+Optional second argument to `Bootstrap.connect`.
+
+| Option   | Type           | Default | What it does                             |
+| -------- | -------------- | ------- | ---------------------------------------- |
+| `signal` | `AbortSignal`  | None    | Cancels the pending connect if aborted   |
+| `before` | `ChannelSetup` | None    | Runs on the channel ahead of the handler |
 
 ### `ReconnectOptions`
 
@@ -219,11 +239,32 @@ For `BinaryCodec<T>`.
 | `packer`  | `MessagePacker`                      | Required | Object with `pack` and `unpack` |
 | `accepts` | `(message: unknown) => message is T` | Required | Picks the messages to encode    |
 
+### `ProxyProtocolOptions`
+
+For `ProxyProtocolHandler`. Decodes HAProxy PROXY v1 and v2 headers from trusted peers. See [Safety limits](/scaling/safety#behind-a-proxy).
+
+| Option            | Type                | Default  | What it does                                                         |
+| ----------------- | ------------------- | -------- | -------------------------------------------------------------------- |
+| `trustedProxies`  | `readonly string[]` | Required | IPv4 or IPv6 addresses and CIDR ranges allowed to send PROXY headers |
+| `optional`        | `boolean`           | `false`  | Passes non-PROXY traffic through without failing                     |
+| `maxHeaderLength` | `number`            | `536`    | Cap on header bytes including TLVs, at least `16`                    |
+| `headerTimeout`   | `number`            | `5000`   | Milliseconds the PROXY header gets to arrive, `0` for off            |
+
+### `CompressionOptions`
+
+For `CompressionCodec`. Compresses and decompresses framed `ByteBuf` messages with a 1-byte header flag. See [Safety limits](/scaling/safety#frame-compression).
+
+| Option                 | Type                   | Default             | What it does                                                   |
+| ---------------------- | ---------------------- | ------------------- | -------------------------------------------------------------- |
+| `algorithm`            | `CompressionAlgorithm` | `'zstd'`            | `'zstd'` or `'gzip'`                                           |
+| `minBytes`             | `number`               | `256`               | Payloads smaller than this go raw                              |
+| `maxDecompressedBytes` | `number`               | `16777216` (16 MiB) | Cap on decompressed frame size                                 |
+| `maxCompressionRatio`  | `number`               | `100`               | Maximum allowed expansion ratio over compressed bytes          |
+| `level`                | `number`               | Algorithm default   | Effort level, `1` to `22` for `zstd` or `-1` to `9` for `gzip` |
+
 ### `HttpDecoderOptions`
 
 For `HttpRequestDecoder`, `HttpResponseDecoder`, `HttpServerCodec` and `HttpClientCodec`. See [HTTP](/transports/http#limits).
-
-`HttpServerCodec` also takes `answerBadRequests`, on by default. Turn it off to answer refused requests yourself.
 
 | Option                 | Type     | Default                              | What it does                                                       |
 | ---------------------- | -------- | ------------------------------------ | ------------------------------------------------------------------ |
@@ -231,6 +272,30 @@ For `HttpRequestDecoder`, `HttpResponseDecoder`, `HttpServerCodec` and `HttpClie
 | `maxHeaderSize`        | `number` | `8192`                               | Largest header block in bytes                                      |
 | `maxChunkSize`         | `number` | `8192`                               | Largest piece of a chunk                                           |
 | `headerTimeout`        | `number` | `0`, or `10000` on `HttpServerCodec` | Milliseconds the first line and headers get to arrive, `0` for off |
+| `maxHeaderCount`       | `number` | `100`                                | Maximum header lines per message                                   |
+| `maxTrailerCount`      | `number` | `32`                                 | Maximum trailer lines per chunked message                          |
+
+### `HttpServerCodecOptions`
+
+For `HttpServerCodec`, on top of `HttpDecoderOptions`.
+
+| Option                     | Type      | Default | What it does                                                           |
+| -------------------------- | --------- | ------- | ---------------------------------------------------------------------- |
+| `answerBadRequests`        | `boolean` | `true`  | Answers refused requests before closing                                |
+| `keepAliveTimeout`         | `number`  | `0`     | Milliseconds an idle keep-alive connection stays open, `0` for off     |
+| `maxRequestsPerConnection` | `number`  | `0`     | Completed responses on one connection before closing, `0` for no limit |
+
+### `HttpCompressionOptions`
+
+For `HttpCompressionHandler`. Negotiates `Accept-Encoding` and compresses outbound `FullHttpResponse` bodies. See [HTTP](/transports/http#compression).
+
+| Option       | Type                                                            | Default            | What it does                                           |
+| ------------ | --------------------------------------------------------------- | ------------------ | ------------------------------------------------------ |
+| `algorithms` | `readonly CompressionAlgorithm[]`                               | `['zstd', 'gzip']` | Algorithms in server preference order                  |
+| `minBytes`   | `number`                                                        | `512`              | Responses smaller than this stay raw                   |
+| `level`      | `number`                                                        | Algorithm default  | Compression effort level                               |
+| `filter`     | `(request: HttpRequest, response: FullHttpResponse) => boolean` | Compresses all     | Decides whether an individual response gets compressed |
+| `maxPending` | `number`                                                        | `1024`             | Maximum pipelined requests tracked at once             |
 
 ### HTTP aggregator
 
@@ -244,11 +309,12 @@ For `HttpRequestDecoder`, `HttpResponseDecoder`, `HttpServerCodec` and `HttpClie
 
 For `WebSocketFrameDecoder`. See [WebSocket](/transports/websocket#the-websocket-codec).
 
-| Option                  | Type      | Default          | What it does                                      |
-| ----------------------- | --------- | ---------------- | ------------------------------------------------- |
-| `expectMaskedFrames`    | `boolean` | Required         | Expects masked frames, `true` on servers          |
-| `maxFramePayloadLength` | `number`  | `65536` (64 KiB) | Largest payload, at least `125`                   |
-| `inPlace`               | `boolean` | `true`           | Decodes frames in the read buffer without copying |
+| Option                    | Type      | Default                     | What it does                                      |
+| ------------------------- | --------- | --------------------------- | ------------------------------------------------- |
+| `expectMaskedFrames`      | `boolean` | Required                    | Expects masked frames, `true` on servers          |
+| `maxFramePayloadLength`   | `number`  | `65536` (64 KiB)            | Largest payload, at least `125`                   |
+| `maxMessagePayloadLength` | `number`  | `16x maxFramePayloadLength` | Cumulative bytes across fragmented messages       |
+| `inPlace`                 | `boolean` | `true`                      | Decodes frames in the read buffer without copying |
 
 ### `WebSocketEncoderOptions`
 
@@ -262,24 +328,29 @@ For `WebSocketFrameEncoder`.
 
 For `WebSocketServerProtocolHandler`. A plain string is the `path`.
 
-| Option                  | Type                | Default          | What it does                                      |
-| ----------------------- | ------------------- | ---------------- | ------------------------------------------------- |
-| `path`                  | `string`            | Required         | Path to upgrade on                                |
-| `subprotocols`          | `readonly string[]` | `[]`             | Subprotocols it agrees to                         |
-| `maxFramePayloadLength` | `number`            | `65536` (64 KiB) | Largest inbound payload                           |
-| `inPlace`               | `boolean`           | `true`           | Decodes frames in the read buffer without copying |
+| Option                    | Type                                                 | Default                     | What it does                                      |
+| ------------------------- | ---------------------------------------------------- | --------------------------- | ------------------------------------------------- |
+| `path`                    | `string`                                             | Required                    | Path to upgrade on                                |
+| `subprotocols`            | `readonly string[]`                                  | `[]`                        | Subprotocols it agrees to                         |
+| `maxFramePayloadLength`   | `number`                                             | `65536` (64 KiB)            | Largest inbound payload                           |
+| `maxMessagePayloadLength` | `number`                                             | `16x maxFramePayloadLength` | Cumulative bytes across fragmented messages       |
+| `allowedOrigins`          | `readonly string[] \| ((origin: string) => boolean)` | Any origin                  | Allowed `Origin` header values or predicate       |
+| `autoPong`                | `boolean`                                            | `true`                      | Replies to `Ping` frames with `Pong`              |
+| `inPlace`                 | `boolean`                                            | `true`                      | Decodes frames in the read buffer without copying |
 
 ### `WebSocketClientOptions`
 
 For `WebSocketClientProtocolHandler`. A plain string is the `uri`.
 
-| Option                  | Type                | Default          | What it does                                      |
-| ----------------------- | ------------------- | ---------------- | ------------------------------------------------- |
-| `uri`                   | `string`            | Required         | Server URL, `ws`, `wss`, `http` or `https`        |
-| `subprotocols`          | `readonly string[]` | `[]`             | Subprotocols to ask for, in order                 |
-| `headers`               | `HttpHeaders`       | Empty            | Extra headers on the upgrade request              |
-| `maxFramePayloadLength` | `number`            | `65536` (64 KiB) | Largest inbound payload                           |
-| `inPlace`               | `boolean`           | `true`           | Decodes frames in the read buffer without copying |
+| Option                    | Type                | Default                     | What it does                                      |
+| ------------------------- | ------------------- | --------------------------- | ------------------------------------------------- |
+| `uri`                     | `string`            | Required                    | Server URL, `ws`, `wss`, `http` or `https`        |
+| `subprotocols`            | `readonly string[]` | `[]`                        | Subprotocols to ask for, in order                 |
+| `headers`                 | `HttpHeaders`       | Empty                       | Extra headers on the upgrade request              |
+| `maxFramePayloadLength`   | `number`            | `65536` (64 KiB)            | Largest inbound payload                           |
+| `maxMessagePayloadLength` | `number`            | `16x maxFramePayloadLength` | Cumulative bytes across fragmented messages       |
+| `autoPong`                | `boolean`           | `true`                      | Replies to `Ping` frames with `Pong`              |
+| `inPlace`                 | `boolean`           | `true`                      | Decodes frames in the read buffer without copying |
 
 ## Handlers
 
@@ -317,9 +388,18 @@ For `ChannelTrafficShapingHandler` and `GlobalTrafficShapingHandler`. See [Rate 
 
 For `MetricsHandler`. See [Metrics](/scaling/metrics).
 
-| Option   | Type      | Default | What it does                                       |
-| -------- | --------- | ------- | -------------------------------------------------- |
-| `timing` | `boolean` | `false` | Measures time spent in the handlers after this one |
+| Option   | Type      | Default | What it does                                                                                                                |
+| -------- | --------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `timing` | `boolean` | `false` | Measures time in later handlers, populating `averageTime`, `slowestTime`, `latencyP50Ms`, `latencyP95Ms` and `latencyP99Ms` |
+
+### `PrometheusOptions`
+
+Passed to `MetricsHandler.prometheus`.
+
+| Option   | Type                               | Default    | What it does                                |
+| -------- | ---------------------------------- | ---------- | ------------------------------------------- |
+| `prefix` | `string`                           | `'netify'` | Metric name prefix                          |
+| `labels` | `Readonly<Record<string, string>>` | None       | Static labels attached to every metric line |
 
 ### Logging
 
@@ -376,6 +456,14 @@ For `WorkerGroup`. See [Worker threads](/scaling/workers#workergroup).
 | `stopTimeout` | `number`                           | `10000`         | Time a stopping thread gets, in ms       |
 | `logger`      | `Logger`                           | `ConsoleLogger` | Where dead threads get reported          |
 
+### `SharedRingOptions`
+
+Passed to `SharedRingBuffer.create`. See [Worker threads](/scaling/workers#shared-memory-ring-buffer).
+
+| Option     | Type     | Default          | What it does                                                         |
+| ---------- | -------- | ---------------- | -------------------------------------------------------------------- |
+| `capacity` | `number` | `65536` (64 KiB) | Data region size in bytes, rounded up to a power of two, 64 to 1 GiB |
+
 ### `ClusterOptions`
 
 For `Cluster`. See [Clustering](/scaling/clustering).
@@ -416,27 +504,30 @@ See [Reliable UDP](/transports/reliable#options). Out of range values throw a `R
 
 For `ReliableHandler`.
 
-| Option               | Type                           | Default                        | What it does                                                    |
-| -------------------- | ------------------------------ | ------------------------------ | --------------------------------------------------------------- |
-| `role`               | `ReliableRole`                 | Required                       | `'server'` or `'client'`                                        |
-| `server`             | `PacketAddress`                | Required on clients            | Address of the server to connect to                             |
-| `lanes`              | `readonly LaneOptions[]`       | `ReliableHandler.defaultLanes` | Lanes, the same on both ends, `1` to `127`                      |
-| `mtu`                | `number`                       | `1200`                         | Largest packet, `256` to `65507`                                |
-| `timeout`            | `number`                       | `10000`                        | Silence before a peer is dropped                                |
-| `keepalive`          | `number`                       | `1000`                         | Time without sending before an empty packet goes out            |
-| `tick`               | `number`                       | `10`                           | How often resends and timeouts are checked                      |
-| `ackDelay`           | `number`                       | `1`                            | Longest a lone ack waits                                        |
-| `maxPeers`           | `number`                       | `4096`                         | Peers at once                                                   |
-| `maxPeersPerAddress` | `number`                       | `64`                           | Peers from one IP, or one `/64` for IPv6                        |
-| `maxMessageSize`     | `number`                       | `262144` (256 KiB)             | Largest message after joining fragments                         |
-| `maxQueuedBytes`     | `number`                       | `4194304` (4 MiB)              | Bytes queued per lane before `send` throws, plus 64 per message |
-| `maxResends`         | `number`                       | `64`                           | Sends of one message before the peer is dropped                 |
-| `window`             | `number`                       | `1024`                         | Reliable messages in flight per lane, `1` to `16384`            |
-| `congestion`         | `boolean`                      | `false`                        | Starts with a small window and halves it on loss                |
-| `maxSendRate`        | `number`                       | `0`                            | Bytes a second per peer, `0` for no limit                       |
-| `pacing`             | `boolean`                      | `true`                         | Grows the data in flight as acks arrive                         |
-| `encryption`         | `boolean \| EncryptionOptions` | `false`                        | Encrypts data packets on both ends                              |
-| `simulate`           | `SimulateOptions`              | Off                            | Fakes loss and lag                                              |
+| Option                   | Type                           | Default                        | What it does                                                             |
+| ------------------------ | ------------------------------ | ------------------------------ | ------------------------------------------------------------------------ |
+| `role`                   | `ReliableRole`                 | Required                       | `'server'` or `'client'`                                                 |
+| `server`                 | `PacketAddress`                | Required on clients            | Address of the server to connect to                                      |
+| `lanes`                  | `readonly LaneOptions[]`       | `ReliableHandler.defaultLanes` | Lanes, the same on both ends, `1` to `127`                               |
+| `mtu`                    | `number`                       | `1200`                         | Largest packet, `256` to `65507`                                         |
+| `timeout`                | `number`                       | `10000`                        | Silence before a peer is dropped                                         |
+| `keepalive`              | `number`                       | `1000`                         | Time without sending before an empty packet goes out                     |
+| `tick`                   | `number`                       | `10`                           | How often resends and timeouts are checked                               |
+| `ackDelay`               | `number`                       | `1`                            | Longest a lone ack waits                                                 |
+| `maxPeers`               | `number`                       | `4096`                         | Peers at once                                                            |
+| `maxPeersPerAddress`     | `number`                       | `64`                           | Peers from one IP, or one `/64` for IPv6                                 |
+| `maxMessageSize`         | `number`                       | `262144` (256 KiB)             | Largest message after joining fragments                                  |
+| `maxQueuedBytes`         | `number`                       | `4194304` (4 MiB)              | Bytes queued per lane before `send` throws, plus 64 per message          |
+| `maxResends`             | `number`                       | `64`                           | Sends of one message before the peer is dropped                          |
+| `window`                 | `number`                       | `1024`                         | Reliable messages in flight per lane, `1` to `16384`                     |
+| `congestion`             | `boolean`                      | `false`                        | Starts with a small window and halves it on loss                         |
+| `maxSendRate`            | `number`                       | `0`                            | Bytes a second per peer, `0` for no limit                                |
+| `pacing`                 | `boolean`                      | `true`                         | Grows the data in flight as acks arrive                                  |
+| `encryption`             | `boolean \| EncryptionOptions` | `false`                        | Encrypts data packets on both ends                                       |
+| `simulate`               | `SimulateOptions`              | Off                            | Fakes loss and lag                                                       |
+| `admit`                  | `(address: string) => boolean` | None                           | Checks new remote addresses before issuing cookies                       |
+| `maxPacketsPerSecond`    | `number`                       | `0`                            | Inbound data packets per second per peer, `0` for unlimited              |
+| `maxChallengesPerSecond` | `number`                       | `0`                            | Outbound stateless challenges per second across peers, `0` for unlimited |
 
 `ReliableHandler.defaultLanes` is `reliable-ordered` on lane 0 and `unreliable` on lane 1.
 
@@ -446,9 +537,12 @@ Passed to `ReliableBootstrap.options`. It's `ReliableOptions` without `role` and
 
 ### `LaneOptions`
 
-| Option     | Type       | Default  | What it does                                                                             |
-| ---------- | ---------- | -------- | ---------------------------------------------------------------------------------------- |
-| `delivery` | `Delivery` | Required | `'reliable-ordered'`, `'reliable-unordered'`, `'unreliable-sequenced'` or `'unreliable'` |
+| Option           | Type       | Default         | What it does                                                                             |
+| ---------------- | ---------- | --------------- | ---------------------------------------------------------------------------------------- |
+| `delivery`       | `Delivery` | Required        | `'reliable-ordered'`, `'reliable-unordered'`, `'unreliable-sequenced'` or `'unreliable'` |
+| `maxQueuedBytes` | `number`   | Handler setting | Queue cap override in bytes for this lane                                                |
+| `maxResends`     | `number`   | Handler setting | Resend cap override for this lane                                                        |
+| `priority`       | `number`   | `0`             | Outgoing packing priority, higher values pack first                                      |
 
 ### `EncryptionOptions`
 
@@ -538,3 +632,11 @@ For `Quantizer`. Out of range values throw a `RangeError`.
 | ------------- | -------- | ------------------- | ------------------- |
 | `capacity`    | `number` | `256`               | Starting size       |
 | `maxCapacity` | `number` | `67108864` (64 MiB) | Size it can grow to |
+
+### `RingQueueOptions`
+
+For `RingQueue`.
+
+| Option            | Type     | Default | What it does                                      |
+| ----------------- | -------- | ------- | ------------------------------------------------- |
+| `initialCapacity` | `number` | `16`    | Starting slot count, rounded up to a power of two |

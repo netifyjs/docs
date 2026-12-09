@@ -42,15 +42,46 @@ setInterval((): void => {
 | `messageRate`               | Messages a second since the last snapshot               |
 | `averageTime`               | Microseconds per message in the handlers after this one |
 | `slowestTime`               | The slowest message since the last snapshot, in µs      |
+| `latencyP50Ms`              | Median message latency since the last snapshot, in ms   |
+| `latencyP95Ms`              | 95th percentile latency since the last snapshot, in ms  |
+| `latencyP99Ms`              | 99th percentile latency since the last snapshot, in ms  |
 
-Byte counts include writes that skip the pipeline, like `channel.send`, `ChannelGroup.broadcast` and native WebSocket topics. The rates, `averageTime` and `slowestTime` cover the time since the previous `snapshot`, so read on a steady timer. Each channel also has its own `bytesRead`, `bytesWritten` and `pendingBytes`.
+Byte counts include writes that skip the pipeline, like `channel.send`, `ChannelGroup.broadcast` and native WebSocket topics. The rates, `averageTime`, `slowestTime` and latency percentiles cover the time since the previous `snapshot`, so read on a steady timer. Each channel also has its own `bytesRead`, `bytesWritten` and `pendingBytes`.
 
 ## Timing handlers
 
-`timing: true` measures the synchronous part of the rest of the pipeline for each message. It costs two clock reads per message and is off by default.
+`timing: true` measures the synchronous part of the rest of the pipeline for each message, keeping a 1024-entry circular sample ring for `latencyP50Ms`, `latencyP95Ms` and `latencyP99Ms`. It costs two clock reads per message and is off by default.
 
-- A rising `averageTime` means your handlers are the bottleneck. [Worker threads](/scaling/workers) or more [shards](/scaling/sharding) help.
+- A rising `averageTime` or `latencyP99Ms` means your handlers are the bottleneck. [Worker threads](/scaling/workers) or more [shards](/scaling/sharding) help.
 - A rising `pendingBytes` with a low `averageTime` means slow clients or a saturated network.
+
+## Prometheus
+
+Call `metrics.prometheus({ prefix, labels })` to render every counter and gauge in Prometheus text exposition format. When `timing: true` is enabled, it includes `latency_p50_ms`, `latency_p95_ms` and `latency_p99_ms`.
+
+```ts twoslash
+import { MetricsHandler } from '@netifyjs/netify'
+
+const metrics = new MetricsHandler({ timing: true })
+
+Bun.serve({
+  port: 9090,
+  fetch: (): Response =>
+    new Response(
+      metrics.prometheus({
+        prefix: 'game',
+        labels: { shard: '0', region: 'eu' },
+      }),
+      {
+        headers: {
+          'content-type': 'text/plain; version=0.0.4; charset=utf-8',
+        },
+      },
+    ),
+})
+```
+
+`prefix` defaults to `'netify'`. See [`PrometheusOptions`](/reference/options#prometheusoptions).
 
 ## In a cluster
 

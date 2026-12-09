@@ -65,14 +65,40 @@ protocol.encode(Chat.of({ room: 7, text: 'hi' }))
 //  length op  room   text
 ```
 
-| Option           | Default              | What it sets                              |
-| ---------------- | -------------------- | ----------------------------------------- |
-| `length`         | Required             | Bytes in each frame's length: 1, 2 or 4   |
-| `opcode`         | Required             | Bytes in each opcode: 1 or 2              |
-| `maxFrameLength` | 64 KiB, or what fits | Largest frame after its length            |
-| `maxCumulation`  | 1 MiB, or two frames | Undecoded bytes held for one connection   |
-| `endian`         | `'big'`              | Byte order of the length and every number |
-| `role`           | `'server'`           | Which end this is                         |
+| Option           | Default               | What it sets                              |
+| ---------------- | --------------------- | ----------------------------------------- |
+| `length`         | Required              | Bytes in each frame's length: 1, 2 or 4   |
+| `opcode`         | Required              | Bytes in each opcode: 1 or 2              |
+| `maxFrameLength` | 64 KiB, or what fits  | Largest frame after its length            |
+| `maxCumulation`  | 1 MiB, or two frames  | Undecoded bytes held for one connection   |
+| `endian`         | `'big'`               | Byte order of the length and every number |
+| `role`           | `'server'`            | Which end this is                         |
+| `compression`    | Off                   | Threshold Zstd compression settings       |
+| `invalid`        | `{ action: 'close' }` | How invalid framed packets are handled    |
+
+Pass `compression` to compress large binary frames with Zstd while smaller packets skip compression with zero extra overhead.
+
+```ts twoslash
+import { BinaryProtocol } from '@netifyjs/protocol'
+
+const protocol = BinaryProtocol.of({
+  length: 2,
+  opcode: 1,
+  compression: {
+    threshold: 1024,
+    maxDecompressedBytes: 64 * 1024,
+    maxCompressionRatio: 100,
+    level: 3,
+  },
+})
+```
+
+| Compression option     | Default          | What it sets                                           |
+| ---------------------- | ---------------- | ------------------------------------------------------ |
+| `threshold`            | `1024`           | Minimum uncompressed payload size in bytes to compress |
+| `maxDecompressedBytes` | `maxFrameLength` | Largest decompressed payload allowed                   |
+| `maxCompressionRatio`  | `100`            | Maximum decompressed-to-compressed ratio allowed       |
+| `level`                | Zstd default     | Zstd effort level, `1` to `22`                         |
 
 A request and its reply can share an opcode. Pass the end that sends each one.
 
@@ -108,14 +134,16 @@ const protocol = JsonProtocol.of().add<Chat>('chat', Chat)
 { "type": "chat", "room": 7, "text": "hi" }
 ```
 
-| Option           | Default    | What it sets                        |
-| ---------------- | ---------- | ----------------------------------- |
-| `delimiter`      | `'line'`   | `'line'` or `'null'`                |
-| `key`            | `'type'`   | The key naming each packet          |
-| `maxFrameLength` | 64 KiB     | Largest packet before its delimiter |
-| `role`           | `'server'` | Which end this is                   |
+| Option           | Default               | What it sets                                      |
+| ---------------- | --------------------- | ------------------------------------------------- |
+| `delimiter`      | `'line'`              | `'line'` or `'null'`                              |
+| `key`            | `'type'`              | The key naming each packet                        |
+| `maxFrameLength` | 64 KiB                | Largest packet before its delimiter               |
+| `role`           | `'server'`            | Which end this is                                 |
+| `unknownFields`  | `'reject'`            | `'reject'` or `'strip'` for undeclared properties |
+| `invalid`        | `{ action: 'close' }` | How invalid framed packets are handled            |
 
-64 bit numbers are decimal strings, bytes are base64 and an optional field that's `null` is left out. Unknown keys, missing fields and wrong types close the connection. Blank lines and `\r\n` are fine.
+64 bit numbers are decimal strings, bytes are base64 and an optional field that's `null` is left out. Missing fields and wrong types close the connection unless `invalid` says otherwise. Set `unknownFields: 'strip'` to ignore extra keys from newer clients instead of rejecting them. Blank lines and `\r\n` are fine.
 
 ## XML
 
@@ -155,7 +183,7 @@ const protocol = MessagePackProtocol.of({ length: 4 }).add<Chat>('chat', Chat)
 
 Each packet is a map with the same keys as JSON, after a 1, 2 or 4 byte length. 64 bit numbers stay bigints and bytes stay bytes. Extensions are refused, timestamps included, and lists and maps nest at most 256 deep.
 
-It takes `length`, `maxFrameLength`, `endian`, `key` and `role`.
+It takes `length`, `maxFrameLength`, `endian`, `key`, `role`, `unknownFields` (`'reject'` or `'strip'`) and `invalid`.
 
 ## WebSocket
 
@@ -214,7 +242,7 @@ room.add(session)
 room.send(Chat.of({ room: 7, text: 'hi all' }), session)
 ```
 
-The second argument leaves one member out. Members leave on their own when they disconnect.
+The second argument leaves one member out. Use `room.sendWhere(packet, predicate)` to encode once and send to a subset of members. Members leave on their own when they disconnect.
 
 ## Next
 

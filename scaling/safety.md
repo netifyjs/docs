@@ -68,7 +68,7 @@ The frame limit matters most. `maxFrameLength` is the most the frame decoder col
 Other errors don't close the connection, including those from a `MessageToMessageDecoder` or a `BinaryCodec`. Unhandled, they're logged as `Error was not handled` and the client stays connected. Add a handler like `GuardHandler` that decides what to close on.
 :::
 
-Past `maxConnections` or `maxConnectionsPerAddress`, new sockets are closed as they arrive. Both count per process, so a [cluster](/scaling/clustering) of 4 allows four times as many. Leave the per-address limit some headroom, since everyone behind one home or office router shares an address.
+Past `maxConnections` or `maxConnectionsPerAddress`, new sockets are closed as they arrive. Both count per process, so a [cluster](/scaling/clustering) of 4 allows four times as many. Leave the per-address limit some headroom, since everyone behind one home or office router shares an address. Pass `admit` in `options` to reject blocked IPs before a channel is created.
 
 `ReadTimeoutHandler` closes a connection that's been silent for 30 seconds. For protocols that keep talking, `IdleStateHandler` tells you the connection went quiet and lets you decide. [Spot dead connections](/recipes/heartbeats) sends a ping the first time and closes the second.
 
@@ -205,6 +205,98 @@ A new connect request gets a challenge back with a cookie tied to the sender's a
 Connect packets are padded to 64 bytes and shorter ones are ignored, while the challenge is 29 bytes. Every reply is smaller than its request, so the server can't amplify an attack on someone else.
 
 Set `maxPeers` to the number of players you expect. The default is 4096. `maxPeersPerAddress` stops one host taking them all, at 64 per IP or per `/64` for IPv6. With `encryption` on, have clients pin the server's key with `serverPublicKey`, or anyone in the middle can pose as the server (see [Encryption](/transports/reliable#encryption)). The remaining limits are under [`ReliableOptions`](/reference/options#reliableoptions).
+
+## Behind a proxy
+
+When a TCP server runs behind HAProxy, AWS NLB or another load balancer speaking PROXY protocol v1 or v2, put `ProxyProtocolHandler` first in the pipeline. It rejects untrusted peers, reads one PROXY header, stores the parsed `ProxyAddress` under `ProxyProtocolHandler.address` on `channel.attributes` and removes itself from the pipeline.
+
+```ts twoslash
+import {
+  InboundHandlerAdapter,
+  ProxyProtocolHandler,
+  ServerBootstrap,
+  type Channel,
+  type HandlerContext,
+  type ProxyAddress,
+} from '@netifyjs/netify'
+
+/**
+ * Reads the real client IP decoded from the PROXY header
+ * @class
+ */
+class ClientIpHandler extends InboundHandlerAdapter<unknown> {
+  /**
+   * Logs the client address once data arrives
+   * @param context the connection
+   * @param message first application bytes
+   */
+  public override channelRead(context: HandlerContext, message: unknown): void {
+    const proxy = context.channel.attributes.get<ProxyAddress>(
+      ProxyProtocolHandler.address,
+    )
+    console.log(proxy?.sourceAddress ?? context.channel.remoteAddress)
+    context.fireChannelRead(message)
+  }
+}
+
+await new ServerBootstrap()
+  .childHandler((channel: Channel): void => {
+    channel.pipeline
+      .addLast<ProxyProtocolHandler>(
+        'proxy',
+        new ProxyProtocolHandler({
+          trustedProxies: ['10.0.0.0/8', '127.0.0.1'],
+        }),
+      )
+      .addLast<ClientIpHandler>('ip', new ClientIpHandler())
+  })
+  .bind({ port: 7000 })
+```
+
+Only connections from `trustedProxies` (IPv4 or IPv6 addresses and CIDR ranges) may send PROXY headers. Set `optional: true` to pass through direct connections that don't start with a PROXY signature. See [`ProxyProtocolOptions`](/reference/options#proxyprotocoloptions).
+
+## Frame compression
+
+Add `CompressionCodec` after your frame decoder and prepender to compress framed `ByteBuf` payloads with Zstd or Gzip. Each frame gets a 1-byte header flag (`0x00` raw, `0x01` compressed), so payloads under `minBytes` skip compression with almost no overhead.
+
+```ts twoslash
+import {
+  CompressionCodec,
+  LengthFieldBasedFrameDecoder,
+  LengthFieldPrepender,
+  ServerBootstrap,
+  type Channel,
+} from '@netifyjs/netify'
+
+await new ServerBootstrap()
+  .childHandler((channel: Channel): void => {
+    channel.pipeline
+      .addLast<LengthFieldBasedFrameDecoder>(
+        'framer',
+        new LengthFieldBasedFrameDecoder({
+          maxFrameLength: 1024 * 1024,
+          lengthFieldLength: 4,
+          initialBytesToStrip: 4,
+        }),
+      )
+      .addLast<LengthFieldPrepender>(
+        'prepender',
+        new LengthFieldPrepender({ lengthFieldLength: 4 }),
+      )
+      .addLast<CompressionCodec>(
+        'compress',
+        new CompressionCodec({
+          algorithm: 'zstd',
+          minBytes: 256,
+          maxDecompressedBytes: 4 * 1024 * 1024,
+          maxCompressionRatio: 100,
+        }),
+      )
+  })
+  .bind({ port: 7000 })
+```
+
+`maxDecompressedBytes` and `maxCompressionRatio` guard against decompression bombs. For Zstd frames with a declared content size, both caps are checked before decompressing. See [`CompressionOptions`](/reference/options#compressionoptions).
 
 ## Checking what clients send
 

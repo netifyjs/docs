@@ -13,27 +13,30 @@ Everything imports from `@netifyjs/netify`. Settings types are in [Options](/ref
 
 See [How it works](/guide/how-it-works) and [TCP](/transports/tcp).
 
-| Export               | Kind  | What it is                                          |
-| -------------------- | ----- | --------------------------------------------------- |
-| `ServerBootstrap`    | Class | Builds and binds a TCP or Unix socket server        |
-| `ServerChannel`      | Class | A listening server and its child channels           |
-| `Bootstrap`          | Class | Builds and connects a TCP or Unix client            |
-| `ReconnectingClient` | Class | Client that reconnects with backoff                 |
-| `Dispatcher`         | Class | Bun socket handler that gives each socket a channel |
-| `ServerAddress`      | Type  | Host and port, or Unix path, of a server            |
-| `BindOptions`        | Type  | `TcpBindOptions \| UnixBindOptions`                 |
-| `TcpBindOptions`     | Type  | Host and port to listen on                          |
-| `UnixBindOptions`    | Type  | Unix socket path to listen on                       |
-| `ConnectOptions`     | Type  | `TcpConnectOptions \| UnixConnectOptions`           |
-| `TcpConnectOptions`  | Type  | Host and port to connect to                         |
-| `UnixConnectOptions` | Type  | Unix socket path to connect to                      |
-| `ServerOptions`      | Type  | Settings for the listening socket                   |
-| `ClientOptions`      | Type  | Socket settings for a client, with TLS              |
-| `SocketOptions`      | Type  | Settings for each TCP connection                    |
-| `ReconnectOptions`   | Type  | Backoff settings for `ReconnectingClient`           |
-| `ReconnectEvents`    | Type  | Connect, disconnect and retry callbacks             |
-| `DispatcherEvents`   | Type  | Callbacks a `Dispatcher` reports to                 |
-| `SocketData`         | Type  | `Channel \| undefined`, the data on a Bun socket    |
+| Export                 | Kind  | What it is                                          |
+| ---------------------- | ----- | --------------------------------------------------- |
+| `ServerBootstrap`      | Class | Builds and binds a TCP or Unix socket server        |
+| `ServerChannel`        | Class | A listening server and its child channels           |
+| `Bootstrap`            | Class | Builds and connects a TCP or Unix client            |
+| `ReconnectingClient`   | Class | Client that reconnects with backoff                 |
+| `Dispatcher`           | Class | Bun socket handler that gives each socket a channel |
+| `ServerAddress`        | Type  | Host and port, or Unix path, of a server            |
+| `BindOptions`          | Type  | `TcpBindOptions \| UnixBindOptions`                 |
+| `TcpBindOptions`       | Type  | Host and port to listen on                          |
+| `UnixBindOptions`      | Type  | Unix socket path to listen on                       |
+| `ConnectOptions`       | Type  | `TcpConnectOptions \| UnixConnectOptions`           |
+| `TcpConnectOptions`    | Type  | Host and port to connect to                         |
+| `UnixConnectOptions`   | Type  | Unix socket path to connect to                      |
+| `ServerOptions`        | Type  | Settings for the listening socket                   |
+| `ServerChannelOptions` | Type  | Optional hooks for `ServerChannel`, like TLS reload |
+| `DrainOptions`         | Type  | Timeout and abort signal for `ServerChannel.drain`  |
+| `ClientOptions`        | Type  | Socket settings for a client, with TLS and timeout  |
+| `ConnectCallOptions`   | Type  | Per-call abort signal and pre-handler setup         |
+| `SocketOptions`        | Type  | Settings for each TCP connection                    |
+| `ReconnectOptions`     | Type  | Backoff settings for `ReconnectingClient`           |
+| `ReconnectEvents`      | Type  | Connect, disconnect and retry callbacks             |
+| `DispatcherEvents`     | Type  | Callbacks a `Dispatcher` reports to                 |
+| `SocketData`           | Type  | `Channel \| undefined`, the data on a Bun socket    |
 
 ### Buffers
 
@@ -48,6 +51,13 @@ See [ByteBuf](/guide/bytebuf) and [Game servers](/scaling/games#packing-state).
 | `Quantizer`        | Class | Packs a number range into a fixed bit width    |
 | `Endian`           | Type  | `'big' \| 'little'`                            |
 | `QuantizerOptions` | Type  | Range and bit width for a `Quantizer`          |
+
+### Queues
+
+| Export             | Kind  | What it is                                       |
+| ------------------ | ----- | ------------------------------------------------ |
+| `RingQueue`        | Class | Power-of-two circular queue with O(1) push/shift |
+| `RingQueueOptions` | Type  | Initial capacity settings for `RingQueue`        |
 
 ### Channels
 
@@ -116,6 +126,7 @@ See [Safety limits](/scaling/safety), [Metrics](/scaling/metrics) and [Worker th
 | `OffloadOptions`               | Type  | Pool and limits for `OffloadHandler`        |
 | `MetricsOptions`               | Type  | Settings for `MetricsHandler`               |
 | `MetricsSnapshot`              | Type  | What `MetricsHandler.snapshot` returns      |
+| `PrometheusOptions`            | Type  | Prefix and labels for `prometheus()`        |
 | `TrafficShapingOptions`        | Type  | Limits for the traffic shaping handlers     |
 
 ### Codecs
@@ -138,6 +149,8 @@ See [Codecs](/guide/codecs).
 | `BinaryCodec`                  | Class | Encodes and decodes with your own functions         |
 | `ProtobufCodec`                | Class | `BinaryCodec` for protobufjs types                  |
 | `MessagePackCodec`             | Class | `BinaryCodec` for a MessagePack library             |
+| `CompressionCodec`             | Class | Compresses and decompresses framed `ByteBuf` frames |
+| `ProxyProtocolHandler`         | Class | Decodes HAProxy PROXY v1 and v2 headers             |
 | `DecoderError`                 | Class | Raised when input can't be decoded                  |
 | `EncoderError`                 | Class | Raised when a message can't be encoded              |
 | `DecoderOptions`               | Type  | Cumulation limit for `ByteToMessageDecoder`         |
@@ -149,6 +162,10 @@ See [Codecs](/guide/codecs).
 | `BinaryCodecOptions`           | Type  | Encode, decode and accepts functions                |
 | `ProtobufType`                 | Type  | Shape of a protobufjs message type                  |
 | `MessagePacker`                | Type  | Shape of a MessagePack library                      |
+| `CompressionAlgorithm`         | Type  | `'zstd' \| 'gzip'`                                  |
+| `CompressionOptions`           | Type  | Algorithm, threshold and safety caps                |
+| `ProxyProtocolOptions`         | Type  | Trusted proxy CIDRs and header limit                |
+| `ProxyAddress`                 | Type  | Client and destination addresses from PROXY header  |
 
 ### HTTP codecs
 
@@ -166,6 +183,7 @@ HTTP/1.1 codecs and messages. See [HTTP](/transports/http).
 | `HttpResponseEncoder`    | Class | Responses and content to bytes                   |
 | `HttpObjectEncoder`      | Class | Base for both encoders                           |
 | `HttpObjectAggregator`   | Class | Joins a message and its content into one         |
+| `HttpCompressionHandler` | Class | Negotiates `Accept-Encoding` and compresses      |
 | `HttpMessage`            | Class | Base for requests and responses                  |
 | `HttpRequest`            | Class | Request line and headers                         |
 | `HttpResponse`           | Class | Status line and headers                          |
@@ -177,8 +195,9 @@ HTTP/1.1 codecs and messages. See [HTTP](/transports/http).
 | `HttpMethod`             | Class | Request method, with constants like `GET`        |
 | `HttpResponseStatus`     | Class | Status code and phrase, with constants like `OK` |
 | `HttpVersion`            | Class | `HTTP_1_0` or `HTTP_1_1`                         |
-| `HttpDecoderOptions`     | Type  | Line, header and chunk limits                    |
-| `HttpServerCodecOptions` | Type  | Decoder limits plus `answerBadRequests`          |
+| `HttpDecoderOptions`     | Type  | Line, header, trailer and chunk limits           |
+| `HttpServerCodecOptions` | Type  | Decoder limits plus keep-alive and request caps  |
+| `HttpCompressionOptions` | Type  | Algorithms, size threshold and level             |
 | `HttpObject`             | Type  | `HttpMessage \| HttpContent`                     |
 | `FullHttpMessage`        | Type  | `FullHttpRequest \| FullHttpResponse`            |
 | `ContentSource`          | Type  | `ByteBuf \| Uint8Array \| string`                |
@@ -189,33 +208,34 @@ HTTP/1.1 codecs and messages. See [HTTP](/transports/http).
 
 For a TCP pipeline. See [WebSocket](/transports/websocket#the-websocket-codec).
 
-| Export                           | Kind     | What it is                                        |
-| -------------------------------- | -------- | ------------------------------------------------- |
-| `WebSocketServerProtocolHandler` | Class    | Server handshake and control frames               |
-| `WebSocketClientProtocolHandler` | Class    | Client handshake and control frames               |
-| `WebSocketProtocolHandler`       | Class    | Base for both protocol handlers                   |
-| `WebSocketFrameDecoder`          | Class    | Bytes to frames                                   |
-| `WebSocketFrameEncoder`          | Class    | Frames to bytes                                   |
-| `WebSocketFrame`                 | Class    | Base for every frame                              |
-| `TextWebSocketFrame`             | Class    | Text frame                                        |
-| `BinaryWebSocketFrame`           | Class    | Binary frame                                      |
-| `ContinuationWebSocketFrame`     | Class    | Next piece of a fragmented message                |
-| `CloseWebSocketFrame`            | Class    | Close frame with status and reason                |
-| `PingWebSocketFrame`             | Class    | Ping frame                                        |
-| `PongWebSocketFrame`             | Class    | Pong frame                                        |
-| `WebSocketHandshakeComplete`     | Class    | User event fired after the upgrade                |
-| `WebSocketUpgrade`               | Class    | Swaps the HTTP codec for frame codecs             |
-| `WebSocketKey`                   | Class    | `Sec-WebSocket-Key` and its accept value          |
-| `WebSocketCloseStatus`           | Class    | Close codes, with constants like `NORMAL_CLOSURE` |
-| `CorruptedFrameError`            | Class    | Raised on a bad frame, with a close code          |
-| `HandshakeError`                 | Class    | Raised when the upgrade fails                     |
-| `WebSocketOpcode`                | Constant | Frame opcodes by name                             |
-| `WebSocketOpcodeValue`           | Type     | One of the `WebSocketOpcode` values               |
-| `WebSocketServerOptions`         | Type     | Path, subprotocols and frame limit                |
-| `WebSocketClientOptions`         | Type     | URL, subprotocols, headers and frame limit        |
-| `WebSocketDecoderOptions`        | Type     | Masking rule and frame limit                      |
-| `WebSocketEncoderOptions`        | Type     | Masking rule                                      |
-| `FrameSource`                    | Type     | `ByteBuf \| Uint8Array \| string`                 |
+| Export                           | Kind     | What it is                                         |
+| -------------------------------- | -------- | -------------------------------------------------- |
+| `WebSocketServerProtocolHandler` | Class    | Server handshake and control frames                |
+| `WebSocketClientProtocolHandler` | Class    | Client handshake and control frames                |
+| `WebSocketProtocolHandler`       | Class    | Base for both protocol handlers                    |
+| `WebSocketFrameDecoder`          | Class    | Bytes to frames                                    |
+| `WebSocketFrameEncoder`          | Class    | Frames to bytes                                    |
+| `WebSocketFrame`                 | Class    | Base for every frame                               |
+| `TextWebSocketFrame`             | Class    | Text frame                                         |
+| `BinaryWebSocketFrame`           | Class    | Binary frame                                       |
+| `ContinuationWebSocketFrame`     | Class    | Next piece of a fragmented message                 |
+| `CloseWebSocketFrame`            | Class    | Close frame with status and reason                 |
+| `PingWebSocketFrame`             | Class    | Ping frame                                         |
+| `PongWebSocketFrame`             | Class    | Pong frame                                         |
+| `WebSocketHandshakeComplete`     | Class    | User event fired after the upgrade                 |
+| `WebSocketUpgrade`               | Class    | Swaps the HTTP codec for frame codecs              |
+| `WebSocketKey`                   | Class    | `Sec-WebSocket-Key` and its accept value           |
+| `WebSocketCloseStatus`           | Class    | Close codes, with constants like `NORMAL_CLOSURE`  |
+| `CorruptedFrameError`            | Class    | Raised on a bad frame, with a close code           |
+| `HandshakeError`                 | Class    | Raised when the upgrade fails                      |
+| `WebSocketOpcode`                | Constant | Frame opcodes by name                              |
+| `WebSocketOpcodeValue`           | Type     | One of the `WebSocketOpcode` values                |
+| `WebSocketServerOptions`         | Type     | Path, origins, subprotocols, ping and frame caps   |
+| `WebSocketClientOptions`         | Type     | URL, subprotocols, headers, ping and frame caps    |
+| `WebSocketProtocolOptions`       | Type     | Shared ping behaviour for protocol handlers        |
+| `WebSocketDecoderOptions`        | Type     | Masking rule, frame cap and fragmented message cap |
+| `WebSocketEncoderOptions`        | Type     | Masking rule                                       |
+| `FrameSource`                    | Type     | `ByteBuf \| Uint8Array \| string`                  |
 
 ### Datagrams
 
@@ -269,6 +289,7 @@ Built on `Bun.serve`. See [WebSocket](/transports/websocket).
 | `WebSocketChannel`          | Class | Channel over a Bun `ServerWebSocket`      |
 | `WebSocketBootstrapOptions` | Type  | Path, TLS, limits and upgrade hook        |
 | `WebSocketBindOptions`      | Type  | Host and port to listen on                |
+| `WebSocketReloadOptions`    | Type  | Restart hooks for `WebSocketServer`       |
 | `UpgradeHandler`            | Type  | Decides whether to accept an upgrade      |
 | `UpgradeVerdict`            | Type  | Accept with data, or refuse with a status |
 
@@ -281,10 +302,12 @@ See [Worker threads](/scaling/workers).
 | `WorkerPool`         | Class | Runs jobs on a pool of threads            |
 | `WorkerService`      | Class | Answers pool jobs inside a thread         |
 | `WorkerGroup`        | Class | Starts the same script on several threads |
+| `SharedRingBuffer`   | Class | Lock-free SPSC byte-frame ring over SAB   |
 | `WorkerPoolOptions`  | Type  | Script, thread count and queue limit      |
 | `WorkerPoolStats`    | Type  | Counts from `pool.stats`                  |
 | `WorkerGroupOptions` | Type  | Script, thread count and shared memory    |
 | `WorkerGroupStats`   | Type  | Counts from `group.stats`                 |
+| `SharedRingOptions`  | Type  | Capacity settings for `SharedRingBuffer`  |
 | `WorkerTask`         | Type  | Function a `WorkerService` runs           |
 | `WorkerRequest`      | Type  | Job sent to a thread                      |
 | `WorkerReply`        | Type  | Answer from a thread                      |
@@ -604,25 +627,28 @@ See [Broadcasting](/guide/how-it-works#broadcasting).
 
 Every server `bind` resolves to one, `WebSocketServer` included.
 
-| Member               | Signature                           | What it does                                                                                |
-| -------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------- |
-| `closed`             | `readonly Promise<void>`            | Settles once it stopped and every child closed                                              |
-| `address`            | `get ServerAddress`                 | Host and port, or Unix path                                                                 |
-| `hostname`           | `get string`                        | Bound host, throws on Unix sockets                                                          |
-| `port`               | `get number`                        | Bound port, throws on Unix sockets                                                          |
-| `isOpen`             | `get boolean`                       | False once closing starts                                                                   |
-| `connections`        | `get number`                        | Open connections                                                                            |
-| `channels`           | `get readonly Channel[]`            | Snapshot of open connections                                                                |
-| `shutdownGracefully` | `(timeout?: number): Promise<void>` | Stops accepting, fires `ShutdownEvent`, closes any left after `timeout`, `10000` by default |
-| `close`              | `(): Promise<void>`                 | Stops listening and closes children                                                         |
+| Member                              | Signature                                 | What it does                                                                           |
+| ----------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| `closed`                            | `readonly Promise<void>`                  | Settles once it stopped and every child closed                                         |
+| `address`                           | `get ServerAddress`                       | Host and port, or Unix path                                                            |
+| `hostname`                          | `get string`                              | Bound host, throws on Unix sockets                                                     |
+| `port`                              | `get number`                              | Bound port, throws on Unix sockets                                                     |
+| `isOpen`                            | `get boolean`                             | False once closing starts                                                              |
+| `connections`                       | `get number`                              | Open connections                                                                       |
+| `channels`                          | `get readonly Channel[]`                  | Snapshot of open connections                                                           |
+| `drain`                             | `(options?: DrainOptions): Promise<void>` | Stops accepting, fires `ShutdownEvent` and waits up to timeout or abort before closing |
+| `shutdownGracefully`                | `(timeout?: number): Promise<void>`       | Calls `drain({ timeout })`, `10000` by default                                         |
+| `reloadTls`                         | `(tls: TLSOptions): Promise<void>`        | Swaps TLS certificates for new connections while open channels stay alive              |
+| `close`                             | `(): Promise<void>`                       | Stops listening and closes children                                                    |
+| `ServerChannel.defaultDrainTimeout` | `static number`                           | `5000`                                                                                 |
 
 ### Bootstrap
 
-| Member    | Signature                                                                    | What it does                                    |
-| --------- | ---------------------------------------------------------------------------- | ----------------------------------------------- |
-| `handler` | `(setup: ChannelSetup): this`                                                | Setup for the channel                           |
-| `options` | `(options: ClientOptions): this`                                             | Socket settings                                 |
-| `connect` | `(address: ConnectOptions, before?: ChannelSetup \| null): Promise<Channel>` | Connects, running `before` ahead of the handler |
+| Member    | Signature                                                                                           | What it does                                              |
+| --------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `handler` | `(setup: ChannelSetup): this`                                                                       | Setup for the channel                                     |
+| `options` | `(options: ClientOptions): this`                                                                    | Socket settings                                           |
+| `connect` | `(address: ConnectOptions, options?: ConnectCallOptions \| ChannelSetup \| null): Promise<Channel>` | Connects, with optional abort signal or pre-handler setup |
 
 #### ReconnectingClient
 
@@ -734,11 +760,12 @@ Extends `Channel`. Writes take a `DatagramPacket`, or bytes on a connected chann
 
 Extends `ServerChannel`.
 
-| Member            | Signature                                                           | What it does                 |
-| ----------------- | ------------------------------------------------------------------- | ---------------------------- |
-| `channels`        | `get readonly WebSocketChannel[]`                                   | Snapshot of open channels    |
-| `publish`         | `(topic: string, content: ByteBuf \| Uint8Array \| string): number` | Sends to everyone on a topic |
-| `subscriberCount` | `(topic: string): number`                                           | Sockets on a topic           |
+| Member            | Signature                                                           | What it does                                                             |
+| ----------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `channels`        | `get readonly WebSocketChannel[]`                                   | Snapshot of open channels                                                |
+| `publish`         | `(topic: string, content: ByteBuf \| Uint8Array \| string): number` | Sends to everyone on a topic                                             |
+| `subscriberCount` | `(topic: string): number`                                           | Sockets on a topic                                                       |
+| `reloadTls`       | `(tls: TLSOptions): Promise<void>`                                  | Swaps TLS certificates for new connections while open sockets stay alive |
 
 ### WebSocketChannel
 
@@ -769,3 +796,103 @@ Extends `Channel`. Writes take frames, strings, `Uint8Array` or `ByteBuf`. Queue
 | `stats`           | `get GatewayStats`                                      | Counts since it was made                              |
 | `publish`         | `(topic: string, bytes: Uint8Array \| ByteBuf): number` | Sends to shards on the topic, returns the local count |
 | `close`           | `(): void`                                              | Stops listening and frees the link                    |
+
+### ProxyProtocolHandler
+
+Decodes one HAProxy PROXY v1 or v2 header from a trusted peer, stores the parsed `ProxyAddress` under `ProxyProtocolHandler.address` on the channel's attributes and removes itself from the pipeline.
+
+| Member                                        | Signature                           | What it does                                               |
+| --------------------------------------------- | ----------------------------------- | ---------------------------------------------------------- |
+| `constructor`                                 | `(options: ProxyProtocolOptions)`   | Validates trusted proxy CIDRs and header limit             |
+| `isTrusted`                                   | `(address: string): boolean`        | True when an IP matches a configured trusted proxy or CIDR |
+| `ProxyProtocolHandler.address`                | `static AttributeKey<ProxyAddress>` | Channel attribute key holding the decoded proxy address    |
+| `ProxyProtocolHandler.defaultMaxHeaderLength` | `static number`                     | `536`                                                      |
+
+### CompressionCodec
+
+Compresses outbound framed `ByteBuf` messages at or above `minBytes` and decompresses inbound ones using a 1-byte header flag (`0x00` raw, `0x01` compressed).
+
+| Member                                         | Signature                        | What it does                              |
+| ---------------------------------------------- | -------------------------------- | ----------------------------------------- |
+| `constructor`                                  | `(options?: CompressionOptions)` | Sets algorithm, threshold and safety caps |
+| `CompressionCodec.uncompressedFlag`            | `static number`                  | `0x00`                                    |
+| `CompressionCodec.compressedFlag`              | `static number`                  | `0x01`                                    |
+| `CompressionCodec.defaultMinBytes`             | `static number`                  | `256`                                     |
+| `CompressionCodec.defaultMaxDecompressedBytes` | `static number`                  | `16777216`                                |
+| `CompressionCodec.defaultMaxCompressionRatio`  | `static number`                  | `100`                                     |
+
+### HttpCompressionHandler
+
+Negotiates `Accept-Encoding` on inbound HTTP requests and compresses eligible outbound `FullHttpResponse` bodies, adding `Content-Encoding` and `Vary: Accept-Encoding`.
+
+| Member                                     | Signature                                | What it does                          |
+| ------------------------------------------ | ---------------------------------------- | ------------------------------------- |
+| `constructor`                              | `(options?: HttpCompressionOptions)`     | Sets preference order, size and level |
+| `HttpCompressionHandler.defaultAlgorithms` | `static readonly CompressionAlgorithm[]` | `['zstd', 'gzip']`                    |
+| `HttpCompressionHandler.defaultMinBytes`   | `static number`                          | `512`                                 |
+
+### MetricsHandler
+
+Counts connections, bytes, messages and optional handler timing across every channel it's added to.
+
+| Member        | Signature                               | What it does                                       |
+| ------------- | --------------------------------------- | -------------------------------------------------- |
+| `constructor` | `(options?: MetricsOptions)`            | Sets up counters and optional latency sampling     |
+| `snapshot`    | `(): MetricsSnapshot`                   | Reads counters, rates and percentiles for a window |
+| `prometheus`  | `(options?: PrometheusOptions): string` | Renders current metrics in Prometheus text format  |
+
+### RingQueue
+
+Power-of-two circular queue with amortised constant `push` and `shift`.
+
+| Member                      | Signature                         | What it does                                         |
+| --------------------------- | --------------------------------- | ---------------------------------------------------- |
+| `constructor`               | `(options?: RingQueueOptions)`    | Creates an empty ring queue                          |
+| `length`                    | `get number`                      | Items currently waiting in the queue                 |
+| `isEmpty`                   | `get boolean`                     | True when empty                                      |
+| `push`                      | `(value: T): void`                | Appends an item at the back                          |
+| `shift`                     | `(): T \| undefined`              | Removes and returns the oldest item                  |
+| `peek`                      | `(): T \| undefined`              | Returns the oldest item without removing it          |
+| `at`                        | `(index: number): T \| undefined` | Item at a logical offset, supporting negative values |
+| `clear`                     | `(): void`                        | Drops every item and clears its slot                 |
+| `RingQueue.defaultCapacity` | `static number`                   | `16`                                                 |
+
+### SharedRingBuffer
+
+Lock-free single-producer single-consumer byte-frame ring over a `SharedArrayBuffer`.
+
+| Member                             | Signature                                                | What it does                                                                    |
+| ---------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `SharedRingBuffer.create`          | `static (options?: SharedRingOptions): SharedRingBuffer` | Allocates and initialises a fresh shared ring                                   |
+| `SharedRingBuffer.from`            | `static (buffer: SharedArrayBuffer): SharedRingBuffer`   | Attaches to an existing ring created on another thread                          |
+| `buffer`                           | `readonly SharedArrayBuffer`                             | Backing shared memory passed across threads                                     |
+| `capacity`                         | `readonly number`                                        | Data region size in bytes                                                       |
+| `readableBytes`                    | `get number`                                             | Ring bytes occupied between read and write positions                            |
+| `writableBytes`                    | `get number`                                             | Ring bytes still free before hitting the full guard                             |
+| `write`                            | `(bytes: Uint8Array): boolean`                           | Writes one frame, returning `false` if it doesn't fit                           |
+| `read`                             | `(): Uint8Array \| null`                                 | Reads the next frame into a fresh array, or `null`                              |
+| `readInto`                         | `(target: Uint8Array): number`                           | Copies into `target`, returning byte length, `-1` if empty or `-2` if too small |
+| `notify`                           | `(count?: number): number`                               | Wakes waiters sleeping on the write offset                                      |
+| `wait`                             | `(timeout?: number): 'ok' \| 'not-equal' \| 'timed-out'` | Blocks the calling thread while the ring is empty                               |
+| `SharedRingBuffer.defaultCapacity` | `static number`                                          | `65536`                                                                         |
+| `SharedRingBuffer.minCapacity`     | `static number`                                          | `64`                                                                            |
+| `SharedRingBuffer.maxCapacity`     | `static number`                                          | `1073741824` (1 GiB)                                                            |
+
+## Protocol (`@netifyjs/protocol`)
+
+Everything below imports from `@netifyjs/protocol`. See [Packets](/protocols/packets), [Formats](/protocols/formats) and [Guards](/protocols/guards).
+
+| Export / Member         | Signature                                                                            | What it does                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `RedisLimitStore`       | `new RedisLimitStore(options: RedisLimitStoreOptions)`                               | Atomic Redis GCRA `LimitStore` with local fallback on Redis errors                |
+| `Invalid`               | `event.reason`, `event.error`, `event.raw`, `event.count`                            | Event emitted to `@when(Invalid)` for invalid frames under `action: 'emit'`       |
+| `Packet.validate`       | `MyPacket.validate(values: unknown): string \| null`                                 | Returns the first validation failure for raw input, or `null`                     |
+| `Packet.tryOf`          | `MyPacket.tryOf(values: unknown): PacketAttempt<MyPacket>`                           | Validates raw input and returns `{ ok: true, packet }` or `{ ok: false, reason }` |
+| `Field.quantized`       | `Field.quantized(options: QuantizedOptions): QuantizedField`                         | Packs a bounded float into an unsigned 1, 2 or 4 byte integer on binary wires     |
+| `PacketGroup.sendWhere` | `group.sendWhere(packet: object, predicate: (session: Session<U>) => boolean): void` | Encodes a packet once and sends it to members matching `predicate`                |
+| `PacketDispatcher.use`  | `dispatcher.use(middleware: PacketMiddleware<U>): this`                              | Runs middleware around every matched packet route                                 |
+| `Protocol.rpc`          | `protocol.rpc(options?: RpcOptions): this`                                           | Enables correlated request and reply RPC on every connection                      |
+| `Session.ask`           | `session.ask<R>(packet: object, options?: AskOptions): Promise<R>`                   | Sends a request packet and resolves with the peer's correlated reply              |
+| `Protocol.describe`     | `protocol.describe(): ProtocolDescription`                                           | Structured introspection summary of the protocol and its registered packets       |
+| `Schema.describe`       | `schema.describe(): SchemaDescription`                                               | Structured description of every field in a schema                                 |
+| `Schema.toJsonSchema`   | `schema.toJsonSchema(): JsonSchemaObject`                                            | Standard JSON Schema representation of a schema                                   |

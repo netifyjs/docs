@@ -217,7 +217,11 @@ Publishes to a slow client join the same queue. Its topics come off Bun's fan-ou
 
 `channel.close()` stops reading, sends what's queued and closes with code 1000. After `closeTimeout` (5 seconds, in `childOptions`) the socket is cut. `server.close()` closes every channel this way.
 
-`server.shutdownGracefully(timeout)` first fires a `ShutdownEvent` on each channel and waits up to the timeout. See [Shut down cleanly](/recipes/shutdown) and [closing](/guide/how-it-works#closing).
+`server.shutdownGracefully(timeout)` first fires a `ShutdownEvent` on each channel and waits up to the timeout. `server.drain({ timeout, signal })` also accepts an `AbortSignal`. See [Shut down cleanly](/recipes/shutdown) and [closing](/guide/how-it-works#closing).
+
+### Rotating TLS certificates
+
+When `WebSocketBootstrap` runs with `tls`, call `await server.reloadTls(nextTls)` to rotate certificates for new connections while open sockets keep running. Topic publishes continue reaching sockets on both the new and draining servers.
 
 ### What Bun handles for you
 
@@ -279,6 +283,9 @@ await new ServerBootstrap()
           path: '/echo',
           subprotocols: ['game.v1'],
           maxFramePayloadLength: 64 * 1024,
+          maxMessagePayloadLength: 256 * 1024,
+          allowedOrigins: ['https://app.example'],
+          autoPong: true,
         }),
       )
       .addLast<EchoHandler>('echo', new EchoHandler())
@@ -286,14 +293,14 @@ await new ServerBootstrap()
   .bind({ port: 8080 })
 ```
 
-Other paths carry on as plain HTTP. After the upgrade, the protocol handler answers pings and close frames.
+Other paths carry on as plain HTTP. After the upgrade, the protocol handler answers pings and close frames. Set `autoPong: false` to receive `PingWebSocketFrame` in your own handler instead of replying automatically. Pass `allowedOrigins` as a list or predicate to reject mismatched `Origin` headers with a `403`.
 
-| Close code | Cause                                   |
-| ---------- | --------------------------------------- |
-| 1007       | Text isn't valid UTF-8                  |
-| 1009       | A frame is over `maxFramePayloadLength` |
+| Close code | Cause                                                                                           |
+| ---------- | ----------------------------------------------------------------------------------------------- |
+| 1007       | Text isn't valid UTF-8                                                                          |
+| 1009       | A frame exceeds `maxFramePayloadLength` or fragmented message exceeds `maxMessagePayloadLength` |
 
-The codec doesn't join fragmented messages. The first frame has `finalFragment` false, and `ContinuationWebSocketFrame`s follow until one has it true.
+`maxMessagePayloadLength` defaults to 16 times `maxFramePayloadLength` and caps cumulative bytes across fragmented messages. The codec doesn't join fragmented messages. The first frame has `finalFragment` false, and `ContinuationWebSocketFrame`s follow until one has it true.
 
 ### Decoding without a copy
 

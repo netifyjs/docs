@@ -196,6 +196,40 @@ The version defaults to HTTP/1.1. A body can be a string, a `Uint8Array` or a `B
 
 Every class is under [HTTP codecs](/reference/api#http-codecs).
 
+## Compression
+
+Add `HttpCompressionHandler` between `HttpServerCodec` and `HttpObjectAggregator` to negotiate `Accept-Encoding` on inbound requests and compress outbound `FullHttpResponse` bodies.
+
+```ts twoslash
+import {
+  HttpCompressionHandler,
+  HttpObjectAggregator,
+  HttpServerCodec,
+  ServerBootstrap,
+  type Channel,
+} from '@netifyjs/netify'
+
+await new ServerBootstrap()
+  .childHandler((channel: Channel): void => {
+    channel.pipeline
+      .addLast<HttpServerCodec>('codec', new HttpServerCodec())
+      .addLast<HttpCompressionHandler>(
+        'compress',
+        new HttpCompressionHandler({
+          algorithms: ['zstd', 'gzip'],
+          minBytes: 512,
+        }),
+      )
+      .addLast<HttpObjectAggregator>(
+        'aggregator',
+        new HttpObjectAggregator(64 * 1024),
+      )
+  })
+  .bind({ port: 8080 })
+```
+
+It sets `Content-Encoding`, appends `Accept-Encoding` to `Vary` and updates `Content-Length`. Responses below `minBytes`, 204/304 responses, `HEAD` requests, responses with `Cache-Control: no-transform`, already-compressed media types and payloads that don't shrink stay untouched. See [`HttpCompressionOptions`](/reference/options#httpcompressionoptions).
+
 ## Limits
 
 ```ts twoslash
@@ -204,11 +238,17 @@ import { HttpServerCodec } from '@netifyjs/netify'
 const codec = new HttpServerCodec({
   maxInitialLineLength: 2048,
   maxHeaderSize: 4096,
+  maxHeaderCount: 64,
+  maxTrailerCount: 16,
   maxChunkSize: 64 * 1024,
+  keepAliveTimeout: 30_000,
+  maxRequestsPerConnection: 1000,
 })
 ```
 
-Both codecs take these. The defaults are in [`HttpDecoderOptions`](/reference/options#httpdecoderoptions). A chunk over `maxChunkSize` is split, as in Netty.
+Both codecs take the decoder limits. The defaults are in [`HttpDecoderOptions`](/reference/options#httpdecoderoptions) and [`HttpServerCodecOptions`](/reference/options#httpservercodecoptions). A chunk over `maxChunkSize` is split, as in Netty.
+
+`maxHeaderCount` (100 by default) and `maxTrailerCount` (32 by default) cap header and chunked-trailer lines per message. On `HttpServerCodec`, `keepAliveTimeout` closes idle keep-alive connections between requests, and `maxRequestsPerConnection` adds `Connection: close` to the final allowed response and closes after flushing.
 
 ### Ambiguous requests
 

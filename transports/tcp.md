@@ -47,7 +47,7 @@ console.log(`Listening on ${server.hostname}:${String(server.port)}`)
 
 `childHandler` runs once per connection to build its [pipeline](/guide/pipeline). Make fresh handlers in it, unless one is meant to be shared, like the owner of a room's `ChannelGroup`.
 
-`options` applies to the listening socket and `childOptions` to each connection. `bind` resolves to a `ServerChannel`. `server.close()` closes every connection straight away, and `server.shutdownGracefully(timeout)` gives them time to finish.
+`options` applies to the listening socket and `childOptions` to each connection. `bind` resolves to a `ServerChannel`. `server.close()` closes every connection straight away. `server.drain({ timeout, signal })` stops accepting, fires `ShutdownEvent` on open channels and waits for them to close before closing the rest. `server.shutdownGracefully(timeout)` calls `drain({ timeout })` with a 10 second default.
 
 ### Writes
 
@@ -55,7 +55,26 @@ console.log(`Listening on ${server.hostname}:${String(server.port)}`)
 
 ### Limits and timeouts
 
-On the internet, set `maxConnections` and `maxConnectionsPerAddress`. A connection over either is dropped before a channel exists.
+On the internet, set `maxConnections` and `maxConnectionsPerAddress`. A connection over either is dropped before a channel exists. Pass `admit` in `options` to filter remote IPs before allocating a channel, like checking a blocklist.
+
+```ts twoslash
+import { ServerBootstrap, type Channel } from '@netifyjs/netify'
+
+const blocked = new Set<string>(['203.0.113.10'])
+
+const server = await new ServerBootstrap()
+  .options({
+    maxConnections: 10_000,
+    admit: (address: string): boolean => !blocked.has(address),
+  })
+  .childHandler((channel: Channel): void => {
+    void channel
+  })
+  .bind({ port: 7000 })
+
+const controller = new AbortController()
+await server.drain({ timeout: 5000, signal: controller.signal })
+```
 
 `idleTimeout` closes quiet connections. Bun counts it in whole seconds and Netify rounds up. For finer timing, use the `IdleStateHandler` from [Handlers](/guide/handlers), as in [Spot dead connections](/recipes/heartbeats). `noDelay` is on by default.
 
@@ -97,7 +116,21 @@ channel.writeAndFlush(ByteBuf.fromString('hello'))
 await channel.flushed()
 ```
 
-A client has one channel, set up with `handler`. `connect` resolves once the channel is active and your setup has run, or rejects with `Connection failed`. Its `options` take the same socket settings as `childOptions`, plus `tls`.
+A client has one channel, set up with `handler`. `connect` resolves once the channel is active and your setup has run, or rejects with `Connection failed`. Its `options` take the same socket settings as `childOptions`, plus `tls` and `connectTimeout`. Pass `{ signal }` as the second argument to `connect` to cancel a pending connection with an `AbortSignal`.
+
+```ts twoslash
+import { Bootstrap, type Channel } from '@netifyjs/netify'
+
+const controller = new AbortController()
+const channel = await new Bootstrap()
+  .options({ connectTimeout: 3000 })
+  .handler((child: Channel): void => {
+    void child
+  })
+  .connect({ hostname: '127.0.0.1', port: 7000 }, { signal: controller.signal })
+
+await channel.close()
+```
 
 ## Reconnecting
 
@@ -216,6 +249,19 @@ await channel.flushed()
 :::
 
 For a certificate from a public authority, `tls: true` is enough.
+
+To rotate certificates without dropping active connections, call `server.reloadTls(tls)`. Open channels keep running while new connections use the replacement certificates. With `reusePort: true`, the replacement listener binds before the old one stops so no connections are missed.
+
+```ts twoslash
+import { type ServerChannel } from '@netifyjs/netify'
+
+declare const server: ServerChannel
+
+await server.reloadTls({
+  key: Bun.file('next-key.pem'),
+  cert: Bun.file('next-cert.pem'),
+})
+```
 
 ## Unix sockets
 

@@ -115,11 +115,14 @@ Start it with a `Cluster` of four workers, as in [Starting the shards](/scaling/
 
 `session.moving` tells a `Closed` listener the player is moving, not logging off.
 
-| Option   | Default  | What it is                                                     |
-| -------- | -------- | -------------------------------------------------------------- |
-| `link`   | Required | This shard's `ShardLink`, on servers                           |
-| `shards` | Required | The `ShardMap` with every shard's port, on servers             |
-| `host`   | `''`     | Host clients reach the other shards on, empty for the same one |
+| Option   | Default            | What it is                                                           |
+| -------- | ------------------ | -------------------------------------------------------------------- |
+| `link`   | Required           | This shard's `ShardLink`, on servers                                 |
+| `shards` | Required           | The `ShardMap` with every shard's port, on servers                   |
+| `host`   | `''`               | Host clients reach the other shards on, empty for the same one       |
+| `store`  | `MemoryLimitStore` | Rate limit store for arrival claims, pass `RedisLimitStore` to share |
+
+Pass a [`RedisLimitStore`](/protocols/guards#stores) as `store` so unauthenticated arrival claim attempts are rate limited across the whole cluster.
 
 ## The client
 

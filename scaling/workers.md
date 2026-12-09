@@ -275,6 +275,52 @@ WorkerGroup.onStop((): Promise<void> => server.shutdownGracefully(8000))
 
 Shared memory is raw bytes, good for counters, rate limits and lookup tables. A `ChannelGroup` can't go in it, so players on different threads can't share a broadcast group. Split the world by zone as in [Game servers](/scaling/games#sharding-zones-across-cores).
 
+## Shared memory ring buffer
+
+For high-throughput byte streams between two threads without `postMessage` serialisation, use `SharedRingBuffer`. It's a lock-free single-producer single-consumer byte-frame ring over a `SharedArrayBuffer`, with `write`, `read`, `readInto`, `wait` and `notify`.
+
+Create the ring in the parent with `SharedRingBuffer.create({ capacity })`, pass `ring.buffer` as `shared` to `WorkerGroup`, and attach on the worker with `SharedRingBuffer.from(buffer)`.
+
+::: code-group
+
+```ts twoslash [main.ts]
+import { SharedRingBuffer, WorkerGroup } from '@netifyjs/netify'
+
+const ring = SharedRingBuffer.create({ capacity: 64 * 1024 })
+
+const group = new WorkerGroup({
+  script: `${import.meta.dir}/consumer.ts`,
+  workers: 1,
+  shared: ring.buffer,
+}).start()
+
+const payload = new TextEncoder().encode('hello')
+if (ring.write(payload)) ring.notify()
+
+await group.stop()
+```
+
+```ts twoslash [consumer.ts]
+import { SharedRingBuffer, WorkerGroup } from '@netifyjs/netify'
+
+const ring = SharedRingBuffer.from(await WorkerGroup.shared())
+const scratch = new Uint8Array(1024)
+
+for (;;) {
+  const size = ring.readInto(scratch)
+  if (size >= 0) {
+    console.log(new TextDecoder().decode(scratch.subarray(0, size)))
+    continue
+  }
+
+  ring.wait(100)
+}
+```
+
+:::
+
+`read()` returns a fresh `Uint8Array` or `null`. `readInto(target)` copies into a reusable buffer and returns the frame length, `-1` if empty or `-2` if `target` is too small. `capacity` rounds up to a power of two between `64` bytes and `1 GiB` (`65536` by default). See [`SharedRingOptions`](/reference/options#sharedringoptions) and [Shared ring buffer](/scaling/performance#shared-ring-buffer).
+
 ## Threads or processes
 
 On the framed TCP benchmark, 4 threads did about the same as 4 processes. A crashed process only takes itself down and `Cluster` restarts it. `WorkerGroup` restarts a thread that throws, but a thread that crashes the runtime takes every thread with it.

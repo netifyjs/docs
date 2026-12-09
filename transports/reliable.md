@@ -151,6 +151,30 @@ Reliable lanes split big messages into fragments. An unreliable message has to f
 
 `send` doesn't copy your buffer, so leave it alone once sent. If `send` can't take a message it throws a `RangeError`, usually `Message is too large` or `Send queue is full`. A lane is full at `maxQueuedBytes`, counting each message as its payload plus 64 bytes.
 
+Each lane can override `maxQueuedBytes`, `maxResends` and `priority` (0 by default). Higher-priority lanes pack first into outgoing datagrams, so critical control or RPC traffic can go ahead of bulk updates.
+
+```ts twoslash
+import { ReliableBootstrap } from '@netifyjs/netify'
+
+await new ReliableBootstrap()
+  .options({
+    lanes: [
+      {
+        delivery: 'reliable-ordered',
+        priority: 10,
+        maxQueuedBytes: 512 * 1024,
+        maxResends: 32,
+      },
+      {
+        delivery: 'unreliable-sequenced',
+        priority: 0,
+        maxQueuedBytes: 64 * 1024,
+      },
+    ],
+  })
+  .bind({ port: 7777 })
+```
+
 ## Encryption
 
 Set `encryption: true` on both ends for AES-256-GCM, with keys agreed over X25519. Replayed packets and anything more than 2048 packets late are dropped.
@@ -234,6 +258,28 @@ Most games set `lanes` and leave everything else at its default.
 ### Slow connections
 
 With `congestion` on, each peer starts with 64 messages in flight instead of the full `window` of 1024. The window grows on every ack and halves on each loss. `maxSendRate` caps the bytes per second sent to each peer.
+
+### Admission and rate limits
+
+On public servers, you can filter remote addresses before issuing cookies and cap packet rates:
+
+- `admit`: `(address: string) => boolean` checked on incoming handshake requests before sending a challenge cookie
+- `maxPacketsPerSecond`: inbound data packets per second allowed per peer, `0` for unlimited
+- `maxChallengesPerSecond`: outbound stateless challenge packets per second across all peers, `0` for unlimited
+
+```ts twoslash
+import { ReliableBootstrap } from '@netifyjs/netify'
+
+const blocked = new Set<string>(['203.0.113.10'])
+
+await new ReliableBootstrap()
+  .options({
+    admit: (address: string): boolean => !blocked.has(address),
+    maxPacketsPerSecond: 120,
+    maxChallengesPerSecond: 500,
+  })
+  .bind({ port: 7777 })
+```
 
 ### Pacing
 

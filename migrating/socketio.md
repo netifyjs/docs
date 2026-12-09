@@ -7,7 +7,7 @@ description: 'A Socket.IO alternative for Bun. Move events, rooms, middleware an
 
 Netify's [`WebSocketBootstrap`](/transports/websocket) runs on Bun's native WebSocket server. You get handlers, rooms and a hook that checks each client before it connects. You pick the event names and message format.
 
-In the [framework benchmark](/scaling/performance#websocket), Netify echoed about 5.2 times as many messages as Socket.IO on Bun and delivered about 34 times as many room broadcasts.
+In the [framework benchmark](/scaling/performance#websocket), Netify echoed about 5.0 times as many messages as Socket.IO on Bun and delivered about 35 times as many room broadcasts.
 
 ## What maps to what
 

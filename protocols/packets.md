@@ -32,6 +32,7 @@ Fields go on the wire in the order you write them. `Chat.of` takes every field b
 | --------------------------------------------------- | ------------------ | ----------------------------------- |
 | `Field.int8()` to `Field.uint32()`                  | `number`           | 1, 2 or 4 bytes                     |
 | `Field.float32()`, `Field.float64()`                | `number`           | 4 or 8 bytes                        |
+| `Field.quantized({ min, max, bits })`               | `number`           | 1, 2 or 4 byte unsigned integer     |
 | `Field.varint()`, `Field.varuint()`                 | `number`           | 1 to 8 bytes, zigzag for signed     |
 | `Field.int64()`, `Field.uint64()`                   | `bigint`           | 8 bytes                             |
 | `Field.boolean()`                                   | `boolean`          | 1 byte, 0 or 1                      |
@@ -52,7 +53,7 @@ Fields go on the wire in the order you write them. `Chat.of` takes every field b
 
 `prefix` is the size of the length, 2 by default. `Field.bytes({ prefix: 0 })` takes the rest of the packet and has to be its last field.
 
-Numbers take `{ min, max }` inside their width.
+Numbers take `{ min, max }` inside their width. `Field.quantized({ min, max, bits })` packs a bounded float into an unsigned integer of `1` to `32` bits, writing 1 byte up to 8 bits, 2 bytes up to 16 bits and 4 bytes above that.
 
 ```ts twoslash
 import { Field, Packet } from '@netifyjs/protocol'
@@ -64,6 +65,7 @@ import { Field, Packet } from '@netifyjs/protocol'
 class Sit extends Packet.of({
   table: Field.uint16({ max: 500 }),
   seat: Field.uint8({ min: 1, max: 6 }),
+  angle: Field.quantized({ min: 0, max: 360, bits: 12 }),
   name: Field.string({ min: 3, max: 16, pattern: /[a-z0-9_]+/ }),
 }) {}
 ```
@@ -264,17 +266,135 @@ A value that breaks a rule closes the connection on the way in and throws on the
 
 Binary lists and maps check their count before reading a single item. Map keys can be text, choices, literals or numbers, and on JSON they're object keys.
 
-Use `accepts` to check a value yourself.
+Use `accepts` to check a single field, or `validate` and `tryOf` on a packet class to check raw input before building an instance.
 
 ```ts twoslash
-import { Field } from '@netifyjs/protocol'
+import { Field, Packet } from '@netifyjs/protocol'
+
+/**
+ * A player picking a seat
+ * @class
+ */
+class Sit extends Packet.of({
+  seat: Field.uint8({ min: 1, max: 6 }),
+}) {}
 
 const seat = Field.uint8({ min: 1, max: 6 })
-
 seat.accepts(7)
 seat.refusal(7)
 //   ^?
+
+const reason = Sit.validate({ seat: 9 })
+const attempt = Sit.tryOf({ seat: 3 })
+if (attempt.ok) {
+  console.log(attempt.packet.seat)
+} else {
+  console.log(attempt.reason)
+}
 ```
+
+## Filtered broadcasts
+
+`PacketGroup.sendWhere` encodes a packet once and sends it to members matching a predicate.
+
+```ts twoslash
+import { Field, JsonProtocol, Packet, type Session } from '@netifyjs/protocol'
+
+type Player = { readonly team: string }
+
+class Alert extends Packet.of({ text: Field.string({ max: 120 }) }) {}
+const protocol = JsonProtocol.of().add<Alert>('alert', Alert)
+const room = protocol.group<Player>()
+
+room.sendWhere(
+  Alert.of({ text: 'Flag captured' }),
+  (session: Session<Player>): boolean => session.user?.team === 'red',
+)
+```
+
+If no member matches the predicate, the packet isn't encoded at all.
+
+## Introspection and JSON Schema
+
+Call `protocol.describe()` for a structured summary of a protocol and its registered packets, or `schema.describe()` and `schema.toJsonSchema()` on any packet's `schema`.
+
+```ts twoslash
+import { Field, JsonProtocol, Packet } from '@netifyjs/protocol'
+
+class Chat extends Packet.of({
+  room: Field.uint16(),
+  text: Field.string({ max: 200 }),
+}) {}
+
+const protocol = JsonProtocol.of().add<Chat>('chat', Chat)
+const summary = protocol.describe()
+const jsonSchema = Chat.schema.toJsonSchema()
+console.log(summary.format, jsonSchema.type)
+```
+
+## Request and reply (RPC)
+
+Call `rpc()` on both ends of a protocol to send a request packet and await a correlated reply with `session.ask`. A matched `@on` handler sends its return value back as the reply.
+
+```ts twoslash
+import {
+  Field,
+  JsonProtocol,
+  Packet,
+  on,
+  type Session,
+} from '@netifyjs/protocol'
+
+/**
+ * Looks up a player's score
+ * @class
+ */
+class GetScore extends Packet.of({ name: Field.string({ max: 16 }) }) {}
+
+/**
+ * Returns the player's score
+ * @class
+ */
+class ScoreReply extends Packet.of({ points: Field.uint32() }) {}
+
+const protocol = JsonProtocol.of()
+  .add<GetScore>('getScore', GetScore)
+  .add<ScoreReply>('scoreReply', ScoreReply)
+  .rpc({ timeout: 3000, maxPending: 256 })
+
+/**
+ * Answers score lookups
+ * @class
+ */
+class Leaderboard {
+  /**
+   * Returns a ScoreReply packet for the RPC caller
+   * @param session who asked
+   * @param packet the lookup request
+   */
+  @on<GetScore>(GetScore)
+  public getScore(session: Session, packet: GetScore): ScoreReply {
+    return ScoreReply.of({ points: packet.name.length * 10 })
+  }
+}
+
+declare const session: Session
+const controller = new AbortController()
+const reply = await session.ask<ScoreReply>(GetScore.of({ name: 'ada' }), {
+  timeout: 1500,
+  signal: controller.signal,
+})
+console.log(reply.points)
+```
+
+| Option       | Where            | Default | What it sets                                    |
+| ------------ | ---------------- | ------- | ----------------------------------------------- |
+| `timeout`    | `protocol.rpc()` | `5000`  | Default ms before an unanswered request rejects |
+| `maxPending` | `protocol.rpc()` | `1024`  | Most concurrent in-flight requests per session  |
+| `timeout`    | `session.ask()`  | Default | Per-call timeout override in ms                 |
+| `signal`     | `session.ask()`  | None    | `AbortSignal` cancelling this request early     |
+
+If a handler throws, returns nothing or is blocked by a guard, the caller's promise rejects with the error message. Pending calls reject if the session closes.
 
 ## Custom fields
 
