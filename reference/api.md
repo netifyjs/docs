@@ -38,6 +38,16 @@ See [How it works](/guide/how-it-works) and [TCP](/transports/tcp).
 | `DispatcherEvents`     | Type  | Callbacks a `Dispatcher` reports to                 |
 | `SocketData`           | Type  | `Channel \| undefined`, the data on a Bun socket    |
 
+### Shutdown
+
+See [Shut down cleanly](/recipes/shutdown).
+
+| Export            | Kind  | What it is                                           |
+| ----------------- | ----- | ---------------------------------------------------- |
+| `Shutdown`        | Class | Watches process signals and drains or closes targets |
+| `ShutdownOptions` | Type  | Timeout, signals, error hook and exit behaviour      |
+| `ShutdownTarget`  | Type  | Resource with `close()` and optional `drain()`       |
+
 ### Buffers
 
 See [ByteBuf](/guide/bytebuf) and [Game servers](/scaling/games#packing-state).
@@ -599,17 +609,18 @@ See [Pooled frames](/guide/bytebuf#pooled-frames).
 
 See [Broadcasting](/guide/how-it-works#broadcasting).
 
-| Member                | Signature                                                                  | What it does                                               |
-| --------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `size`                | `get number`                                                               | Member count                                               |
-| `[Symbol.iterator]`   | `(): Iterator<Channel>`                                                    | Iterates the members                                       |
-| `add`                 | `(channel: Channel): this`                                                 | Adds a channel until it closes                             |
-| `remove`              | `(channel: Channel): boolean`                                              | Removes without closing                                    |
-| `has`                 | `(channel: Channel): boolean`                                              | Checks membership                                          |
-| `writeAndFlush`       | `(message: unknown, matcher?: ChannelMatcher \| null): void`               | Writes through each match's pipeline and flushes           |
-| `broadcast`           | `(bytes: Uint8Array \| ByteBuf, matcher?: ChannelMatcher \| null): number` | Sends encoded bytes with `channel.send`, returns the count |
-| `close`               | `(matcher?: ChannelMatcher \| null): Promise<void>`                        | Closes each match, settles once they're closed             |
-| `ChannelGroup.except` | `static (excluded: Channel): ChannelMatcher`                               | Matches everyone but one                                   |
+| Member                | Signature                                                                  | What it does                                                                  |
+| --------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `size`                | `get number`                                                               | Member count                                                                  |
+| `[Symbol.iterator]`   | `(): Iterator<Channel>`                                                    | Iterates the members                                                          |
+| `add`                 | `(channel: Channel): this`                                                 | Adds a channel until it closes                                                |
+| `remove`              | `(channel: Channel): boolean`                                              | Removes without closing                                                       |
+| `has`                 | `(channel: Channel): boolean`                                              | Checks membership                                                             |
+| `writeAndFlush`       | `(message: unknown, matcher?: ChannelMatcher \| null): void`               | Writes through each match's pipeline and flushes                              |
+| `broadcast`           | `(bytes: Uint8Array \| ByteBuf, matcher?: ChannelMatcher \| null): number` | Sends encoded bytes with `channel.send`, returns the count                    |
+| `broadcastWhere`      | `(bytes: Uint8Array \| ByteBuf, predicate: ChannelMatcher): number`        | Sends encoded bytes to active members matching `predicate`, returns the count |
+| `close`               | `(matcher?: ChannelMatcher \| null): Promise<void>`                        | Closes each match, settles once they're closed                                |
+| `ChannelGroup.except` | `static (excluded: Channel): ChannelMatcher`                               | Matches everyone but one                                                      |
 
 `writeAndFlush` gives each channel its own `duplicate()` of a `ByteBuf`. `broadcast` shares one copy, so don't change it afterwards.
 
@@ -634,6 +645,7 @@ Every server `bind` resolves to one, `WebSocketServer` included.
 | `hostname`                          | `get string`                              | Bound host, throws on Unix sockets                                                     |
 | `port`                              | `get number`                              | Bound port, throws on Unix sockets                                                     |
 | `isOpen`                            | `get boolean`                             | False once closing starts                                                              |
+| `isDraining`                        | `get boolean`                             | True while `drain` or `shutdownGracefully` is running                                  |
 | `connections`                       | `get number`                              | Open connections                                                                       |
 | `channels`                          | `get readonly Channel[]`                  | Snapshot of open connections                                                           |
 | `drain`                             | `(options?: DrainOptions): Promise<void>` | Stops accepting, fires `ShutdownEvent` and waits up to timeout or abort before closing |
@@ -878,21 +890,43 @@ Lock-free single-producer single-consumer byte-frame ring over a `SharedArrayBuf
 | `SharedRingBuffer.minCapacity`     | `static number`                                          | `64`                                                                            |
 | `SharedRingBuffer.maxCapacity`     | `static number`                                          | `1073741824` (1 GiB)                                                            |
 
+### Shutdown
+
+Watches process signals and drains or closes targets in order within one timeout budget.
+
+| Member                    | Signature                                                                          | What it does                                        |
+| ------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `Shutdown.watch`          | `static (targets: readonly ShutdownTarget[], options?: ShutdownOptions): Shutdown` | Attaches signal listeners for the given targets     |
+| `isRunning`               | `get boolean`                                                                      | True while targets are draining or closing          |
+| `isDone`                  | `get boolean`                                                                      | True once every target has finished                 |
+| `run`                     | `(): Promise<void>`                                                                | Starts shutdown once and returns the shared promise |
+| `stop`                    | `(): void`                                                                         | Detaches every signal listener from the process     |
+| `Shutdown.defaultTimeout` | `static number`                                                                    | `5000`                                              |
+| `Shutdown.defaultSignals` | `static readonly NodeJS.Signals[]`                                                 | `['SIGINT', 'SIGTERM']`                             |
+
 ## Protocol (`@netifyjs/protocol`)
 
 Everything below imports from `@netifyjs/protocol`. See [Packets](/protocols/packets), [Formats](/protocols/formats) and [Guards](/protocols/guards).
 
 | Export / Member         | Signature                                                                            | What it does                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `guard`                 | `guard<P, U>(check: GuardCheck<P, U>): GuardDecorator<P>`                            | Decorates a route method or handler class with a custom check                     |
+| `limit`                 | `limit<P, U>(count: number, per: LimitWindow, options?: LimitOptions<P, U>)`         | Rate limits a route method or shares one budget across a handler class            |
+| `requires`              | `requires(options: RequiresOptions): GuardDecorator<unknown>`                        | Turns away packets unless the handshake agreed on the given version and features  |
 | `RedisLimitStore`       | `new RedisLimitStore(options: RedisLimitStoreOptions)`                               | Atomic Redis GCRA `LimitStore` with local fallback on Redis errors                |
 | `Invalid`               | `event.reason`, `event.error`, `event.raw`, `event.count`                            | Event emitted to `@when(Invalid)` for invalid frames under `action: 'emit'`       |
 | `Packet.validate`       | `MyPacket.validate(values: unknown): string \| null`                                 | Returns the first validation failure for raw input, or `null`                     |
 | `Packet.tryOf`          | `MyPacket.tryOf(values: unknown): PacketAttempt<MyPacket>`                           | Validates raw input and returns `{ ok: true, packet }` or `{ ok: false, reason }` |
 | `Field.quantized`       | `Field.quantized(options: QuantizedOptions): QuantizedField`                         | Packs a bounded float into an unsigned 1, 2 or 4 byte integer on binary wires     |
+| `Session.attributes`    | `session.attributes: AttributeMap`                                                   | Lazy per-session `AttributeMap` shared across handlers and guards                 |
+| `Session.has`           | `session.has(feature: string): boolean`                                              | Checks whether both ends agreed on `feature` during the handshake                 |
+| `Session.sendMany`      | `session.sendMany(packets: readonly object[]): void`                                 | Encodes and sends an ordered batch of packets, flushing streams once at the end   |
+| `Session.ask`           | `session.ask<R>(packet: object, options?: AskOptions): Promise<R>`                   | Sends a request packet and resolves with the peer's correlated reply              |
 | `PacketGroup.sendWhere` | `group.sendWhere(packet: object, predicate: (session: Session<U>) => boolean): void` | Encodes a packet once and sends it to members matching `predicate`                |
+| `PacketRooms`           | `PacketRooms.of<U>(options?: PacketRoomsOptions): PacketRooms<U>`                    | Named rooms backed by `PacketGroup` with capacity caps and disconnect cleanup     |
 | `PacketDispatcher.use`  | `dispatcher.use(middleware: PacketMiddleware<U>): this`                              | Runs middleware around every matched packet route                                 |
 | `Protocol.rpc`          | `protocol.rpc(options?: RpcOptions): this`                                           | Enables correlated request and reply RPC on every connection                      |
-| `Session.ask`           | `session.ask<R>(packet: object, options?: AskOptions): Promise<R>`                   | Sends a request packet and resolves with the peer's correlated reply              |
 | `Protocol.describe`     | `protocol.describe(): ProtocolDescription`                                           | Structured introspection summary of the protocol and its registered packets       |
 | `Schema.describe`       | `schema.describe(): SchemaDescription`                                               | Structured description of every field in a schema                                 |
 | `Schema.toJsonSchema`   | `schema.toJsonSchema(): JsonSchemaObject`                                            | Standard JSON Schema representation of a schema                                   |
+| `ProtocolTest`          | `ProtocolTest.open<U>(options: ProtocolTestOptions<U>): ProtocolTest<U>`             | In-memory test harness for a protocol and dispatcher over stream or WebSocket     |

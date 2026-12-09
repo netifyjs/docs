@@ -314,6 +314,86 @@ room.sendWhere(
 
 If no member matches the predicate, the packet isn't encoded at all.
 
+## Named rooms
+
+`PacketRooms` manages named rooms backed by `PacketGroup` instances and drops a session from every room automatically once `session.closed` settles.
+
+```ts twoslash
+import {
+  Field,
+  JsonProtocol,
+  Packet,
+  PacketRooms,
+  type Session,
+} from '@netifyjs/protocol'
+
+type Player = { readonly team: string }
+
+class Alert extends Packet.of({ text: Field.string({ max: 120 }) }) {}
+const protocol = JsonProtocol.of().add<Alert>('alert', Alert)
+
+const rooms = PacketRooms.of<Player>({
+  protocol,
+  maxRooms: 500,
+  maxMembersPerRoom: 32,
+  maxRoomsPerSession: 4,
+})
+
+declare const session: Session<Player>
+if (rooms.join('arena-1', session)) {
+  rooms.send('arena-1', Alert.of({ text: 'Match started' }), {
+    except: session,
+  })
+  rooms.sendWhere(
+    'arena-1',
+    Alert.of({ text: 'Team ping' }),
+    (member: Session<Player>): boolean => member.user?.team === 'red',
+  )
+}
+```
+
+| Option               | Default          | What it sets                              |
+| -------------------- | ---------------- | ----------------------------------------- |
+| `protocol`           | From the session | Protocol encoding room broadcasts         |
+| `maxRooms`           | `0` (unlimited)  | Most active rooms allowed at once         |
+| `maxMembersPerRoom`  | `0` (unlimited)  | Most members allowed in a single room     |
+| `maxRoomsPerSession` | `0` (unlimited)  | Most rooms a single session can belong to |
+
+`join` returns `false` if the session is inactive or blocked by a cap. `leave` and `leaveAll` delete a room once its last member goes.
+
+## Session attributes
+
+`session.attributes` gives each session its own `AttributeMap`, allocated on first use and shared across handlers and guards. That keeps state per session even on UDP, where many sessions share one channel.
+
+```ts twoslash
+import { AttributeKey } from '@netifyjs/netify'
+import { type Session } from '@netifyjs/protocol'
+
+const roomKey = new AttributeKey<string>('room')
+
+declare const session: Session
+session.attributes.set<string>(roomKey, 'lobby')
+const current = session.attributes.get<string>(roomKey)
+console.log(current)
+```
+
+## Batching sends
+
+`session.sendMany` encodes and sends an ordered list of packets, flushing a stream channel once at the end.
+
+```ts twoslash
+import { Field, Packet, type Session } from '@netifyjs/protocol'
+
+class WelcomeNote extends Packet.of({ text: Field.string({ max: 120 }) }) {}
+class SyncTick extends Packet.of({ tick: Field.uint32() }) {}
+
+declare const session: Session
+session.sendMany([
+  WelcomeNote.of({ text: 'Welcome back' }),
+  SyncTick.of({ tick: 42 }),
+])
+```
+
 ## Introspection and JSON Schema
 
 Call `protocol.describe()` for a structured summary of a protocol and its registered packets, or `schema.describe()` and `schema.toJsonSchema()` on any packet's `schema`.

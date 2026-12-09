@@ -258,6 +258,81 @@ test('answers joins in the order they came', async (): Promise<void> => {
 
 The dispatcher holds the second `Join` until the first handler settles. If the replies never come, `bun test` fails after its five second timeout.
 
+### `ProtocolTest`
+
+`ProtocolTest.open` wires a protocol codec and dispatcher onto an `EmbeddedChannel` so tests send and assert typed packets directly. Pass `transport: 'websocket'` to run through the protocol's WebSocket frame codec instead of stream framing.
+
+```ts twoslash
+import { expect, test } from 'bun:test'
+import {
+  Field,
+  JsonProtocol,
+  Packet,
+  PacketDispatcher,
+  ProtocolTest,
+  on,
+  type Session,
+} from '@netifyjs/protocol'
+
+/**
+ * A request to join a room
+ * @class
+ */
+class Join extends Packet.of({ room: Field.string({ max: 16 }) }) {}
+
+/**
+ * The answer to a join
+ * @class
+ */
+class Joined extends Packet.of({ room: Field.string({ max: 16 }) }) {}
+
+/**
+ * Lets players into rooms
+ * @class
+ */
+class Rooms {
+  /**
+   * Answers a join request
+   * @param session who asked
+   * @param packet the room to join
+   */
+  @on<Join>(Join)
+  public join(session: Session<string>, packet: Join): void {
+    session.send(Joined.of({ room: packet.room }))
+  }
+}
+
+const protocol = JsonProtocol.of()
+  .add<Join>('join', Join)
+  .add<Joined>('joined', Joined)
+
+test('answers a join packet', async (): Promise<void> => {
+  const harness = ProtocolTest.open<string>({
+    protocol,
+    dispatcher: PacketDispatcher.of<string>().add<Rooms>(new Rooms()),
+  })
+
+  harness.send(Join.of({ room: 'lobby' }))
+  await harness.settle()
+
+  const reply = harness.expect<Joined>(Joined)
+  expect<string>(reply.room).toBe('lobby')
+  await harness.close()
+})
+```
+
+| Member            | What it does                                                          |
+| ----------------- | --------------------------------------------------------------------- |
+| `channel`         | Underlying `EmbeddedChannel`                                          |
+| `session`         | `Session<U>` attached to the channel                                  |
+| `send(packet)`    | Encodes a packet and feeds it into the inbound pipeline               |
+| `sendRaw(bytes)`  | Feeds raw wire bytes or a WebSocket frame straight in                 |
+| `read<T>()`       | Decodes and returns the next outbound packet, or `null`               |
+| `readAll()`       | Drains every queued outbound packet in order                          |
+| `expect<T>(Type)` | Reads the next outbound packet and throws if missing or a wrong class |
+| `settle()`        | Lets pending async work finish and rethrows uncaught pipeline errors  |
+| `close()`         | Closes the embedded channel                                           |
+
 ## Against a real server
 
 Loopback tests cover bootstrap options, TLS, connection limits and real socket splits. Port `0` lets the OS pick a free port.

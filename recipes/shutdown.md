@@ -107,6 +107,68 @@ The listeners use `process.once`, so a second Ctrl+C kills the process at once.
 
 `process.exit(0)` runs after the shutdown settles. Without it, something like a database pool or an interval can keep the process up.
 
+## Watching signals with `Shutdown`
+
+`Shutdown.watch` hooks `SIGINT` and `SIGTERM` for you and drains or closes a list of targets in order within one timeout budget. Targets with a `drain` method share the remaining time, and targets with only `close` are closed in turn.
+
+```ts twoslash
+import {
+  ConsoleLogger,
+  ServerBootstrap,
+  Shutdown,
+  type Channel,
+} from '@netifyjs/netify'
+
+const logger = new ConsoleLogger()
+const server = await new ServerBootstrap()
+  .childHandler((channel: Channel): void => {
+    void channel
+  })
+  .bind({ port: 7000 })
+
+const shutdown = Shutdown.watch([server], {
+  timeout: 5_000,
+  exit: true,
+  onError: (error: unknown): void => {
+    logger.warn({ error }, 'Target failed during shutdown')
+  },
+})
+
+console.log(shutdown.isRunning)
+```
+
+Signal listeners detach once shutdown finishes, or earlier if you call `shutdown.stop()`. Call `shutdown.run()` to trigger the same sequence from code. With `exit: true`, the process exits with `0` if every target succeeded or `1` if any threw.
+
+## Readiness probes while draining
+
+`server.isDraining` is `true` while `drain` or `shutdownGracefully` is running. Return `503` on your readiness endpoint so load balancers stop sending traffic before connections close.
+
+```ts twoslash
+import { ServerBootstrap, type Channel } from '@netifyjs/netify'
+
+const server = await new ServerBootstrap()
+  .childHandler((channel: Channel): void => {
+    void channel
+  })
+  .bind({ port: 7000 })
+
+Bun.serve({
+  port: 8081,
+  fetch: (request: Request): Response => {
+    const { pathname } = new URL(request.url)
+    if (pathname === '/ready') {
+      if (!server.isOpen || server.isDraining) {
+        return new Response('Draining', { status: 503 })
+      }
+
+      return new Response('Ready', { status: 200 })
+    }
+
+    return new Response('Not found', { status: 404 })
+  },
+})
+```
+
 ## How long it can take
 
 A close sends what's queued for that client first. `closeTimeout` cuts the socket of a client that has stopped reading, after 5 seconds by default. The sample sets 2 in `childOptions`.

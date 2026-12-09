@@ -255,10 +255,11 @@ A closed channel drops out of every `ChannelGroup` by itself, but your maps don'
 
 ## Sending to the room
 
-| Call                          | Encoding                                              | Used for                                          |
-| ----------------------------- | ----------------------------------------------------- | ------------------------------------------------- |
-| `members.writeAndFlush(text)` | Through each member's pipeline, once each             | Rare messages, or members with different encoders |
-| `members.broadcast(bytes)`    | Yours, once, then the same array goes to every socket | Chat lines and game state                         |
+| Call                                       | Encoding                                              | Used for                                           |
+| ------------------------------------------ | ----------------------------------------------------- | -------------------------------------------------- |
+| `members.writeAndFlush(text)`              | Through each member's pipeline, once each             | Rare messages, or members with different encoders  |
+| `members.broadcast(bytes)`                 | Yours, once, then the same array goes to every socket | Chat lines and game state                          |
+| `members.broadcastWhere(bytes, predicate)` | Yours, once, only to active channels that match       | Filtered room updates like teams or nearby players |
 
 `broadcast` sends the bytes exactly as given, newline included. With a length-prefixed protocol you'd add the prefix yourself:
 
@@ -278,7 +279,7 @@ const frame = ByteBuf.allocate(4 + body.length)
 members.broadcast(frame)
 ```
 
-Both take a matcher as the second argument. `ChannelGroup.except(channel)` leaves the sender out, and any function from `Channel` to `boolean` works. Leave it out to reach everyone. `broadcast` returns how many members it reached.
+Both take a matcher as the second argument. `ChannelGroup.except(channel)` leaves the sender out, and any function from `Channel` to `boolean` works. Leave it out to reach everyone. `broadcast` and `broadcastWhere` return how many members they reached, and `broadcastWhere` skips inactive channels automatically.
 
 Don't change an array after broadcasting it. Every member holds a reference until its socket takes the bytes.
 
@@ -353,6 +354,38 @@ await new WebSocketBootstrap()
 `channel.publish` skips the sender and `server.publish` reaches everyone on the topic. There's nothing to create or delete, and closed channels leave their topics by themselves. You only clean up your own state.
 
 Published messages skip the pipelines and your encoders, so publish a string or bytes you've already encoded. There's more under [WebSocket](/transports/websocket#rooms).
+
+## With `@netifyjs/protocol`
+
+If you use `@netifyjs/protocol`, `PacketRooms` replaces the manual `Lobby` map and disconnect cleanup. Each room is backed by a `PacketGroup`, encodes every broadcast once and drops closed sessions by itself.
+
+```ts twoslash
+import {
+  Field,
+  JsonProtocol,
+  Packet,
+  PacketRooms,
+  type Session,
+} from '@netifyjs/protocol'
+
+type Player = { readonly name: string }
+
+class Say extends Packet.of({ text: Field.string({ max: 200 }) }) {}
+const protocol = JsonProtocol.of().add<Say>('say', Say)
+
+const rooms = PacketRooms.of<Player>({
+  protocol,
+  maxRooms: 100,
+  maxMembersPerRoom: 50,
+  maxRoomsPerSession: 5,
+})
+
+declare const session: Session<Player>
+rooms.join('lobby', session)
+rooms.send('lobby', Say.of({ text: 'hi' }), { except: session })
+```
+
+See [Named rooms](/protocols/packets#named-rooms) for the full options list and `sendWhere`.
 
 ## Next
 

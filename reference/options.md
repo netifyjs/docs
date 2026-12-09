@@ -60,6 +60,17 @@ Passed to `ServerChannel.drain`.
 | `timeout` | `number`      | `5000`  | Milliseconds to wait for open connections before closing them |
 | `signal`  | `AbortSignal` | None    | Cancels the wait early and closes remaining connections       |
 
+### `ShutdownOptions`
+
+Passed to `Shutdown.watch`. See [Shut down cleanly](/recipes/shutdown).
+
+| Option    | Type                        | Default                 | What it does                                                     |
+| --------- | --------------------------- | ----------------------- | ---------------------------------------------------------------- |
+| `timeout` | `number`                    | `5000`                  | Milliseconds budgeted across all draining targets                |
+| `signals` | `readonly NodeJS.Signals[]` | `['SIGINT', 'SIGTERM']` | Process signals that trigger shutdown                            |
+| `onError` | `(error: unknown) => void`  | None                    | Receives errors thrown while draining or closing a target        |
+| `exit`    | `boolean`                   | `false`                 | Calls `process.exit` once every target finishes, `1` on an error |
+
 ### `ClientOptions`
 
 On top of `SocketOptions`, passed to `Bootstrap.options`.
