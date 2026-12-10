@@ -352,12 +352,13 @@ if (rooms.join('arena-1', session)) {
 }
 ```
 
-| Option               | Default          | What it sets                              |
-| -------------------- | ---------------- | ----------------------------------------- |
-| `protocol`           | From the session | Protocol encoding room broadcasts         |
-| `maxRooms`           | `0` (unlimited)  | Most active rooms allowed at once         |
-| `maxMembersPerRoom`  | `0` (unlimited)  | Most members allowed in a single room     |
-| `maxRoomsPerSession` | `0` (unlimited)  | Most rooms a single session can belong to |
+| Option               | Default          | What it sets                                              |
+| -------------------- | ---------------- | --------------------------------------------------------- |
+| `protocol`           | From the session | Protocol encoding room broadcasts                         |
+| `maxRooms`           | `0` (unlimited)  | Most active rooms allowed at once                         |
+| `maxMembersPerRoom`  | `0` (unlimited)  | Most members allowed in a single room                     |
+| `maxRoomsPerSession` | `0` (unlimited)  | Most rooms a single session can belong to                 |
+| `maxNameLength`      | `256`            | Maximum room name length in code units, `0` for unlimited |
 
 `join` returns `false` if the session is inactive or blocked by a cap. `leave` and `leaveAll` delete a room once its last member goes.
 
