@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: 'Install Netify with bun add and set up TypeScript. It needs Bun 1.2 or newer and has no runtime dependencies.'
+description: 'Install Netify with bun add and set up TypeScript. It needs Bun 1.4 or newer and has no runtime dependencies.'
 ---
 
 # Installation
@@ -10,7 +10,7 @@ bun add @netifyjs/netify
 bun add -d @types/bun typescript
 ```
 
-It needs Bun 1.2.0 or newer. The MessagePack and Protobuf codecs need `msgpackr` or `protobufjs`, which you install yourself.
+It needs Bun 1.4.0 or newer. The MessagePack and Protobuf codecs need `msgpackr` or `protobufjs`, which you install yourself.
 
 For a new project, `bun create @netifyjs` sets this up from a [starter](/cli/create).
 

@@ -31,7 +31,7 @@ A Bun process uses one core. [`Cluster`](/scaling/clustering) runs one process p
 
 ## Using it in production
 
-Netify is in beta. The API is settled, but a breaking change could land before 1.0. Pin the exact version and read the release notes before upgrading. See [Deploying](/production/deploying) and [Safety limits](/scaling/safety).
+Yes. Netify follows semantic versioning from 1.0, ships with strict default limits and includes graceful draining, clustering and metrics. Read the release notes before upgrading and see [Deploying](/production/deploying) and [Safety limits](/scaling/safety).
 
 ## Writing a game protocol
 

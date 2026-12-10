@@ -50,7 +50,7 @@ const server = await new ServerBootstrap()
 
 The design comes from Netty, the Java framework. If you know it, most class names will look familiar.
 
-Netify is at <code>{{ version ?? 'beta' }}</code>. The API can still change before 1.0 if beta feedback calls for it.
+Netify is at <code>{{ version ?? '1.0.0' }}</code>. Public APIs follow semantic versioning.
 
 ## Who it's for
 
