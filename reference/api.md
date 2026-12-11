@@ -922,6 +922,14 @@ Everything below imports from `@netifyjs/protocol`. See [Packets](/protocols/pac
 | `Packet.validate`       | `MyPacket.validate(values: unknown): string \| null`                                 | Returns the first validation failure for raw input, or `null`                     |
 | `Packet.tryOf`          | `MyPacket.tryOf(values: unknown): PacketAttempt<MyPacket>`                           | Validates raw input and returns `{ ok: true, packet }` or `{ ok: false, reason }` |
 | `Field.quantized`       | `Field.quantized(options: QuantizedOptions): QuantizedField`                         | Packs a bounded float into an unsigned 1, 2 or 4 byte integer on binary wires     |
+| `Field.uuid`            | `Field.uuid(): UuidField`                                                            | 128 bit UUID stored as 16 raw bytes on binary and MessagePack wires               |
+| `Field.flags`           | `Field.flags<T>(names: readonly T[]): FlagsField<T>`                                 | Packs 1 to 32 named booleans into a 1, 2 or 4 byte bitmask                        |
+| `Field.date`            | `Field.date(options?: DateOptions): DateField`                                       | UTC `Date` stored as 8 byte epoch ms on binary wires and ISO 8601 on text wires   |
+| `Field.set`             | `Field.set<T>(item: FieldType<T>, options?: SetOptions): SetField<T>`                | `ReadonlySet<T>` that rejects duplicate items on every format                     |
+| `Field.discriminated`   | `Field.discriminated<V>(tag: string, variants: V): DiscriminatedField<V>`            | Tagged union of packet classes with O(1) lookup on every format                   |
+| `FieldType.optional`    | `field.optional(): OptionalField<T>`                                                 | Wraps a field so it accepts `null` and may be omitted on text wires               |
+| `FieldType.default`     | `field.default(value: T): FallbackField<T>`                                          | Wraps a field with a fallback value for omitted inputs                            |
+| `FieldType.transform`   | `field.transform<R>(options: TransformOptions<T, R>): FieldType<R>`                  | Converts wire values into another runtime representation                          |
 | `Session.attributes`    | `session.attributes: AttributeMap`                                                   | Lazy per-session `AttributeMap` shared across handlers and guards                 |
 | `Session.has`           | `session.has(feature: string): boolean`                                              | Checks whether both ends agreed on `feature` during the handshake                 |
 | `Session.sendMany`      | `session.sendMany(packets: readonly object[]): void`                                 | Encodes and sends an ordered batch of packets, flushing streams once at the end   |

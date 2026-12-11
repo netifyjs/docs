@@ -28,32 +28,39 @@ Fields go on the wire in the order you write them. `Chat.of` takes every field b
 
 ## Fields
 
-| Builder                                             | Holds              | On binary wires                     |
-| --------------------------------------------------- | ------------------ | ----------------------------------- |
-| `Field.int8()` to `Field.uint32()`                  | `number`           | 1, 2 or 4 bytes                     |
-| `Field.float32()`, `Field.float64()`                | `number`           | 4 or 8 bytes                        |
-| `Field.quantized({ min, max, bits })`               | `number`           | 1, 2 or 4 byte unsigned integer     |
-| `Field.varint()`, `Field.varuint()`                 | `number`           | 1 to 8 bytes, zigzag for signed     |
-| `Field.int64()`, `Field.uint64()`                   | `bigint`           | 8 bytes                             |
-| `Field.boolean()`                                   | `boolean`          | 1 byte, 0 or 1                      |
-| `Field.string({ min, max, pattern, prefix })`       | `string`           | UTF-8 after a 1, 2 or 4 byte length |
-| `Field.bytes({ min, max, prefix })`                 | `Uint8Array`       | Bytes after their length            |
-| `Field.choice<'red' \| 'blue'>([...])`              | One of the names   | Its index in 1 or 2 bytes           |
-| `Field.literal<'move'>('move')`                     | Exactly that value | Nothing                             |
-| `Field.list<T>(item, { min, max, prefix })`         | `T[]`              | A count, then each item             |
-| `Field.tuple<[A, B]>([a, b])`                       | `[A, B]`           | Each item in order                  |
-| `Field.map<K, V>(key, value, { min, max, prefix })` | `Map<K, V>`        | A count, then each key and value    |
-| `Field.union<[A, B]>([a, b])`                       | `A \| B`           | The member's index, then its value  |
-| `Field.optional<T>(inner)`                          | `T \| null`        | A flag byte, then the value         |
-| `Field.packet<P>(Type)`                             | Another packet     | Its fields inline                   |
-| `Field.json({ depth, prefix })`                     | Any JSON value     | JSON text after its length          |
-| `Field.default<T>(inner, value)`                    | `T`                | Same as `inner`                     |
-| `Field.transform<W, T>(inner, { decode, encode })`  | `T`                | `inner`'s form of the encoded value |
-| `Field.custom<T>({ ... })`                          | Whatever you read  | Whatever you write                  |
+| Builder                                                                 | Holds                    | On binary wires                               |
+| ----------------------------------------------------------------------- | ------------------------ | --------------------------------------------- |
+| `Field.int8()` to `Field.uint32()`                                      | `number`                 | 1, 2 or 4 bytes                               |
+| `Field.float32()`, `Field.float64()`                                    | `number`                 | 4 or 8 bytes                                  |
+| `Field.quantized({ min, max, bits })`                                   | `number`                 | 1, 2 or 4 byte unsigned integer               |
+| `Field.varint()`, `Field.varuint()`                                     | `number`                 | 1 to 8 bytes, zigzag for signed               |
+| `Field.int64()`, `Field.uint64()`                                       | `bigint`                 | 8 bytes                                       |
+| `Field.boolean()`                                                       | `boolean`                | 1 byte, 0 or 1                                |
+| `Field.string({ min, max, pattern, format, ascii, noControl, prefix })` | `string`                 | UTF-8 after a 1, 2 or 4 byte length           |
+| `Field.bytes({ length })` or `{ min, max, prefix }`                     | `Uint8Array`             | Fixed byte count, or bytes after their length |
+| `Field.uuid()`                                                          | `string`                 | 16 raw bytes                                  |
+| `Field.flags(['muted', 'ready'])`                                       | `FlagMap<T>`             | 1, 2 or 4 byte unsigned bitmask               |
+| `Field.date({ min, max })`                                              | `Date`                   | 8 byte signed epoch ms                        |
+| `Field.choice<'red' \| 'blue'>([...])`                                  | One of the names         | Its index in 1 or 2 bytes                     |
+| `Field.literal<'move'>('move')`                                         | Exactly that value       | Nothing                                       |
+| `Field.list<T>(item, { min, max, prefix })`                             | `T[]`                    | A count, then each item                       |
+| `Field.set<T>(item, { min, max, prefix })`                              | `ReadonlySet<T>`         | A count, then each unique item                |
+| `Field.tuple<[A, B]>([a, b])`                                           | `[A, B]`                 | Each item in order                            |
+| `Field.map<K, V>(key, value, { min, max, prefix })`                     | `Map<K, V>`              | A count, then each key and value              |
+| `Field.union<[A, B]>([a, b])`                                           | `A \| B`                 | The member's index, then its value            |
+| `Field.discriminated(tag, variants)`                                    | One of the variant types | 1 byte variant index, then its fields         |
+| `Field.optional<T>(inner)`                                              | `T \| null`              | A flag byte, then the value                   |
+| `Field.packet<P>(Type)`                                                 | Another packet           | Its fields inline                             |
+| `Field.json({ depth, prefix })`                                         | Any JSON value           | JSON text after its length                    |
+| `Field.default<T>(inner, value)`                                        | `T`                      | Same as `inner`                               |
+| `Field.transform<W, T>(inner, { decode, encode })`                      | `T`                      | `inner`'s form of the encoded value           |
+| `Field.custom<T>({ ... })`                                              | Whatever you read        | Whatever you write                            |
 
-`prefix` is the size of the length, 2 by default. `Field.bytes({ prefix: 0 })` takes the rest of the packet and has to be its last field.
+`prefix` is the size of the length, 2 by default. `Field.bytes({ prefix: 0 })` takes the rest of the packet and has to be its last field. `Field.bytes({ length })` writes an exact byte count with no prefix and can sit anywhere in a packet.
 
 Numbers take `{ min, max }` inside their width. `Field.quantized({ min, max, bits })` packs a bounded float into an unsigned integer of `1` to `32` bits, writing 1 byte up to 8 bits, 2 bytes up to 16 bits and 4 bytes above that.
+
+`Field.string` also accepts built-in linear-time checks with no regex backtracking: `format` (`'uuid'`, `'email'`, `'url'`, `'ip'`, `'hex'` or `'alphanumeric'`), `ascii: true` and `noControl: true`. Patterns always match the whole string.
 
 ```ts twoslash
 import { Field, Packet } from '@netifyjs/protocol'
@@ -63,14 +70,25 @@ import { Field, Packet } from '@netifyjs/protocol'
  * @class
  */
 class Sit extends Packet.of({
+  id: Field.uuid(),
   table: Field.uint16({ max: 500 }),
   seat: Field.uint8({ min: 1, max: 6 }),
   angle: Field.quantized({ min: 0, max: 360, bits: 12 }),
-  name: Field.string({ min: 3, max: 16, pattern: /[a-z0-9_]+/ }),
+  name: Field.string({
+    min: 3,
+    max: 16,
+    format: 'alphanumeric',
+    ascii: true,
+    noControl: true,
+  }),
+  flags: Field.flags(['ready', 'muted', 'spectator']),
+  tags: Field.set<string>(Field.string({ max: 24 }), { max: 8 }),
+  token: Field.bytes({ length: 16 }),
+  joined: Field.date(),
 }) {}
 ```
 
-Patterns always match the whole string.
+On JSON and XML, `Field.uuid()` is a canonical lowercase string, `Field.flags` is an object of booleans and `Field.date` is a UTC ISO 8601 string. On MessagePack, `Field.uuid()` stays 16 raw bytes, `Field.flags` stays an unsigned bitmask and `Field.date` is an integer millisecond timestamp. `Field.flags` rejects unknown high bits on decode and `Field.set` rejects duplicate items on every format.
 
 ## Nesting
 
@@ -181,7 +199,52 @@ switch (turn.action.kind) {
 
 `typeof` tells scalar members apart and `instanceof` works for packets. Members that share a type, like `Field.uint8()` and `Field.float64()`, need `field.pick(value)`, which gives the index of the member that writes it.
 
+### Tagged packet unions
+
+`Field.discriminated(tag, variants)` picks a packet class by a single tag lookup on every format without trial-parsing each member. The variant packets don't need a literal field of their own.
+
+```ts twoslash
+import { Field, Packet } from '@netifyjs/protocol'
+
+/**
+ * Walking somewhere
+ * @class
+ */
+class Walk extends Packet.of({
+  x: Field.int16(),
+  y: Field.int16(),
+}) {}
+
+/**
+ * Emoting in a room
+ * @class
+ */
+class Emote extends Packet.of({
+  name: Field.string({ max: 24 }),
+}) {}
+
+/**
+ * One player action
+ * @class
+ */
+class Action extends Packet.of({
+  payload: Field.discriminated('kind', {
+    walk: Walk,
+    emote: Emote,
+  }),
+}) {}
+
+const action = Action.of({ payload: Walk.of({ x: 4, y: -2 }) })
+if (action.payload instanceof Walk) {
+  console.log(action.payload.x, action.payload.y)
+}
+```
+
+Binary wires write a 1 byte variant index followed by the variant's fields. JSON, XML and MessagePack carry the `tag` property alongside the variant's fields.
+
 ## Defaults and transforms
+
+Every field also has `.optional()`, `.default(value)` and `.transform({ decode, encode })` methods matching `Field.optional`, `Field.default` and `Field.transform`.
 
 ```ts twoslash
 import { Field, Packet } from '@netifyjs/protocol'
@@ -192,14 +255,15 @@ import { Field, Packet } from '@netifyjs/protocol'
  */
 class Profile extends Packet.of({
   name: Field.string({ max: 16 }),
-  seen: Field.transform<number, Date>(Field.float64(), {
-    decode: (wire: number): Date => new Date(wire),
-    encode: (value: Date): number => value.getTime(),
+  bio: Field.string({ max: 120 }).optional(),
+  level: Field.uint8({ max: 99 }).default(1),
+  colour: Field.uint32().transform<string>({
+    decode: (wire: number): string => `#${wire.toString(16).padStart(6, '0')}`,
+    encode: (value: string): number => Number.parseInt(value.slice(1), 16),
   }),
-  level: Field.default<number>(Field.uint8({ max: 99 }), 1),
 }) {}
 
-const profile = Profile.of({ name: 'ada', seen: new Date() })
+const profile = Profile.of({ name: 'ada', bio: null, colour: '#ff8800' })
 profile.level
 //      ^?
 ```
@@ -247,24 +311,32 @@ class Signup extends Packet.of(
 
 A value that breaks a rule closes the connection on the way in and throws on the way out.
 
-| Message                               | Cause                                        |
-| ------------------------------------- | -------------------------------------------- |
-| `Number is out of range`              | Outside `min` and `max` or the field's width |
-| `Number is not whole`                 | A fraction in an integer field               |
-| `Number is not finite`                | `NaN` or `Infinity` in a float               |
-| `Text is too short`, `too long`       | Outside `min` and `max`, in UTF-16 units     |
-| `Text does not match`                 | Fails `pattern`                              |
-| `List is too long`                    | More items than `max`                        |
-| `Choice is unknown`                   | Not one of the names                         |
-| `Value is unexpected`                 | Not the literal's value                      |
-| `Value matches no member`             | Fits none of a union's members               |
-| `Tuple is invalid`                    | Not a list of the tuple's length             |
-| `Map is too long`, `Key is repeated`  | Over `max`, or the same key twice            |
-| `Value is too deep`, `Key is invalid` | JSON past `depth`, or a `__proto__` key      |
-| `Field is unknown`                    | A text format sent a field the schema lacks  |
-| `Field is missing`                    | A text format left out a field               |
+| Message                                   | Cause                                                   |
+| ----------------------------------------- | ------------------------------------------------------- |
+| `Number is out of range`                  | Outside `min` and `max` or the field's width            |
+| `Number is not whole`                     | A fraction in an integer field                          |
+| `Number is not finite`                    | `NaN` or `Infinity` in a float                          |
+| `Text is too short`, `too long`           | Outside `min` and `max`, in UTF-16 units                |
+| `Text does not match`                     | Fails `pattern` or `format`                             |
+| `Text is not ASCII`                       | Non-ASCII character with `ascii: true`                  |
+| `Text contains control characters`        | Control character with `noControl: true`                |
+| `Bytes are invalid`, `too short`, `long`  | Not a `Uint8Array`, or outside `length`, `min` or `max` |
+| `UUID is invalid`                         | Not a 36 character hyphenated UUID                      |
+| `Flags are invalid`                       | Missing flag, non-boolean value or unknown wire bit     |
+| `Date is invalid`, `Date is out of range` | Invalid `Date` or ISO timestamp, or outside `min`/`max` |
+| `List is too long`                        | More items than `max`                                   |
+| `Set is too long`, `Item is repeated`     | Over `max`, or the same item twice                      |
+| `Choice is unknown`                       | Not one of the names                                    |
+| `Value is unexpected`                     | Not the literal's value                                 |
+| `Value matches no member`                 | Fits none of a union's members                          |
+| `Variant is unknown`                      | Unknown tag or packet class in a discriminated field    |
+| `Tuple is invalid`                        | Not a list of the tuple's length                        |
+| `Map is too long`, `Key is repeated`      | Over `max`, or the same key twice                       |
+| `Value is too deep`, `Key is invalid`     | JSON past `depth`, or a `__proto__` key                 |
+| `Field is unknown`                        | A text format sent a field the schema lacks             |
+| `Field is missing`                        | A text format left out a field                          |
 
-Binary lists and maps check their count before reading a single item. Map keys can be text, choices, literals or numbers, and on JSON they're object keys.
+Binary lists, sets and maps check their count before reading a single item. Map keys can be text, UUIDs, choices, literals or numbers, and on JSON they're object keys.
 
 Use `accepts` to check a single field, or `validate` and `tryOf` on a packet class to check raw input before building an instance.
 
