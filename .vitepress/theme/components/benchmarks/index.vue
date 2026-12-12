@@ -363,9 +363,8 @@ onBeforeUnmount((): void => {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 48px;
-  padding: 48px 0;
+  align-items: start;
+  gap: 64px;
 }
 
 .intro {
@@ -387,7 +386,7 @@ onBeforeUnmount((): void => {
   padding: 0;
   border: 0;
   color: var(--nf-fg);
-  font-size: clamp(28px, 2.8vw, 38px);
+  font-size: clamp(30px, 3.2vw, 46px);
   font-weight: 500;
   line-height: 1.15;
   letter-spacing: -0.03em;
@@ -396,13 +395,17 @@ onBeforeUnmount((): void => {
 .stats {
   display: flex;
   flex-direction: column;
-  gap: 40px;
-  padding-left: 8px;
 }
 
 .stat {
   display: flex;
   flex-direction: column;
+  padding: 28px 0 32px;
+  border-top: 1px solid var(--nf-line-strong);
+}
+
+.stat:last-child {
+  border-bottom: 1px solid var(--nf-line-strong);
 }
 
 .times {
@@ -413,14 +416,10 @@ onBeforeUnmount((): void => {
   letter-spacing: -0.04em;
 }
 
-.stat:last-child .times {
-  font-size: clamp(36px, 3.6vw, 48px);
-}
-
 .text {
-  margin-top: 6px;
+  margin-top: 10px;
   color: var(--nf-muted);
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .toolbar {
@@ -460,7 +459,7 @@ onBeforeUnmount((): void => {
 }
 
 .tab.active {
-  background: var(--nf-sunken-strong);
+  box-shadow: inset 0 0 0 1px var(--nf-line-strong);
   color: var(--nf-fg);
 }
 
@@ -492,10 +491,6 @@ onBeforeUnmount((): void => {
   height: 52px;
   padding: 0 16px;
   border-radius: 0;
-}
-
-.row.ours {
-  background: var(--nf-sunken);
 }
 
 .name {
@@ -546,7 +541,6 @@ onBeforeUnmount((): void => {
 
 .ours .bar {
   background: var(--nf-fg);
-  box-shadow: 0 0 22px -2px color-mix(in srgb, var(--nf-fg) 40%, transparent);
 }
 
 .value {
@@ -576,8 +570,13 @@ onBeforeUnmount((): void => {
   }
 
   .stats {
-    flex-direction: row;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+
+  .stat:last-child {
+    border-bottom: 0;
   }
 
   .row {

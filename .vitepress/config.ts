@@ -5,6 +5,7 @@ import ts from 'typescript'
 import {
   defineConfig,
   type HeadConfig,
+  type MarkdownRenderer,
   type PageData,
   type SiteConfig,
 } from 'vitepress'
@@ -255,6 +256,16 @@ export default defineConfig({
      * Black and white, keywords in bold
      */
     theme: { light: THEME_LIGHT, dark: THEME_DARK },
+    /**
+     * Puts each table in a box that scrolls sideways
+     * @param markdown the Markdown renderer
+     */
+    config: (markdown: MarkdownRenderer): void => {
+      markdown.renderer.rules['table_open'] = (): string =>
+        '<div class="table">\n<table>\n'
+      markdown.renderer.rules['table_close'] = (): string =>
+        '</table>\n</div>\n'
+    },
     /**
      * Type checks code blocks against the real source
      */

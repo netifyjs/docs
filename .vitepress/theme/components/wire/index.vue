@@ -58,7 +58,7 @@ const GROUPS: readonly Group[] = [
       {
         title: 'Schemas',
         entry: 'Packet.of, Field',
-        text: 'Typed fields with limits, unions, maps and your own rules.',
+        text: 'Typed fields with limits, unions, maps, UUIDs, bitmask flags and your own rules.',
         link: '/protocols/packets',
       },
       {
@@ -123,8 +123,8 @@ const GROUPS: readonly Group[] = [
       },
       {
         title: 'Shards',
-        entry: 'ShardMap, ShardLink',
-        text: 'Each room lives on one shard. Players move with a token and reconnect.',
+        entry: 'ShardMap, ShardLink, PacketRooms',
+        text: 'Move players between shards with a token, or share rooms across shards over one link.',
         link: '/protocols/scaling#rooms-on-shards',
       },
       {
@@ -197,7 +197,7 @@ const GROUPS: readonly Group[] = [
   padding: 0;
   border: 0;
   color: var(--nf-fg);
-  font-size: clamp(28px, 2.8vw, 38px);
+  font-size: clamp(30px, 3.2vw, 46px);
   font-weight: 500;
   line-height: 1.15;
   letter-spacing: -0.03em;
@@ -222,7 +222,7 @@ const GROUPS: readonly Group[] = [
   display: grid;
   grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr);
   gap: 48px;
-  margin-top: 56px;
+  margin-top: 64px;
   padding-top: 40px;
   border-top: 1px solid var(--nf-line-strong);
 }
@@ -276,6 +276,12 @@ const GROUPS: readonly Group[] = [
   transition:
     color 0.2s,
     transform 0.2s;
+}
+
+.tool:hover .name {
+  text-decoration: underline;
+  text-decoration-color: var(--nf-faint);
+  text-underline-offset: 4px;
 }
 
 .tool:hover .arrow {

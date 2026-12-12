@@ -202,6 +202,43 @@ Every reconnect makes a new channel. Read `client.channel` or await `waitForChan
 
 Protocol clients use these to [follow a player between shards](/protocols/scaling#the-client).
 
+## Connection pools
+
+`ChannelPool` keeps a bounded pool of reusable outbound channels to an upstream server, queuing callers up to `maxWaiters`, expiring idle connections above `min` and discarding broken sockets on release.
+
+```ts twoslash
+import {
+  Bootstrap,
+  ChannelPool,
+  StringEncoder,
+  type Channel,
+} from '@netifyjs/netify'
+
+const bootstrap = new Bootstrap().handler((channel: Channel): void => {
+  channel.pipeline.addLast<StringEncoder>('encoder', new StringEncoder())
+})
+
+const pool = ChannelPool.of({
+  bootstrap,
+  address: { hostname: '127.0.0.1', port: 7000 },
+  min: 2,
+  max: 16,
+  acquireTimeout: 2000,
+  idleTimeout: 30_000,
+})
+
+await pool.warm()
+
+await pool.withChannel(async (channel: Channel): Promise<void> => {
+  channel.writeAndFlush('ping')
+  await channel.flushed()
+})
+
+await pool.drain({ timeout: 5000 })
+```
+
+Call `pool.acquire()` and `pool.release(channel)` directly if you need manual control, or `pool.discard(channel)` after a protocol error so the slot opens a fresh connection. `ChannelPool` implements `drain()` and `close()`, so it plugs straight into `Shutdown.watch([pool])`.
+
 ## TLS and Unix sockets
 
 `tls: true` trusts the usual public certificate authorities. A self-signed certificate goes in as `ca`.

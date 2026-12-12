@@ -225,6 +225,40 @@ body {
   opacity: 0.6;
 }
 
+:root {
+  --vp-local-search-result-border: var(--nf-line);
+  --vp-local-search-result-selected-border: var(--nf-faint);
+  --vp-local-search-highlight-bg: var(--nf-accent-soft);
+  --vp-local-search-highlight-text: var(--nf-fg);
+}
+
+.VPLocalSearchBox .shell {
+  border: 1px solid var(--nf-line-strong);
+  border-radius: 0 !important;
+}
+
+.VPLocalSearchBox .search-bar,
+.VPLocalSearchBox .search-keyboard-shortcuts kbd {
+  border-radius: 0 !important;
+}
+
+.VPLocalSearchBox .search-bar {
+  border-color: var(--nf-line-strong) !important;
+}
+
+.VPLocalSearchBox .search-bar:focus-within {
+  border-color: var(--nf-faint) !important;
+}
+
+.VPLocalSearchBox .search-input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.VPLocalSearchBox .result {
+  border-width: 1px !important;
+  border-radius: 0 !important;
+}
+
 @media (min-width: 960px) {
   .Layout:has(.VPSidebar) .VPNavBarSearch {
     display: none !important;
@@ -664,10 +698,16 @@ samp {
   font-weight: 500;
 }
 
+.vp-doc .table {
+  margin: 24px 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
 .vp-doc table {
   display: table;
   width: 100%;
-  margin: 24px 0;
+  margin: 0;
   border-collapse: collapse;
   border: 0;
   font-size: 14px;
@@ -702,6 +742,7 @@ samp {
 
 .vp-doc th {
   color: var(--nf-fg);
+  white-space: nowrap;
   font-family: var(--vp-font-family-mono);
   font-size: 11px;
   font-weight: 500;
@@ -711,14 +752,8 @@ samp {
 }
 
 .vp-doc td code {
-  white-space: nowrap;
-}
-
-@media (max-width: 767px) {
-  .vp-doc table {
-    display: block;
-    overflow-x: auto;
-  }
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 .VPDocFooter .pager-link {
@@ -748,6 +783,10 @@ samp {
 
 .VPFooter {
   border-top: 1px solid var(--nf-line) !important;
+}
+
+.VPContent:has(.landing) ~ .VPFooter {
+  display: none;
 }
 
 .VPLocalNav:has(~ .VPContent .landing) {

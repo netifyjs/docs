@@ -298,6 +298,67 @@ await new ServerBootstrap()
 
 `maxDecompressedBytes` and `maxCompressionRatio` guard against decompression bombs. For Zstd frames with a declared content size, both caps are checked before decompressing. See [`CompressionOptions`](/reference/options#compressionoptions).
 
+## Overload shedding
+
+`EventLoopMonitor` tracks event-loop lag and optional heap pressure with hysteresis so brief spikes don't flap the server in and out of overload. Plug `monitor.admit` into `ServerBootstrap` or `WebSocketBootstrap` to turn away new connections under load, and add a shared `OverloadHandler` to drop or close non-exempt traffic.
+
+```ts twoslash
+import {
+  EventLoopMonitor,
+  OverloadHandler,
+  ServerBootstrap,
+  type Channel,
+  type HandlerContext,
+} from '@netifyjs/netify'
+
+const monitor = EventLoopMonitor.start({
+  interval: 50,
+  maxLagMs: 100,
+  recoverLagMs: 40,
+  maxHeapBytes: 512 * 1024 * 1024,
+})
+
+const shedder = new OverloadHandler({
+  monitor,
+  action: 'drop',
+  exempt: (_context: HandlerContext, message: unknown): boolean =>
+    message === 'ping',
+})
+
+await new ServerBootstrap()
+  .options({ admit: monitor.admit })
+  .childHandler((channel: Channel): void => {
+    channel.pipeline.addLast<OverloadHandler>('overload', shedder)
+  })
+  .bind({ port: 7000 })
+```
+
+Read `monitor.isOverloaded` in readiness probes and call `monitor.stop()` on shutdown.
+
+## Slow consumers
+
+Pass `slowConsumer` to `ChannelGroup`, `Gateway`, `PacketGroup` or `PacketRooms` to stop lagging receivers from filling their send queues during broadcasts.
+
+```ts twoslash
+import { ChannelGroup, type Channel } from '@netifyjs/netify'
+
+const room = new ChannelGroup({
+  slowConsumer: {
+    policy: 'drop',
+    maxDrops: 5,
+    onSlow: (
+      channel: Channel,
+      action: 'drop' | 'close',
+      drops: number,
+    ): void => {
+      console.log(channel.id, action, drops)
+    },
+  },
+})
+```
+
+`'drop'` skips broadcasts to an unwritable channel and resets its streak once it drains again, closing the channel if consecutive drops reach `maxDrops`. `'close'` removes and closes an unwritable channel straight away. `'queue'` is the default.
+
 ## Checking what clients send
 
 None of these limits catch a well-formed frame full of nonsense. Check every field, like positions and speeds, before it touches your state. The handler on [Game servers](/scaling/games) clamps movement this way.

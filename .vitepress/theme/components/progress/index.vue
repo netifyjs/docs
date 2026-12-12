@@ -49,6 +49,11 @@ const INDENT = 12
 const RAIL = 4
 
 /**
+ * Gap after the filled part, longer than any rail
+ */
+const GAP = 1_000_000
+
+/**
  * Space the nav takes at the top of the window
  */
 const TOP = 112
@@ -314,6 +319,7 @@ onMounted(() => {
   void setup()
   window.addEventListener('scroll', schedule, { passive: true })
   window.addEventListener('resize', resize)
+  void document.fonts.ready.then(resize)
 })
 
 onBeforeUnmount(() => {
@@ -348,7 +354,7 @@ watch(
         <path
           class="fill"
           :d="rail"
-          :stroke-dasharray="`${String(filled)} ${String(total + 1)}`"
+          :stroke-dasharray="`${String(filled)} ${String(GAP)}`"
         />
         <circle class="marker" :cx="marker.x" :cy="marker.y" r="3.5" />
       </svg>

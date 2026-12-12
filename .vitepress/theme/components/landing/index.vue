@@ -80,6 +80,14 @@ onBeforeUnmount((): void => {
       <Benchmarks />
     </div>
     <div class="section"><Closing /></div>
+    <footer class="foot">
+      <span>Released under the MIT licence.</span>
+      <nav class="links" aria-label="Project">
+        <a href="https://github.com/netifyjs/netify">GitHub</a>
+        <a href="https://www.npmjs.com/package/@netifyjs/netify">npm</a>
+        <a href="https://github.com/netifyjs/netify/releases">Releases</a>
+      </nav>
+    </footer>
   </div>
 </template>
 
@@ -100,6 +108,34 @@ onBeforeUnmount((): void => {
 .section {
   padding: 96px clamp(16px, 2.2vw, 32px);
   border-top: 1px solid var(--nf-line-strong);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 28px clamp(16px, 2.2vw, 32px);
+  border-top: 1px solid var(--nf-line-strong);
+  color: var(--nf-faint);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+}
+
+.links {
+  display: flex;
+  gap: 24px;
+}
+
+.links a {
+  color: var(--nf-muted);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.links a:hover {
+  color: var(--nf-fg);
 }
 
 .section.reveal {

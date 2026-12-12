@@ -424,15 +424,20 @@ if (rooms.join('arena-1', session)) {
 }
 ```
 
-| Option               | Default          | What it sets                                              |
-| -------------------- | ---------------- | --------------------------------------------------------- |
-| `protocol`           | From the session | Protocol encoding room broadcasts                         |
-| `maxRooms`           | `0` (unlimited)  | Most active rooms allowed at once                         |
-| `maxMembersPerRoom`  | `0` (unlimited)  | Most members allowed in a single room                     |
-| `maxRoomsPerSession` | `0` (unlimited)  | Most rooms a single session can belong to                 |
-| `maxNameLength`      | `256`            | Maximum room name length in code units, `0` for unlimited |
+| Option               | Default           | What it sets                                                 |
+| -------------------- | ----------------- | ------------------------------------------------------------ |
+| `protocol`           | From the session  | Protocol encoding room broadcasts                            |
+| `link`               | None              | `ShardLink` bridging room joins and broadcasts across shards |
+| `topicPrefix`        | `'netify:rooms:'` | Link topic prefix isolating multiple room managers           |
+| `slowConsumer`       | Queue             | Backpressure policy (`'queue'`, `'drop'` or `'close'`)       |
+| `maxRooms`           | `0` (unlimited)   | Most active rooms allowed at once                            |
+| `maxMembersPerRoom`  | `0` (unlimited)   | Most members allowed in a single room                        |
+| `maxRoomsPerSession` | `0` (unlimited)   | Most rooms a single session can belong to                    |
+| `maxNameLength`      | `256`             | Maximum room name length in code units, `0` for unlimited    |
 
 `join` returns `false` if the session is inactive or blocked by a cap. `leave` and `leaveAll` delete a room once its last member goes.
+
+Pass a `ShardLink` in `link` to share rooms across shards. Each shard tracks which remote shards hold members for each room, encodes a broadcast once and relays raw wire bytes only to shards with subscribers. Call `await rooms.close()` on shutdown, or pass `rooms` to `Shutdown.watch`.
 
 ## Session attributes
 

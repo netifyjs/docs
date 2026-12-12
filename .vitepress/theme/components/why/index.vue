@@ -7,7 +7,9 @@ import Terminal from '#theme/components/terminal/index.vue'
     <div class="principle">
       <div class="intro">
         <p class="label">Why Netify</p>
-        <h2 class="title">Framing built in, and one<br />handler for every transport</h2>
+        <h2 class="title">
+          Framing built in, and one<br />handler for every transport
+        </h2>
       </div>
       <div class="body">
         <div class="copy">
@@ -42,7 +44,7 @@ import Terminal from '#theme/components/terminal/index.vue'
 .principle {
   display: flex;
   flex-direction: column;
-  gap: 48px;
+  gap: 64px;
 }
 
 .label {
@@ -60,7 +62,7 @@ import Terminal from '#theme/components/terminal/index.vue'
   padding: 0;
   border: 0;
   color: var(--nf-fg);
-  font-size: clamp(28px, 2.8vw, 38px);
+  font-size: clamp(30px, 3.2vw, 46px);
   font-weight: 500;
   line-height: 1.15;
   letter-spacing: -0.03em;

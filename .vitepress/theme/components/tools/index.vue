@@ -75,6 +75,20 @@ const GROUPS: readonly Group[] = [
         link: '/scaling/sharding',
       },
       {
+        title: 'Clustered rooms',
+        entry: 'PacketRooms',
+        text: 'Shares named rooms across shards, encoding once and relaying only to shards with members.',
+        figure: null,
+        link: '/protocols/packets#named-rooms',
+      },
+      {
+        title: 'Gateways',
+        entry: 'Gateway',
+        text: 'Holds client sockets on edge shards and fans out topic publishes from the core.',
+        figure: null,
+        link: '/scaling/games#gateways',
+      },
+      {
         title: 'Worker threads',
         entry: 'WorkerGroup',
         text: 'Runs a server on several threads in one process, with shared memory between them.',
@@ -123,6 +137,20 @@ const GROUPS: readonly Group[] = [
         link: '/scaling/safety#rate-limits',
       },
       {
+        title: 'Overload shedding',
+        entry: 'EventLoopMonitor, OverloadHandler',
+        text: 'Watches event-loop lag and heap pressure, shedding non-exempt work and turning away new sockets under strain.',
+        figure: null,
+        link: '/scaling/safety#overload-shedding',
+      },
+      {
+        title: 'Connection pools',
+        entry: 'ChannelPool',
+        text: 'Keeps a bounded pool of reusable outbound sockets with acquire timeouts and idle eviction.',
+        figure: null,
+        link: '/guide/clients#connection-pools',
+      },
+      {
         title: 'Metrics',
         entry: 'MetricsHandler',
         text: 'Counts connections, bytes, messages and handler time, so you add shards when the numbers say so.',
@@ -132,9 +160,9 @@ const GROUPS: readonly Group[] = [
       {
         title: 'Broadcasts',
         entry: 'ChannelGroup',
-        text: 'Encodes a message once and sends the same bytes to every player.',
+        text: 'Encodes a message once for every receiver, with drop or close policies for slow readers.',
         figure: null,
-        link: '/scaling/performance#fan-out-once',
+        link: '/scaling/safety#slow-consumers',
       },
     ],
   },
@@ -192,7 +220,7 @@ const GROUPS: readonly Group[] = [
   padding: 0;
   border: 0;
   color: var(--nf-fg);
-  font-size: clamp(28px, 2.8vw, 38px);
+  font-size: clamp(30px, 3.2vw, 46px);
   font-weight: 500;
   line-height: 1.15;
   letter-spacing: -0.03em;
@@ -202,7 +230,7 @@ const GROUPS: readonly Group[] = [
   display: grid;
   grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr);
   gap: 48px;
-  margin-top: 56px;
+  margin-top: 64px;
   padding-top: 40px;
   border-top: 1px solid var(--nf-line-strong);
 }
@@ -256,6 +284,12 @@ const GROUPS: readonly Group[] = [
   transition:
     color 0.2s,
     transform 0.2s;
+}
+
+.tool:hover .name {
+  text-decoration: underline;
+  text-decoration-color: var(--nf-faint);
+  text-underline-offset: 4px;
 }
 
 .tool:hover .arrow {

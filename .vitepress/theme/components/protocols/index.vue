@@ -157,7 +157,7 @@ const active = ref<string>('tcp')
   padding: 0;
   border: 0;
   color: var(--nf-fg);
-  font-size: clamp(28px, 2.8vw, 38px);
+  font-size: clamp(30px, 3.2vw, 46px);
   font-weight: 500;
   line-height: 1.15;
   letter-spacing: -0.03em;
@@ -199,7 +199,7 @@ const active = ref<string>('tcp')
 }
 
 .row:hover {
-  background: var(--nf-sunken);
+  border-color: var(--nf-line);
 }
 
 .row.active {
@@ -324,7 +324,17 @@ const active = ref<string>('tcp')
   line-height: 1.75;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1439px) {
+  .code :deep(pre) {
+    padding: 24px;
+  }
+
+  .code :deep(pre code) {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 1279px) {
   .body {
     grid-template-columns: minmax(0, 1fr);
   }
