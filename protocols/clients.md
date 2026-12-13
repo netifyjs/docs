@@ -271,7 +271,7 @@ Start bots gradually, or you only measure logins. Check `ulimit -n` on both mach
 
 ## Browser client
 
-For browser apps, `@netifyjs/protocol` includes a zero-dependency browser build (`@netifyjs/protocol/browser` plus single-format entrypoints for Binary, JSON and MessagePack) with `ProtocolClient` for WebSocket framing, RPC, handshakes, reconnect and shard handoff. See [Browser client](/protocols/browser) for the full guide.
+For browser apps, importing from `@netifyjs/protocol` resolves automatically to the zero-dependency browser build with `ProtocolClient` for WebSocket framing, RPC, handshakes, reconnect and shard handoff. See [Browser client](/protocols/browser) for the full guide.
 
 ## Next
 

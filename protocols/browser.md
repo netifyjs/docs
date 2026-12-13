@@ -115,15 +115,12 @@ await new WebSocketBootstrap()
 ```
 
 ```ts twoslash [client.ts]
-import { Field, Packet } from '@netifyjs/protocol/browser/binary'
+import { Field, Packet } from '@netifyjs/protocol'
 class Join extends Packet.of({ room: Field.string({ min: 1, max: 32 }) }) {}
 class Joined extends Packet.of({ players: Field.uint16() }) {}
 class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 // ---cut---
-import {
-  BrowserBinaryProtocol,
-  ProtocolClient,
-} from '@netifyjs/protocol/browser/binary'
+import { BrowserBinaryProtocol, ProtocolClient } from '@netifyjs/protocol'
 
 const protocol = BrowserBinaryProtocol.of({ length: 2, opcode: 1 })
   .add<Join>(1, Join, 'client')
@@ -148,18 +145,18 @@ client.send(Chat.of({ text: 'hello' }))
 
 :::
 
-## Entrypoints and formats
+## Formats and bundle size
 
-Pick the single-format entrypoint that matches your server so your bundler omits the other wire codecs and schema describer.
+Importing `BrowserBinaryProtocol`, `BrowserJsonProtocol` or `BrowserMessagePackProtocol` from `@netifyjs/protocol` tree-shakes out the other wire codecs and the schema describer automatically.
 
-| Import path                          | Protocol class               | Server match                      | Gzipped size |
-| ------------------------------------ | ---------------------------- | --------------------------------- | ------------ |
-| `@netifyjs/protocol/browser/binary`  | `BrowserBinaryProtocol`      | `BinaryProtocol.websocket()`      | ~20 KB       |
-| `@netifyjs/protocol/browser/json`    | `BrowserJsonProtocol`        | `JsonProtocol.websocket()`        | ~21 KB       |
-| `@netifyjs/protocol/browser/msgpack` | `BrowserMessagePackProtocol` | `MessagePackProtocol.websocket()` | ~23 KB       |
-| `@netifyjs/protocol/browser`         | `BrowserProtocol` (all 3)    | Any of the three                  | ~29 KB       |
+| Protocol class               | Server match                      | Gzipped size |
+| ---------------------------- | --------------------------------- | ------------ |
+| `BrowserBinaryProtocol`      | `BinaryProtocol.websocket()`      | ~20 KB       |
+| `BrowserJsonProtocol`        | `JsonProtocol.websocket()`        | ~21 KB       |
+| `BrowserMessagePackProtocol` | `MessagePackProtocol.websocket()` | ~23 KB       |
+| `BrowserProtocol` (all 3)    | Any of the three                  | ~29 KB       |
 
-Every browser entrypoint exports `Field`, `Packet`, `Schema`, `Rules`, `ProtocolClient`, `DecoderError`, `EncoderError`, and the built-in handshake, RPC and handoff packets.
+If your bundler doesn't follow the `"browser"` export condition or doesn't tree-shake, explicit subpaths are also available: `@netifyjs/protocol/browser`, `@netifyjs/protocol/browser/binary`, `@netifyjs/protocol/browser/json` and `@netifyjs/protocol/browser/msgpack`.
 
 All browser codecs fall back cleanly when `eval` and `new Function` are disabled, so they run under strict Content Security Policies (`script-src 'self'`).
 
@@ -173,7 +170,7 @@ import {
   Field,
   Packet,
   ProtocolClient,
-} from '@netifyjs/protocol/browser/json'
+} from '@netifyjs/protocol'
 
 /**
  * Chat line packet
@@ -231,7 +228,7 @@ import {
   Field,
   Packet,
   ProtocolClient,
-} from '@netifyjs/protocol/browser/binary'
+} from '@netifyjs/protocol'
 
 class Ping extends Packet.of({ sentAt: Field.uint32() }) {}
 class Pong extends Packet.of({ sentAt: Field.uint32() }) {}
@@ -269,7 +266,7 @@ import {
   Field,
   Packet,
   ProtocolClient,
-} from '@netifyjs/protocol/browser/binary'
+} from '@netifyjs/protocol'
 
 class Move extends Packet.of({ x: Field.int32(), y: Field.int32() }) {}
 
@@ -297,10 +294,7 @@ When the server answers with `Refused`, `client.ready` rejects, `onError` receiv
 Reconnect is enabled by default using exponential backoff (`initialDelay: 250`, `maxDelay: 10000`, unlimited attempts). On each reconnect, `ProtocolClient` re-runs any configured handshake before firing `onOpen`.
 
 ```ts twoslash
-import {
-  BrowserJsonProtocol,
-  ProtocolClient,
-} from '@netifyjs/protocol/browser/json'
+import { BrowserJsonProtocol, ProtocolClient } from '@netifyjs/protocol'
 
 const protocol = BrowserJsonProtocol.of()
 
@@ -328,10 +322,7 @@ When a sharded server calls `session.move()`, a browser protocol with `.sharded(
 By default `ProtocolClient` restricts redirects to the same host and blocks `wss:` to `ws:` downgrades. Behind a reverse proxy that routes shards by path or subdomain, pass `resolveShardUrl(host, port)`.
 
 ```ts twoslash
-import {
-  BrowserBinaryProtocol,
-  ProtocolClient,
-} from '@netifyjs/protocol/browser/binary'
+import { BrowserBinaryProtocol, ProtocolClient } from '@netifyjs/protocol'
 
 const protocol = BrowserBinaryProtocol.of({ length: 2, opcode: 1 }).sharded()
 
@@ -353,11 +344,7 @@ const client = ProtocolClient.connect('wss://game.example.com/shard/7001', {
 If you manage your own `WebSocket` or run codecs inside a `WebWorker`, call `encode()` and `decode()` straight on the browser protocol.
 
 ```ts twoslash
-import {
-  BrowserBinaryProtocol,
-  Field,
-  Packet,
-} from '@netifyjs/protocol/browser/binary'
+import { BrowserBinaryProtocol, Field, Packet } from '@netifyjs/protocol'
 
 /**
  * Player coordinates
@@ -395,7 +382,7 @@ import {
   BrowserJsonProtocol,
   ProtocolClient,
   type BrowserSocketConstructor,
-} from '@netifyjs/protocol/browser/json'
+} from '@netifyjs/protocol'
 
 declare const MockSocket: BrowserSocketConstructor
 
