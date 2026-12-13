@@ -57,14 +57,14 @@ const GROUPS: readonly Group[] = [
     choices: [
       {
         title: 'Schemas',
-        entry: 'Packet.of, Field',
-        text: 'Typed fields with limits, unions, maps, UUIDs, bitmask flags and your own rules.',
+        entry: 'Packet.of, Field, DeltaCodec',
+        text: 'Typed fields with limits, unions, maps, UUIDs, bitmask flags, delta patches and your own rules.',
         link: '/protocols/packets',
       },
       {
         title: 'Formats',
-        entry: 'BinaryProtocol, JsonProtocol',
-        text: 'The same packets as binary, JSON, XML or MessagePack, on TCP or WebSocket.',
+        entry: 'BinaryProtocol, JsonProtocol, ProtocolClient',
+        text: 'The same packets as binary, JSON, XML or MessagePack on Bun, plus a browser WebSocket client.',
         link: '/protocols/formats',
       },
       {
@@ -99,8 +99,8 @@ const GROUPS: readonly Group[] = [
       },
       {
         title: 'Sessions',
-        entry: 'Session',
-        text: "One per connection, with the player's state and a send that batches.",
+        entry: 'Session, SessionResume',
+        text: "One per connection, with the player's state, batched sends and signed reconnect replay.",
         link: '/protocols/custom#sessions',
       },
       {
@@ -123,8 +123,8 @@ const GROUPS: readonly Group[] = [
       },
       {
         title: 'Shards',
-        entry: 'ShardMap, ShardLink, PacketRooms',
-        text: 'Move players between shards with a token, or share rooms across shards over one link.',
+        entry: 'ShardMap, ShardLink, PacketRooms, SessionRegistry',
+        text: 'Move players between shards, share rooms and route packets to online users over one link.',
         link: '/protocols/scaling#rooms-on-shards',
       },
       {

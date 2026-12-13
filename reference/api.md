@@ -338,19 +338,36 @@ See [Clustering](/scaling/clustering).
 
 See [Sharding](/scaling/sharding).
 
-| Export               | Kind  | What it is                                |
-| -------------------- | ----- | ----------------------------------------- |
-| `ShardMap`           | Class | Maps zones to shards and ports            |
-| `ShardMapOptions`    | Type  | Shard count and first port                |
-| `ShardLink`          | Class | Messages, requests, handoffs and recalls  |
-| `ShardLinkOptions`   | Type  | Id, peers, timeouts and message size      |
-| `ShardLinkStats`     | Type  | Counts from `link.stats`                  |
-| `ShardPeer`          | Type  | Where a shard listens, TCP or Unix socket |
-| `ShardListener`      | Type  | Gets a message from another shard         |
-| `ShardBytesListener` | Type  | Gets raw bytes from another shard         |
-| `ShardResponder`     | Type  | Answers a request from another shard      |
-| `Gateway`            | Class | Topics with subscribers on any shard      |
-| `GatewayStats`       | Type  | Counts from `gateway.stats`               |
+| Export               | Kind  | What it is                                             |
+| -------------------- | ----- | ------------------------------------------------------ |
+| `ShardMap`           | Class | Maps zones to shards and ports                         |
+| `ShardMapOptions`    | Type  | Shard count and first port                             |
+| `ShardLink`          | Class | Messages, requests, handoffs and recalls               |
+| `ShardLinkOptions`   | Type  | Id, peers, timeouts and message size                   |
+| `ShardLinkStats`     | Type  | Counts from `link.stats`                               |
+| `ShardPeer`          | Type  | Where a shard listens, TCP or Unix socket              |
+| `ShardListener`      | Type  | Gets a message from another shard                      |
+| `ShardBytesListener` | Type  | Gets raw bytes from another shard                      |
+| `ShardResponder`     | Type  | Answers a request from another shard                   |
+| `Gateway`            | Class | Topics with subscribers on any shard                   |
+| `GatewayStats`       | Type  | Counts from `gateway.stats`                            |
+| `ShardRouter`        | Class | Routes key-addressed requests, sends and scatter calls |
+| `ShardRouterOptions` | Type  | Link, slots or shards, retries and timeout settings    |
+| `ShardRouteOptions`  | Type  | Per-call timeout and retry overrides for `ask`         |
+| `ScatterOptions`     | Type  | Timeout and local inclusion toggle for `scatter`       |
+| `ScatterResult`      | Type  | Per-shard success or error outcome from `scatter`      |
+| `RouteHandler`       | Type  | Handler answering a key-routed `ask` request           |
+| `ScatterHandler`     | Type  | Handler answering one shard's part of a `scatter` call |
+
+### Health and probes
+
+See [Health and metrics server](/scaling/metrics#health-and-metrics-server).
+
+| Export               | Kind  | What it is                                                  |
+| -------------------- | ----- | ----------------------------------------------------------- |
+| `ProbeServer`        | Class | Internal HTTP server for `/livez`, `/readyz` and `/metrics` |
+| `ProbeServerOptions` | Type  | Bind address, watched components, checks and route paths    |
+| `ProbeCheck`         | Type  | Sync or async readiness predicate returning `boolean`       |
 
 ### Logging
 
@@ -946,42 +963,80 @@ Bounded pool of reusable outbound channels built on `Bootstrap`.
 | `drain`          | `(options?: { readonly timeout?: number }): Promise<void>`                       | Closes idle channels and waits for leases up to timeout     |
 | `close`          | `(): Promise<void>`                                                              | Rejects waiters and closes every pooled channel             |
 
+### ShardRouter
+
+Routes key-addressed RPC, fire-and-forget messages and scatter-gather calls across shards over `ShardLink` with `ShardSlots` or `ShardMap`.
+
+| Member           | Signature                                                                               | What it does                                                |
+| ---------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `ShardRouter.of` | `static (options: ShardRouterOptions): ShardRouter`                                     | Builds a router bound to a link and ownership table         |
+| `ownerOf`        | `(key: string \| number): number \| null`                                               | Shard currently owning `key`, or `null`                     |
+| `owns`           | `(key: string \| number): boolean`                                                      | True when this shard owns `key`                             |
+| `handle`         | `<T, R>(topic: string, handler: RouteHandler<T, R>): this`                              | Registers a handler for key-routed `ask` calls              |
+| `on`             | `<T>(topic: string, listener: (data: T, from: number, key: string) => void): this`      | Registers a listener for key-routed `send` messages         |
+| `handleScatter`  | `<T, R>(topic: string, handler: ScatterHandler<T, R>): this`                            | Registers a handler for cluster-wide `scatter` calls        |
+| `ask`            | `<R>(key: string \| number, topic: string, data: unknown, options?: ShardRouteOptions)` | Sends a request to the owning shard, retrying on slot moves |
+| `send`           | `(key: string \| number, topic: string, data: unknown): boolean`                        | Sends a fire-and-forget message to the owning shard         |
+| `scatter`        | `<R>(topic: string, data: unknown, options?: ScatterOptions)`                           | Fans out a request in parallel across shards                |
+| `close`          | `(): void`                                                                              | Detaches every handler and listener from the link           |
+
+### ProbeServer
+
+Internal HTTP server serving liveness, readiness and Prometheus metrics.
+
+| Member              | Signature                                                    | What it does                                         |
+| ------------------- | ------------------------------------------------------------ | ---------------------------------------------------- |
+| `ProbeServer.start` | `static (options: ProbeServerOptions): Promise<ProbeServer>` | Starts the HTTP probe server and resolves once bound |
+| `port`              | `get number`                                                 | Bound TCP port                                       |
+| `hostname`          | `get string`                                                 | Bound interface address                              |
+| `isOpen`            | `get boolean`                                                | True while still accepting probe connections         |
+| `close`             | `(): Promise<void>`                                          | Stops accepting and closes open probe connections    |
+
 ## Protocol (`@netifyjs/protocol`)
 
 Everything below imports from `@netifyjs/protocol`. See [Packets](/protocols/packets), [Formats](/protocols/formats) and [Guards](/protocols/guards).
 
-| Export / Member           | Signature                                                                            | What it does                                                                         |
-| ------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `Guards.for`              | `Guards.for<U>(): GuardScope<U>`                                                     | Returns `guard`, `limit` and `requires` decorators bound to one user type `U`        |
-| `Guards.guard`            | `Guards.guard<P, U>(check: GuardCheck<P, U>): GuardDecorator<P>`                     | One-off custom check decorator for a route method or handler class                   |
-| `Guards.limit`            | `Guards.limit<P, U>(count: number, per: LimitWindow, options?: LimitOptions<P, U>)`  | One-off rate limit decorator for a route method or handler class                     |
-| `Guards.requires`         | `Guards.requires(options: RequiresOptions): GuardDecorator<unknown>`                 | Turns away packets unless the handshake agreed on the given version and features     |
-| `GuardScope.guard`        | `guards.guard<P>(check: GuardCheck<P, U>): GuardDecorator<P>`                        | User-scoped custom check decorator for a route method or handler class               |
-| `GuardScope.limit`        | `guards.limit<P>(count: number, per: LimitWindow, options?: LimitOptions<P, U>)`     | User-scoped rate limit decorator for a route method or handler class                 |
-| `GuardScope.requires`     | `guards.requires(options: RequiresOptions): GuardDecorator<unknown>`                 | Version and feature guard decorator on a user-scoped `GuardScope`                    |
-| `RedisLimitStore`         | `new RedisLimitStore(options: RedisLimitStoreOptions)`                               | Atomic Redis GCRA `LimitStore` with local fallback on Redis errors                   |
-| `Invalid`                 | `event.reason`, `event.error`, `event.raw`, `event.count`                            | Event emitted to `@when(Invalid)` for invalid frames under `action: 'emit'`          |
-| `Packet.validate`         | `MyPacket.validate(values: unknown): string \| null`                                 | Returns the first validation failure for raw input, or `null`                        |
-| `Packet.tryOf`            | `MyPacket.tryOf(values: unknown): PacketAttempt<MyPacket>`                           | Validates raw input and returns `{ ok: true, packet }` or `{ ok: false, reason }`    |
-| `Field.quantized`         | `Field.quantized(options: QuantizedOptions): QuantizedField`                         | Packs a bounded float into an unsigned 1, 2 or 4 byte integer on binary wires        |
-| `Field.uuid`              | `Field.uuid(): UuidField`                                                            | 128 bit UUID stored as 16 raw bytes on binary and MessagePack wires                  |
-| `Field.flags`             | `Field.flags<T>(names: readonly T[]): FlagsField<T>`                                 | Packs 1 to 32 named booleans into a 1, 2 or 4 byte bitmask                           |
-| `Field.date`              | `Field.date(options?: DateOptions): DateField`                                       | UTC `Date` stored as 8 byte epoch ms on binary wires and ISO 8601 on text wires      |
-| `Field.set`               | `Field.set<T>(item: FieldType<T>, options?: SetOptions): SetField<T>`                | `ReadonlySet<T>` that rejects duplicate items on every format                        |
-| `Field.discriminated`     | `Field.discriminated<V>(tag: string, variants: V): DiscriminatedField<V>`            | Tagged union of packet classes with O(1) lookup on every format                      |
-| `FieldType.optional`      | `field.optional(): OptionalField<T>`                                                 | Wraps a field so it accepts `null` and may be omitted on text wires                  |
-| `FieldType.default`       | `field.default(value: T): FallbackField<T>`                                          | Wraps a field with a fallback value for omitted inputs                               |
-| `FieldType.transform`     | `field.transform<R>(options: TransformOptions<T, R>): FieldType<R>`                  | Converts wire values into another runtime representation                             |
-| `Session.attributes`      | `session.attributes: AttributeMap`                                                   | Lazy per-session `AttributeMap` shared across handlers and guards                    |
-| `Session.has`             | `session.has(feature: string): boolean`                                              | Checks whether both ends agreed on `feature` during the handshake                    |
-| `Session.sendMany`        | `session.sendMany(packets: readonly object[]): void`                                 | Encodes and sends an ordered batch of packets, flushing streams once at the end      |
-| `Session.ask`             | `session.ask<R>(packet: object, options?: AskOptions): Promise<R>`                   | Sends a request packet and resolves with the peer's correlated reply                 |
-| `PacketGroup.sendWhere`   | `group.sendWhere(packet: object, predicate: (session: Session<U>) => boolean): void` | Encodes a packet once and sends it to members matching `predicate`                   |
-| `PacketGroup.sendEncoded` | `group.sendEncoded(bytes: Uint8Array, except?: Session<U> \| null): number`          | Sends pre-encoded wire bytes straight to group members                               |
-| `PacketRooms`             | `PacketRooms.of<U>(options?: PacketRoomsOptions): PacketRooms<U>`                    | Named rooms with capacity caps, slow-consumer policies and optional `ShardLink` sync |
-| `PacketDispatcher.use`    | `dispatcher.use(middleware: PacketMiddleware<U>): this`                              | Runs middleware around every matched packet route                                    |
-| `Protocol.rpc`            | `protocol.rpc(options?: RpcOptions): this`                                           | Enables correlated request and reply RPC on every connection                         |
-| `Protocol.describe`       | `protocol.describe(): ProtocolDescription`                                           | Structured introspection summary of the protocol and its registered packets          |
-| `Schema.describe`         | `schema.describe(): SchemaDescription`                                               | Structured description of every field in a schema                                    |
-| `Schema.toJsonSchema`     | `schema.toJsonSchema(): JsonSchemaObject`                                            | Standard JSON Schema representation of a schema                                      |
-| `ProtocolTest`            | `ProtocolTest.open<U>(options: ProtocolTestOptions<U>): ProtocolTest<U>`             | In-memory test harness for a protocol and dispatcher over stream or WebSocket        |
+| Export / Member              | Signature                                                                             | What it does                                                                                |
+| ---------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `Guards.for`                 | `Guards.for<U>(): GuardScope<U>`                                                      | Returns `guard`, `limit` and `requires` decorators bound to one user type `U`               |
+| `Guards.guard`               | `Guards.guard<P, U>(check: GuardCheck<P, U>): GuardDecorator<P>`                      | One-off custom check decorator for a route method or handler class                          |
+| `Guards.limit`               | `Guards.limit<P, U>(count: number, per: LimitWindow, options?: LimitOptions<P, U>)`   | One-off rate limit decorator for a route method or handler class                            |
+| `Guards.requires`            | `Guards.requires(options: RequiresOptions): GuardDecorator<unknown>`                  | Turns away packets unless the handshake agreed on the given version and features            |
+| `GuardScope.guard`           | `guards.guard<P>(check: GuardCheck<P, U>): GuardDecorator<P>`                         | User-scoped custom check decorator for a route method or handler class                      |
+| `GuardScope.limit`           | `guards.limit<P>(count: number, per: LimitWindow, options?: LimitOptions<P, U>)`      | User-scoped rate limit decorator for a route method or handler class                        |
+| `GuardScope.requires`        | `guards.requires(options: RequiresOptions): GuardDecorator<unknown>`                  | Version and feature guard decorator on a user-scoped `GuardScope`                           |
+| `RedisLimitStore`            | `new RedisLimitStore(options: RedisLimitStoreOptions)`                                | Atomic Redis GCRA `LimitStore` with local fallback on Redis errors                          |
+| `Invalid`                    | `event.reason`, `event.error`, `event.raw`, `event.count`                             | Event emitted to `@when(Invalid)` for invalid frames under `action: 'emit'`                 |
+| `Packet.validate`            | `MyPacket.validate(values: unknown): string \| null`                                  | Returns the first validation failure for raw input, or `null`                               |
+| `Packet.tryOf`               | `MyPacket.tryOf(values: unknown): PacketAttempt<MyPacket>`                            | Validates raw input and returns `{ ok: true, packet }` or `{ ok: false, reason }`           |
+| `Field.quantized`            | `Field.quantized(options: QuantizedOptions): QuantizedField`                          | Packs a bounded float into an unsigned 1, 2 or 4 byte integer on binary wires               |
+| `Field.uuid`                 | `Field.uuid(): UuidField`                                                             | 128 bit UUID stored as 16 raw bytes on binary and MessagePack wires                         |
+| `Field.flags`                | `Field.flags<T>(names: readonly T[]): FlagsField<T>`                                  | Packs 1 to 32 named booleans into a 1, 2 or 4 byte bitmask                                  |
+| `Field.date`                 | `Field.date(options?: DateOptions): DateField`                                        | UTC `Date` stored as 8 byte epoch ms on binary wires and ISO 8601 on text wires             |
+| `Field.set`                  | `Field.set<T>(item: FieldType<T>, options?: SetOptions): SetField<T>`                 | `ReadonlySet<T>` that rejects duplicate items on every format                               |
+| `Field.discriminated`        | `Field.discriminated<V>(tag: string, variants: V): DiscriminatedField<V>`             | Tagged union of packet classes with O(1) lookup on every format                             |
+| `FieldType.optional`         | `field.optional(): OptionalField<T>`                                                  | Wraps a field so it accepts `null` and may be omitted on text wires                         |
+| `FieldType.default`          | `field.default(value: T): FallbackField<T>`                                           | Wraps a field with a fallback value for omitted inputs                                      |
+| `FieldType.transform`        | `field.transform<R>(options: TransformOptions<T, R>): FieldType<R>`                   | Converts wire values into another runtime representation                                    |
+| `Session.attributes`         | `session.attributes: AttributeMap`                                                    | Lazy per-session `AttributeMap` shared across handlers and guards                           |
+| `Session.has`                | `session.has(feature: string): boolean`                                               | Checks whether both ends agreed on `feature` during the handshake                           |
+| `Session.sendMany`           | `session.sendMany(packets: readonly object[]): void`                                  | Encodes and sends an ordered batch of packets, flushing streams once at the end             |
+| `Session.ask`                | `session.ask<R>(packet: object, options?: AskOptions): Promise<R>`                    | Sends a request packet and resolves with the peer's correlated reply                        |
+| `PacketGroup.sendWhere`      | `group.sendWhere(packet: object, predicate: (session: Session<U>) => boolean): void`  | Encodes a packet once and sends it to members matching `predicate`                          |
+| `PacketGroup.sendEncoded`    | `group.sendEncoded(bytes: Uint8Array, except?: Session<U> \| null): number`           | Sends pre-encoded wire bytes straight to group members                                      |
+| `PacketRooms`                | `PacketRooms.of<U>(options?: PacketRoomsOptions): PacketRooms<U>`                     | Named rooms with capacity caps, slow-consumer policies and optional `ShardLink` sync        |
+| `PacketDispatcher.use`       | `dispatcher.use(middleware: PacketMiddleware<U>): this`                               | Runs middleware around every matched packet route                                           |
+| `Protocol.rpc`               | `protocol.rpc(options?: RpcOptions): this`                                            | Enables correlated request and reply RPC on every connection                                |
+| `Protocol.describe`          | `protocol.describe(): ProtocolDescription`                                            | Structured introspection summary of the protocol and its registered packets                 |
+| `Schema.describe`            | `schema.describe(): SchemaDescription`                                                | Structured description of every field in a schema                                           |
+| `Schema.toJsonSchema`        | `schema.toJsonSchema(): JsonSchemaObject`                                             | Standard JSON Schema representation of a schema                                             |
+| `ProtocolTest`               | `ProtocolTest.open<U>(options: ProtocolTestOptions<U>): ProtocolTest<U>`              | In-memory test harness for a protocol and dispatcher over stream or WebSocket               |
+| `DeltaCodec`                 | `DeltaCodec.of<P>(type: SchemaType<P>): DeltaCodec<P>`                                | Dirty-field bitmask encoder and decoder (`encodeFull`, `encodeDiff`, `decodeFull`, `apply`) |
+| `DeltaTracker`               | `DeltaTracker.of<P>(type: SchemaType<P>, initial: P): DeltaTracker<P>`                | Tracks state across ticks (`patch`, `update`, `snapshot`, `flush`)                          |
+| `SessionResume`              | `SessionResume.of<U>(options: SessionResumeOptions<U>): SessionResume<U>`             | HMAC-SHA256 reconnection tokens and bounded outbound replay rings                           |
+| `SessionRegistry`            | `SessionRegistry.of<U>(options?: SessionRegistryOptions<U>): SessionRegistry<U>`      | Cluster-wide online presence, cross-shard `sendTo`, `kick` and duplicate eviction           |
+| `BrowserProtocol`            | `BrowserProtocol.binary(o)`, `BrowserProtocol.json(o)`, `BrowserProtocol.msgpack(o)`  | Static builders for zero-dependency browser WebSocket protocols                             |
+| `BrowserJsonProtocol`        | `BrowserJsonProtocol.of(options?: BrowserJsonOptions): BrowserJsonProtocol`           | Browser JSON wire protocol matching `JsonProtocol.websocket()`                              |
+| `BrowserBinaryProtocol`      | `BrowserBinaryProtocol.of(options: BrowserBinaryOptions): BrowserBinaryProtocol`      | Browser binary wire protocol matching `BinaryProtocol.websocket()`                          |
+| `BrowserMessagePackProtocol` | `BrowserMessagePackProtocol.of(options?: BrowserMessagePackOptions)`                  | Browser MessagePack wire protocol matching `MessagePackProtocol.websocket()`                |
+| `ProtocolClient`             | `ProtocolClient.connect(url: string, options: ProtocolClientOptions): ProtocolClient` | Zero-dependency browser WebSocket client with handshake, RPC, handoff and reconnect         |

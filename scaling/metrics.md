@@ -83,6 +83,67 @@ Bun.serve({
 
 `prefix` defaults to `'netify'`. See [`PrometheusOptions`](/reference/options#prometheusoptions).
 
+## Health and metrics server
+
+`ProbeServer` runs an internal HTTP server serving liveness, readiness and Prometheus metrics on one port. It binds `127.0.0.1` by default and accepts `GET` and `HEAD` requests.
+
+```ts twoslash
+import {
+  Bootstrap,
+  ChannelPool,
+  EventLoopMonitor,
+  MetricsHandler,
+  ProbeServer,
+  ServerBootstrap,
+  Shutdown,
+  type Channel,
+} from '@netifyjs/netify'
+
+const metrics = new MetricsHandler({ timing: true })
+const monitor = EventLoopMonitor.start({ maxLagMs: 50 })
+const databasePool = ChannelPool.of({
+  bootstrap: new Bootstrap(),
+  address: { hostname: '127.0.0.1', port: 5432 },
+  max: 16,
+})
+
+const server = await new ServerBootstrap()
+  .childHandler((channel: Channel): void => {
+    channel.pipeline.addFirst<MetricsHandler>('metrics', metrics)
+  })
+  .bind({ port: 7000 })
+
+const probes = await ProbeServer.start({
+  hostname: '0.0.0.0',
+  port: 9090,
+  servers: [server],
+  monitors: [monitor],
+  pools: [databasePool],
+  metrics,
+  prometheus: { prefix: 'game', labels: { region: 'eu' } },
+  checks: {
+    database: async (): Promise<boolean> => databasePool.stats.total > 0,
+  },
+  checkTimeout: 1500,
+})
+
+Shutdown.watch([server, databasePool, probes], { timeout: 8000 })
+```
+
+| Route      | Default path | What it serves                                                                                                                   |
+| ---------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Liveness   | `/livez`     | Always returns `200` with `{"status":"ok"}` while the event loop responds                                                        |
+| Readiness  | `/readyz`    | Evaluates `servers`, `monitors`, `links` and custom `checks` in parallel, returning `200` if all pass or `503` otherwise         |
+| Prometheus | `/metrics`   | Combines `metrics`, event-loop lag and overload gauges from `monitors` and `total`/`idle`/`leased`/`waiting` gauges from `pools` |
+
+- `servers` checks that every `ServerChannel` is open and not draining. Once `drain` starts during shutdown, `/readyz` flips to `503` straight away so load balancers stop sending new connections.
+- `monitors` checks that no `EventLoopMonitor` is overloaded.
+- `links` checks that every `ShardLink` is open.
+- `checks` runs sync or async predicates bounded by `checkTimeout` (`2000` ms by default). A check that throws or exceeds its timeout reports `false`.
+- `/metrics` returns `404` if none of `metrics`, `monitors` or `pools` are passed.
+
+`ProbeServer` exposes `close()`, so pass it to `Shutdown.watch` alongside your server and pools.
+
 ## In a cluster
 
 Every worker keeps its own counters. Send each worker's snapshot somewhere on a timer, like shard 0 over [`ShardLink`](/scaling/sharding) or your monitoring system.

@@ -209,6 +209,86 @@ Without a `ReconnectingClient`, listen for `Move` with `@when`. It has the `host
 
 A [protocol of your own](/protocols/custom) overrides `reserveMoves()` to add `Move` and `Arrive` under keys it picks. Otherwise `sharded` throws `Protocol has no moves`.
 
+## Session registry
+
+`SessionRegistry` tracks online users by string id across a single process or across shards over a `ShardLink`. Sessions unregister automatically when they close.
+
+```ts twoslash
+import { ShardLink } from '@netifyjs/netify'
+import {
+  Field,
+  JsonProtocol,
+  Packet,
+  SessionRegistry,
+  type Session,
+} from '@netifyjs/protocol'
+
+type Player = { readonly name: string }
+
+/**
+ * A direct whisper to one player
+ * @class
+ */
+class Whisper extends Packet.of({
+  from: Field.string({ max: 16 }),
+  text: Field.string({ max: 200 }),
+}) {}
+
+/**
+ * Tells a displaced client why it was disconnected
+ * @class
+ */
+class Kicked extends Packet.of({
+  reason: Field.string({ max: 64 }),
+}) {}
+
+const link = await ShardLink.open()
+const protocol = JsonProtocol.of()
+  .add<Whisper>('whisper', Whisper)
+  .add<Kicked>('kicked', Kicked)
+
+const registry = SessionRegistry.of<Player>({
+  protocol,
+  link,
+  evictDuplicates: true,
+  onEvict: (session: Session<Player>, id: string, reason?: string): void => {
+    session.send(Kicked.of({ reason: reason ?? 'Signed in elsewhere' }))
+    console.log(`evicted ${id}`)
+  },
+})
+
+declare const session: Session<Player>
+registry.register('player-42', session)
+
+if (registry.isOnline('player-42')) {
+  const shard = registry.ownerOf('player-42')
+  console.log(`shard ${String(shard)}, ${String(registry.totalOnline)} online`)
+  registry.sendTo(
+    'player-42',
+    Whisper.of({ from: 'ada', text: 'ready for raid?' }),
+  )
+}
+
+registry.kick('player-42', 'Maintenance')
+await registry.close()
+```
+
+| Option            | Default              | What it sets                                                         |
+| ----------------- | -------------------- | -------------------------------------------------------------------- |
+| `protocol`        | None                 | Protocol encoding cross-shard `sendTo` packets, required with `link` |
+| `link`            | None                 | `ShardLink` syncing presence, evictions, kicks and direct sends      |
+| `topicPrefix`     | `'netify:registry:'` | Link topic prefix isolating multiple registries                      |
+| `evictDuplicates` | `true`               | Evicts an existing session with the same id on a new login           |
+| `onEvict`         | None                 | Runs right before closing an evicted or kicked session               |
+| `maxSessions`     | `0` (unlimited)      | Most local sessions tracked at once                                  |
+| `maxIdLength`     | `256`                | Maximum user id length in UTF-16 code units, `0` for unlimited       |
+
+- Presence: `register` and `unregister` manage local sessions. `get` returns a local session and `idOf` looks up its user id. `isOnline`, `ownerOf` and `totalOnline` cover the whole cluster.
+- Cross-shard sends: `sendTo` sends straight to a local session. For a user on another shard, it encodes the packet once and forwards the raw wire bytes over `ShardLink`, so the receiving shard writes them without re-encoding.
+- Kicks and duplicate logins: `kick(id, reason)` disconnects a user locally or relays the kick to their owning shard. When `evictDuplicates` is `true`, concurrent logins for the same id resolve deterministically via a logical clock and shard id tie-breaker. `onEvict` runs right before the displaced session closes, so you can send a final notice first.
+
+Call `await registry.close()` on shutdown, or pass `registry` to `Shutdown.watch`.
+
 ## Next
 
 - [Sharding](/scaling/sharding): messages, requests and crashes between shards

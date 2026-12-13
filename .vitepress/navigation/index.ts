@@ -95,6 +95,7 @@ export const SIDEBAR: DefaultTheme.Sidebar = [
       { text: 'Guards', link: '/protocols/guards' },
       { text: 'Your own protocol', link: '/protocols/custom' },
       { text: 'Clients', link: '/protocols/clients' },
+      { text: 'Browser', link: '/protocols/browser' },
       { text: 'Across cores', link: '/protocols/scaling' },
     ],
   },

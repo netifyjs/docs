@@ -41,8 +41,14 @@ export class SourceLocator {
    * @returns The netify.js folder
    */
   public static async locate(): Promise<string> {
-    const local = process.env['NETIFY_DIR'] ?? join(DOCS, '../../netify.js')
-    if (await exists(join(local, 'src/index.ts'))) return local
+    const candidates =
+      process.env['NETIFY_DIR'] !== undefined
+        ? [process.env['NETIFY_DIR']]
+        : [join(DOCS, '../netify'), join(DOCS, '../../netify.js')]
+
+    for (const local of candidates) {
+      if (await exists(join(local, 'src/index.ts'))) return local
+    }
 
     await rm(CLONE, { recursive: true, force: true })
     await Bun.$`git clone --quiet --depth 1 ${REPOSITORY} ${CLONE}`.quiet()

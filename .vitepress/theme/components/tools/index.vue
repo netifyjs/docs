@@ -69,8 +69,8 @@ const GROUPS: readonly Group[] = [
       },
       {
         title: 'Sharding',
-        entry: 'ShardLink',
-        text: 'Gives each process its own zones and port, links them directly, and moves players between them.',
+        entry: 'ShardLink, ShardRouter',
+        text: 'Gives each process its own zones and port, routes requests by key, and moves players between them.',
         figure: '3M messages a second between two shards',
         link: '/scaling/sharding',
       },
@@ -152,8 +152,8 @@ const GROUPS: readonly Group[] = [
       },
       {
         title: 'Metrics',
-        entry: 'MetricsHandler',
-        text: 'Counts connections, bytes, messages and handler time, so you add shards when the numbers say so.',
+        entry: 'MetricsHandler, ProbeServer',
+        text: 'Counts connections, bytes, messages and handler time, with /livez, /readyz and /metrics endpoints.',
         figure: null,
         link: '/scaling/metrics',
       },

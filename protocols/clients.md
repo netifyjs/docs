@@ -269,7 +269,12 @@ Run the bots on a different machine. On the same one they compete with the serve
 
 Start bots gradually, or you only measure logins. Check `ulimit -n` on both machines. For UDP, raise the server's receive buffer or drops show up as latency.
 
+## Browser client
+
+For browser apps, `@netifyjs/protocol` includes a zero-dependency browser build (`@netifyjs/protocol/browser` plus single-format entrypoints for Binary, JSON and MessagePack) with `ProtocolClient` for WebSocket framing, RPC, handshakes, reconnect and shard handoff. See [Browser client](/protocols/browser) for the full guide.
+
 ## Next
 
+- [Browser client](/protocols/browser): share your packet classes with the browser over WebSocket
 - [Your own protocol](/protocols/custom): the server these clients talk to
 - [Across cores](/protocols/scaling), once one core isn't enough

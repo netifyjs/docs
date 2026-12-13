@@ -554,6 +554,119 @@ console.log(reply.points)
 
 If a handler throws, returns nothing or is blocked by a guard, the caller's promise rejects with the error message. Pending calls reject if the session closes.
 
+## Delta state sync
+
+`DeltaCodec` encodes only the fields that changed between two states, prefixed with a dirty-field bitmask. It works on any binary-compatible packet class with 1 to 32 fields, using a 1 byte mask up to 8 fields, 2 bytes up to 16 and 4 bytes up to 32.
+
+`DeltaTracker` holds a state object across ticks, tracking the last flushed baseline. Call `patch` or `update` as state changes, `snapshot` for newly joined players and `flush` once a tick to get the sparse patch and advance the baseline (or `null` when nothing changed).
+
+```ts twoslash
+import { DeltaCodec, DeltaTracker, Field, Packet } from '@netifyjs/protocol'
+
+/**
+ * One player's replicated state
+ * @class
+ */
+class PlayerState extends Packet.of({
+  x: Field.float32(),
+  y: Field.float32(),
+  health: Field.uint16({ max: 1000 }),
+  grounded: Field.boolean(),
+}) {}
+
+const initial = PlayerState.of({ x: 0, y: 0, health: 100, grounded: true })
+const codec = DeltaCodec.of<PlayerState>(PlayerState)
+const tracker = DeltaTracker.of<PlayerState>(PlayerState, initial)
+
+const snapshot = tracker.snapshot()
+let clientState = codec.decodeFull(snapshot)
+
+tracker.patch({ x: 12.5, health: 95 })
+const patch = tracker.flush()
+if (patch !== null) {
+  clientState = codec.apply(clientState, patch)
+}
+
+const direct = codec.encodeDiff(
+  initial,
+  PlayerState.of({ x: 12.5, y: 0, health: 95, grounded: true }),
+)
+console.log(clientState.x, direct?.length ?? 0)
+```
+
+`encodeFull` writes a full snapshot and `encodeDiff` writes only changed fields, returning `null` if both states match. `apply` accepts either a full snapshot or a sparse delta patch and validates the reconstructed packet against its schema.
+
+## Session resume and replay
+
+`SessionResume` issues HMAC-SHA256 signed `id.nonce.sig` reconnection tokens and buffers unacknowledged outbound frames in a bounded replay ring per session.
+
+```ts twoslash
+import {
+  Field,
+  JsonProtocol,
+  Packet,
+  SessionResume,
+  type Session,
+} from '@netifyjs/protocol'
+
+type Player = { readonly name: string }
+
+/**
+ * An event pushed to the client
+ * @class
+ */
+class Notice extends Packet.of({
+  seq: Field.uint32(),
+  text: Field.string({ max: 120 }),
+}) {}
+
+const protocol = JsonProtocol.of().add<Notice>('notice', Notice)
+
+const resumes = SessionResume.of<Player>({
+  secret: Bun.env['RESUME_SECRET'] ?? 'replace-with-at-least-16-bytes',
+  ttlMs: 30_000,
+  maxBufferPackets: 64,
+  maxBufferBytes: 65_536,
+  onExpire: (user: Player | null, sessionId: string): void => {
+    console.log(`expired ${user?.name ?? sessionId}`)
+  },
+})
+
+declare const session: Session<Player>
+const token = resumes.issue(session)
+
+const packet = Notice.of({ seq: 1, text: 'Match found' })
+const bytes = protocol.encode(packet)
+if (bytes !== null) {
+  const seq = resumes.record(session, bytes)
+  session.send(packet)
+  resumes.ack(session, seq)
+}
+
+resumes.detach(session)
+
+declare const replacement: Session<Player>
+const result = resumes.resume(token, replacement, 0)
+if (result.ok) {
+  console.log(result.token, result.user?.name, result.replayed)
+}
+
+resumes.close()
+```
+
+| Option             | Default  | What it sets                                             |
+| ------------------ | -------- | -------------------------------------------------------- |
+| `secret`           | Required | HMAC-SHA256 signing key, at least 16 bytes               |
+| `ttlMs`            | `30000`  | Milliseconds a detached session remains resumable        |
+| `maxBufferPackets` | `64`     | Most unacknowledged outbound frames kept per session     |
+| `maxBufferBytes`   | `65536`  | Most unacknowledged outbound bytes kept per session      |
+| `maxSessions`      | `10000`  | Cap on active and parked sessions, `0` for unlimited     |
+| `onExpire`         | None     | Called with `(user, sessionId)` when a parked one lapses |
+
+`issue` binds a live session and returns a signed token. `record` stores an encoded outbound frame in the replay ring and returns its monotonic sequence number, evicting the oldest buffered frames once either cap is reached. `ack` discards frames up to the client's confirmed sequence number.
+
+Closing a tracked session parks its `session.user` snapshot and replay ring automatically, or you can call `detach` explicitly. `resume` verifies the token in constant time, rotates the nonce so every token is single-use, restores `nextSession.user`, drops frames up to `lastAckSeq` and replays the rest onto the new session. Call `forget` on explicit logout and `close` on shutdown.
+
 ## Custom fields
 
 Give a custom field a check and the forms you need. `read` and `write` are for binary wires, `parse` and `serialize` for JSON, XML and MessagePack.

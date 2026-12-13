@@ -596,6 +596,7 @@ Open `http://localhost:3000` in two browser windows and log in with a different 
 
 ## Next
 
+- [Browser client](/protocols/browser) shows how to share typed `@netifyjs/protocol` packets, binary framing, RPC, reconnect and shard handoff with the browser.
 - [WebSocket](/transports/websocket) covers checking clients before they connect, Bun's topics for rooms, and the other server options.
 - [Game servers](/scaling/games) shows packed state, zones and running across several cores.
 - [Deploying](/production/deploying) walks through putting a server online.

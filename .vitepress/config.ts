@@ -324,7 +324,28 @@ export default defineConfig({
              */
             paths: {
               '@netifyjs/netify': [resolve(SOURCE.root, 'src/index.ts')],
+              '@netifyjs/netify/errors': [
+                resolve(SOURCE.root, 'src/codec/error/index.ts'),
+              ],
+              '@netifyjs/netify/quantizer': [
+                resolve(SOURCE.root, 'src/buffer/quantizer/index.ts'),
+              ],
               '@netifyjs/protocol': [resolve(SOURCE.protocol, 'src/index.ts')],
+              '@netifyjs/protocol/browser': [
+                resolve(SOURCE.protocol, 'src/browser/index.ts'),
+              ],
+              '@netifyjs/protocol/browser/binary': [
+                resolve(SOURCE.protocol, 'src/browser/binary/index.ts'),
+              ],
+              '@netifyjs/protocol/browser/json': [
+                resolve(SOURCE.protocol, 'src/browser/json/index.ts'),
+              ],
+              '@netifyjs/protocol/browser/msgpack': [
+                resolve(SOURCE.protocol, 'src/browser/msgpack/index.ts'),
+              ],
+              '@netifyjs/protocol/describe': [
+                resolve(SOURCE.protocol, 'src/describe/index.ts'),
+              ],
             },
           },
         },

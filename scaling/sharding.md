@@ -125,6 +125,75 @@ const found = await link.request<boolean>(3, 'online', 'ana')
 
 After 5 seconds a request fails with `Request timed out`. If the target isn't running, it fails with `Shard is down` straight away. Change the wait with `timeout` on the link.
 
+## Routing requests by key
+
+`ShardRouter` routes requests and messages by key over a `ShardLink`, paired with either dynamic [`ShardSlots`](/scaling/membership) or a static `ShardMap`. Callers pass a string or numeric key instead of resolving shard ids by hand.
+
+```ts twoslash
+import {
+  ShardLink,
+  ShardMap,
+  ShardRouter,
+  type ScatterResult,
+} from '@netifyjs/netify'
+
+const link = await ShardLink.open()
+const shards = new ShardMap({ count: 4, port: 7000 })
+const router = ShardRouter.of({ link, shards, timeout: 3000 })
+
+const scores = new Map<string, number>([['guild-7', 120]])
+
+router
+  .handle<{ readonly delta: number }, number>(
+    'score:add',
+    (data: { readonly delta: number }, from: number, key: string): number => {
+      const next = (scores.get(key) ?? 0) + data.delta
+      scores.set(key, next)
+      return next
+    },
+  )
+  .on<{ readonly text: string }>(
+    'guild:notice',
+    (data: { readonly text: string }, from: number, key: string): void => {
+      console.log(`${key} from shard ${String(from)}: ${data.text}`)
+    },
+  )
+  .handleScatter<null, number>('guilds:count', (): number => scores.size)
+
+const total = await router.ask<number>('guild-7', 'score:add', { delta: 10 })
+router.send('guild-7', 'guild:notice', { text: `score is ${String(total)}` })
+
+const counts: readonly ScatterResult<number>[] = await router.scatter<number>(
+  'guilds:count',
+  null,
+  { timeout: 2000 },
+)
+for (const entry of counts) {
+  if (entry.ok) {
+    console.log(`shard ${String(entry.shard)} holds ${String(entry.value)}`)
+  } else {
+    console.warn(`shard ${String(entry.shard)} failed: ${entry.error.message}`)
+  }
+}
+
+router.close()
+```
+
+| Option        | Default           | What it sets                                                   |
+| ------------- | ----------------- | -------------------------------------------------------------- |
+| `link`        | Required          | Inter-shard `ShardLink`                                        |
+| `slots`       | None              | Dynamic `ShardSlots` table, mutually exclusive with `shards`   |
+| `shards`      | None              | Static `ShardMap`, mutually exclusive with `slots`             |
+| `topicPrefix` | `'netify:route:'` | Prefix prepended to internal link topics                       |
+| `retries`     | `1`               | Retry attempts after a slot migration redirect                 |
+| `retryDelay`  | `25`              | Milliseconds waited before retrying without a replacement hint |
+| `timeout`     | Link default      | Default timeout in ms for `ask` and `scatter`                  |
+
+- `handle` and `ask`: if this shard owns `key`, `ask` invokes the local handler directly without touching the link. For a remote key, it sends the request to the owning shard. With `ShardSlots`, if the slot moved while the call was in flight, the contacted shard returns a redirect and `ask` retries automatically up to `retries` times.
+- `on` and `send`: fire-and-forget delivery to the shard owning `key`, invoking locally when owned here.
+- `handleScatter` and `scatter`: fans out a request in parallel across every shard in `link.members` (`includeSelf: true` by default). Each item in the returned array is `{ shard, ok: true, value }` or `{ shard, ok: false, error }`, so one failed shard never rejects the rest.
+- `close()`: detaches every handler and listener from `link`.
+
 ## Moving a player
 
 A player walking into another shard's zone moves in four steps:

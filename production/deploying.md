@@ -227,6 +227,8 @@ Expect mostly `Error was not handled` and, at debug level, `Connection was reset
 
 `MetricsHandler` counts connections, bytes, messages and handler time. Read a snapshot on a timer. See [Metrics](/scaling/metrics). Each cluster process keeps its own counters.
 
+For Kubernetes liveness and readiness probes alongside a `/metrics` route, run [`ProbeServer`](/scaling/metrics#health-and-metrics-server) on an internal port.
+
 ## Next
 
 - [Safety limits](/scaling/safety)
