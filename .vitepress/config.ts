@@ -11,6 +11,8 @@ import {
 } from 'vitepress'
 import llmstxt from 'vitepress-plugin-llms'
 
+import { FenceLabel } from './markdown/fence/index.ts'
+import { ReadingMeta } from './markdown/meta/index.ts'
 import { NAV, SIDEBAR } from './navigation/index.ts'
 import { HiddenSetup } from './scripts/llms/index.ts'
 import { THEME_DARK, THEME_LIGHT } from './shiki/index.ts'
@@ -45,9 +47,9 @@ const STRUCTURED = JSON.stringify({
       name: 'NetifyJS',
       alternateName: ['netifyjs', 'Netify', 'netify.js', '@netifyjs/netify'],
       description:
-        'A Netty-inspired networking framework for Bun, for TCP, UDP, reliable UDP and WebSocket servers, with the parts to write your own game protocol.',
+        'A Netty-inspired networking framework for Bun and Node.js, for TCP, UDP, reliable UDP and WebSocket servers, with the parts to write your own game protocol.',
       keywords:
-        'Bun, TypeScript, Netty, networking, game server, multiplayer, TCP, UDP, WebSocket, Socket.IO alternative, game protocol',
+        'Bun, Node.js, TypeScript, Netty, networking, game server, multiplayer, TCP, UDP, WebSocket, Socket.IO alternative, game protocol',
       url: SITE,
       codeRepository: 'https://github.com/netifyjs/netify',
       sameAs: [
@@ -55,7 +57,7 @@ const STRUCTURED = JSON.stringify({
         'https://www.npmjs.com/package/@netifyjs/netify',
       ],
       programmingLanguage: 'TypeScript',
-      runtimePlatform: 'Bun',
+      runtimePlatform: ['Bun', 'Node.js'],
       license: 'https://opensource.org/licenses/MIT',
     },
     {
@@ -70,7 +72,7 @@ const STRUCTURED = JSON.stringify({
       url: `${SITE}/protocols/introduction`,
       isPartOf: { '@id': `${SITE}/#software` },
       programmingLanguage: 'TypeScript',
-      runtimePlatform: 'Bun',
+      runtimePlatform: ['Bun', 'Node.js'],
       license: 'https://opensource.org/licenses/MIT',
     },
   ],
@@ -98,7 +100,7 @@ const headOf = (page: PageData): HeadConfig[] => {
   const url = urlOf(page)
   const title =
     page.relativePath === 'index.md'
-      ? 'NetifyJS | Netty-inspired networking for Bun'
+      ? 'NetifyJS | Netty-inspired networking for Bun and Node.js'
       : `${page.title} | NetifyJS`
   const description = page.description
 
@@ -132,7 +134,7 @@ export default defineConfig({
    * The site description
    */
   description:
-    'A Netty-inspired networking framework for Bun, for TCP, UDP, reliable UDP and WebSocket servers, with the parts to write your own game protocol.',
+    'A Netty-inspired networking framework for Bun and Node.js, for TCP, UDP, reliable UDP and WebSocket servers, with the parts to write your own game protocol.',
   /**
    * Extra head tags
    */
@@ -149,7 +151,7 @@ export default defineConfig({
       'meta',
       {
         property: 'og:image:alt',
-        content: 'Netify, networking for game servers on Bun',
+        content: 'Netify, networking for game servers on Bun and Node.js',
       },
     ],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
@@ -196,12 +198,12 @@ export default defineConfig({
          * Line under the heading
          */
         description:
-          'A Netty-inspired networking framework for Bun. TCP, UDP, reliable UDP and WebSocket servers with one handler model, built for game servers and their own wire protocols.',
+          'A Netty-inspired networking framework for Bun and Node.js. TCP, UDP, reliable UDP and WebSocket servers with one handler model, built for game servers and their own wire protocols.',
         /**
          * Short pitch before the page list
          */
         details:
-          "Install it with `bun add @netifyjs/netify`. It ports Netty's channels, pipelines, handlers and codecs to TypeScript on Bun, and adds clustering, sharding with player handoff, and gateways for multiplayer games. `@netifyjs/protocol` is a second package for writing your own game protocol, with packets, codecs and decorator routing.",
+          "Install it with `bun add @netifyjs/netify` or `npm install @netifyjs/netify`. It ports Netty's channels, pipelines, handlers and codecs to TypeScript on Bun and Node.js, and adds clustering, sharding with player handoff, and gateways for multiplayer games. `@netifyjs/protocol` is a second package for writing your own game protocol, with packets, codecs and decorator routing.",
         /**
          * The landing page is all components
          */
@@ -257,7 +259,7 @@ export default defineConfig({
      */
     theme: { light: THEME_LIGHT, dark: THEME_DARK },
     /**
-     * Puts each table in a box that scrolls sideways
+     * Boxes tables, labels code blocks and adds the reading time
      * @param markdown the Markdown renderer
      */
     config: (markdown: MarkdownRenderer): void => {
@@ -265,6 +267,8 @@ export default defineConfig({
         '<div class="table">\n<table>\n'
       markdown.renderer.rules['table_close'] = (): string =>
         '</table>\n</div>\n'
+      FenceLabel.install(markdown)
+      ReadingMeta.install(markdown)
     },
     /**
      * Type checks code blocks against the real source
@@ -386,6 +390,19 @@ export default defineConfig({
        * The link text
        */
       text: 'Edit this page on GitHub',
+    },
+    /**
+     * Labels on the previous and next links
+     */
+    docFooter: {
+      /**
+       * Back a page
+       */
+      prev: '← Previous',
+      /**
+       * Forward a page
+       */
+      next: 'Next →',
     },
     /**
      * The search box

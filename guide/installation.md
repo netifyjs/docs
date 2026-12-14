@@ -1,20 +1,29 @@
 ---
 title: Installation
-description: 'Install Netify with bun add and set up TypeScript. It needs Bun 1.4 or newer and has no runtime dependencies.'
+description: 'Install Netify on Bun 1.4+ or Node.js 22.15+ and set up TypeScript, with no runtime dependencies.'
 ---
 
 # Installation
 
-```sh
+::: code-group
+
+```sh [Bun]
 bun add @netifyjs/netify
 bun add -d @types/bun typescript
 ```
 
-It needs Bun 1.4.0 or newer. The MessagePack and Protobuf codecs need `msgpackr` or `protobufjs`, which you install yourself.
+```sh [Node.js]
+npm install @netifyjs/netify
+npm install -D @types/node typescript
+```
+
+:::
+
+Netify needs Bun 1.4.0 or newer, or Node.js 22.15.0 or newer, and has no runtime dependencies. Optional codecs need their parser package installed separately: `msgpackr` for MessagePack, `protobufjs` for Protobuf, and `@eksml/xml` for XML on Node.js.
 
 For a new project, `bun create @netifyjs` sets this up from a [starter](/cli/create).
 
-The package ships TypeScript source with no build output.
+Bun loads the TypeScript source directly. Node.js loads the compiled JavaScript and declaration files automatically through package exports, and Netify picks the active runtime adapter on startup.
 
 ## TypeScript settings
 
@@ -45,7 +54,7 @@ Netify uses this config itself.
 
 :::
 
-With your own config, you need `allowImportingTsExtensions` and `noEmit` for Netify's `.ts` imports, and `types: ["bun"]` for Bun's socket types. Turn on `noImplicitOverride` too. A misspelt `channelRaed` then fails to compile.
+On Bun, you need `allowImportingTsExtensions` and `noEmit` for Netify's `.ts` imports, and `types: ["bun"]` for Bun's socket types. On Node.js, use standard ESM (`"module": "NodeNext"`, `"moduleResolution": "NodeNext"`, `"types": ["node"]`) and you don't need `allowImportingTsExtensions`. Turn on `noImplicitOverride` on both so a misspelt `channelRaed` fails to compile.
 
 ::: warning
 Leave `noUnusedParameters` off. With it on, `tsc` reports errors inside Netify's own source.
@@ -75,6 +84,11 @@ Start the server and connect from a second terminal:
 
 ```sh
 bun server.ts
+# or on Node.js 22.15+
+node server.ts
+```
+
+```sh
 nc localhost 9000
 ```
 

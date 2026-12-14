@@ -73,28 +73,32 @@ See [ByteBuf](/guide/bytebuf) and [Game servers](/scaling/games#packing-state).
 
 See [How it works](/guide/how-it-works) and [Pipeline](/guide/pipeline).
 
-| Export            | Kind  | What it is                                               |
-| ----------------- | ----- | -------------------------------------------------------- |
-| `Channel`         | Class | One connection and its pipeline                          |
-| `ShutdownEvent`   | Class | Fired on each channel by `shutdownGracefully`            |
-| `Pipeline`        | Class | Ordered chain of handlers on a channel                   |
-| `HandlerContext`  | Class | A handler's link in the pipeline                         |
-| `ChannelGroup`    | Class | Set of channels for broadcasting                         |
-| `AttributeKey`    | Class | Typed key for per channel state                          |
-| `AttributeMap`    | Class | Per channel state store                                  |
-| `QueueFullError`  | Class | Raised once a channel holds more than `maxPendingBytes`  |
-| `SocketTransport` | Class | `Transport` over a Bun TCP or Unix socket                |
-| `StreamOutbound`  | Class | Outbound side of a stream socket, the default            |
-| `FlushScheduler`  | Class | Sends flushes at the end of a read or turn               |
-| `ChannelOptions`  | Type  | Logger, write limits and outbound side for a channel     |
-| `ChannelSetup`    | Type  | Function that builds a channel's pipeline                |
-| `ChannelMatcher`  | Type  | Picks channels in a `ChannelGroup`                       |
-| `Transport`       | Type  | The socket under a channel                               |
-| `Outbound`        | Type  | Where a channel's outgoing bytes wait for the socket     |
-| `OutboundFactory` | Type  | Builds an `Outbound` for a transport                     |
-| `OutboundLimits`  | Type  | Water marks, pending cap and flush delay for an outbound |
-| `OutboundEvents`  | Type  | Writability and failure callbacks an outbound reports to |
-| `Flushable`       | Type  | Anything with a `send` that `FlushScheduler` can call    |
+| Export                | Kind  | What it is                                               |
+| --------------------- | ----- | -------------------------------------------------------- |
+| `Channel`             | Class | One connection and its pipeline                          |
+| `ShutdownEvent`       | Class | Fired on each channel by `shutdownGracefully`            |
+| `Pipeline`            | Class | Ordered chain of handlers on a channel                   |
+| `HandlerContext`      | Class | A handler's link in the pipeline                         |
+| `ChannelGroup`        | Class | Set of channels for broadcasting                         |
+| `ChannelGroupOptions` | Type  | Slow consumer policy settings for a `ChannelGroup`       |
+| `SlowConsumerGuard`   | Class | Drops or closes channels whose outbound queue is full    |
+| `SlowConsumerOptions` | Type  | Policy, drop cap and callback for backed-up channels     |
+| `SlowConsumerPolicy`  | Type  | `'queue' \| 'drop' \| 'close'`                           |
+| `AttributeKey`        | Class | Typed key for per channel state                          |
+| `AttributeMap`        | Class | Per channel state store                                  |
+| `QueueFullError`      | Class | Raised once a channel holds more than `maxPendingBytes`  |
+| `SocketTransport`     | Class | `Transport` over a TCP or Unix socket                    |
+| `StreamOutbound`      | Class | Outbound side of a stream socket, the default            |
+| `FlushScheduler`      | Class | Sends flushes at the end of a read or turn               |
+| `ChannelOptions`      | Type  | Logger, write limits and outbound side for a channel     |
+| `ChannelSetup`        | Type  | Function that builds a channel's pipeline                |
+| `ChannelMatcher`      | Type  | Picks channels in a `ChannelGroup`                       |
+| `Transport`           | Type  | The socket under a channel                               |
+| `Outbound`            | Type  | Where a channel's outgoing bytes wait for the socket     |
+| `OutboundFactory`     | Type  | Builds an `Outbound` for a transport                     |
+| `OutboundLimits`      | Type  | Water marks, pending cap and flush delay for an outbound |
+| `OutboundEvents`      | Type  | Writability and failure callbacks an outbound reports to |
+| `Flushable`           | Type  | Anything with a `send` that `FlushScheduler` can call    |
 
 ### Handlers
 
@@ -368,6 +372,18 @@ See [Health and metrics server](/scaling/metrics#health-and-metrics-server).
 | `ProbeServer`        | Class | Internal HTTP server for `/livez`, `/readyz` and `/metrics` |
 | `ProbeServerOptions` | Type  | Bind address, watched components, checks and route paths    |
 | `ProbeCheck`         | Type  | Sync or async readiness predicate returning `boolean`       |
+
+### Runtime
+
+Netify picks `BunRuntime` on Bun and `NodeRuntime` on Node.js automatically. Swap in a custom `RuntimeAdapter` with `Runtime.use(adapter)`.
+
+| Export               | Kind  | What it is                                                       |
+| -------------------- | ----- | ---------------------------------------------------------------- |
+| `Runtime`            | Class | Holds the active `RuntimeAdapter` and handles auto-detection     |
+| `RuntimeAdapter`     | Type  | Contract for TCP, TLS, UDP, WebSocket, threads, spawns and bytes |
+| `BunRuntime`         | Class | Built-in adapter backed by Bun's native sockets and APIs         |
+| `NodeRuntime`        | Class | Built-in adapter backed by Node.js modules and Netify WebSocket  |
+| `RuntimeBytesHelper` | Class | Shared binary, hash and text helpers across runtimes             |
 
 ### Logging
 
@@ -991,6 +1007,34 @@ Internal HTTP server serving liveness, readiness and Prometheus metrics.
 | `hostname`          | `get string`                                                 | Bound interface address                              |
 | `isOpen`            | `get boolean`                                                | True while still accepting probe connections         |
 | `close`             | `(): Promise<void>`                                          | Stops accepting and closes open probe connections    |
+
+### SlowConsumerGuard
+
+Enforces drop or close policies for unwritable channels inside `ChannelGroup`, `Gateway`, `PacketGroup` and `PacketRooms`. See [Slow consumers](/scaling/safety#slow-consumers).
+
+| Member                   | Signature                                                           | What it does                                              |
+| ------------------------ | ------------------------------------------------------------------- | --------------------------------------------------------- |
+| `SlowConsumerGuard.from` | `static (options?: SlowConsumerOptions): SlowConsumerGuard \| null` | Builds a guard for `'drop'` or `'close'`, or `null`       |
+| `dropped`                | `get number`                                                        | Total frames dropped for slow channels                    |
+| `closed`                 | `get number`                                                        | Total channels closed for falling behind                  |
+| `hasTracked`             | `get boolean`                                                       | True while any channel holds a non-zero drop streak       |
+| `isTracked`              | `(channel: Channel): boolean`                                       | True while `channel` holds a non-zero drop streak         |
+| `check`                  | `(channel: Channel, detach: (channel: Channel) => void): boolean`   | Returns whether a frame may be sent, acting on slow peers |
+| `forget`                 | `(channel: Channel): void`                                          | Clears drop tracking for a channel that left              |
+| `clear`                  | `(): void`                                                          | Clears all tracked drop streaks                           |
+
+### Runtime
+
+Selects and exposes the active `RuntimeAdapter`.
+
+| Member            | Signature                                | What it does                               |
+| ----------------- | ---------------------------------------- | ------------------------------------------ |
+| `Runtime.current` | `static get RuntimeAdapter`              | Active runtime adapter                     |
+| `Runtime.isBun`   | `static get boolean`                     | True while running on Bun                  |
+| `Runtime.use`     | `static (adapter: RuntimeAdapter): void` | Installs a custom runtime adapter          |
+| `Runtime.reset`   | `static (): void`                        | Restores the auto-detected runtime adapter |
+| `Runtime.bun`     | `static (): RuntimeAdapter`              | Shared `BunRuntime` instance               |
+| `Runtime.node`    | `static (): RuntimeAdapter`              | Shared `NodeRuntime` instance              |
 
 ## Protocol (`@netifyjs/protocol`)
 

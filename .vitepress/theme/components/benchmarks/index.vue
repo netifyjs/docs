@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { ArrowRight } from 'lucide-vue-next'
 import { withBase } from 'vitepress'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
@@ -41,21 +42,6 @@ type Test = {
 }
 
 /**
- * A headline multiplier
- */
-type Stat = {
-  /**
-   * How many times, like 22x
-   */
-  readonly times: string
-
-  /**
-   * What it's against
-   */
-  readonly text: string
-}
-
-/**
  * Raw APIs with no framework on top, left out so only frameworks are compared
  */
 const RAW: ReadonlySet<string> = new Set<string>([
@@ -72,7 +58,6 @@ const RAW: ReadonlySet<string> = new Set<string>([
 /**
  * Sorts frameworks fastest first, leaving out raw APIs
  * @param rows the results
- * @returns A sorted copy
  */
 const sorted = (rows: readonly Measurement[] = []): readonly Measurement[] =>
   rows
@@ -126,44 +111,99 @@ const TESTS: readonly Test[] = [
     coreRows: [],
     coreDetail: '',
   },
-].filter((test: Test): boolean => test.rows.length > 1)
+].filter((test: Test): boolean =>
+  test.rows.some((row: Measurement): boolean => row.name !== 'netify'),
+)
 
 /**
- * How many times faster netify was than a framework, rounded down
- * @param rows one test's rows
- * @param rival the framework
- * @param text what the stat says
- * @returns The stat, or null without both results
+ * Keeps rival rows and the chosen netify runtime
+ * @param all every measured row
+ * @param selected netify runtime to show
  */
-const versus = (
-  rows: readonly Measurement[] | undefined,
-  rival: string,
-  text: string,
-): Stat | null => {
-  const ours = rows?.find((row: Measurement): boolean => row.name === 'netify')
-  const theirs = rows?.find((row: Measurement): boolean => row.name === rival)
-  if (ours === undefined || theirs === undefined || theirs.value <= 0) {
-    return null
-  }
-
-  const ratio = ours.value / theirs.value
-  const times =
-    ratio < 10
-      ? (Math.floor(ratio * 10) / 10).toFixed(1)
-      : String(Math.floor(ratio))
-  return { times: `${times}x`, text }
-}
+const forRuntime = (
+  all: readonly Measurement[],
+  selected: 'bun' | 'node',
+): readonly Measurement[] =>
+  all.filter(
+    (row: Measurement): boolean =>
+      row.name !== 'netify' || row.runtime === selected,
+  )
 
 /**
- * Height that fits the test with the most rows, so switching doesn't move the page
+ * Height that fits the test with the most rows
  */
 const ROWS_HEIGHT = `${String(
   Math.max(
     ...TESTS.map((item: Test): number =>
-      Math.max(item.rows.length, item.coreRows.length),
+      Math.max(
+        forRuntime(item.rows, 'bun').length,
+        forRuntime(item.rows, 'node').length,
+        forRuntime(item.coreRows, 'bun').length,
+        forRuntime(item.coreRows, 'node').length,
+      ),
     ),
-  ) * 52,
+  ) * 44,
 )}px`
+
+/**
+ * Factors a scale step can take
+ */
+const STEPS: readonly number[] = [1, 2, 2.5, 5, 10]
+
+/**
+ * Runs behind each figure
+ */
+const RUNS = 3
+
+/**
+ * A fact in the line beside the title
+ */
+type Fact = {
+  /**
+   * Words before the number
+   */
+  readonly before: string
+
+  /**
+   * The number, or empty
+   */
+  readonly figure: string
+
+  /**
+   * Words after the number
+   */
+  readonly after: string
+}
+
+/**
+ * The chart's axis
+ */
+type Scale = {
+  /**
+   * Value at the right edge
+   */
+  readonly max: number
+
+  /**
+   * Values marked along the top
+   */
+  readonly ticks: readonly number[]
+}
+
+/**
+ * The two lines of the title, or null
+ */
+type Claim = {
+  /**
+   * Against the nearest rival
+   */
+  readonly lead: string
+
+  /**
+   * Against the slowest, or empty
+   */
+  readonly tail: string
+}
 
 /**
  * The open test
@@ -181,51 +221,166 @@ const test = computed<Test | undefined>(() => TESTS[active.value])
 const multi = ref<boolean>(false)
 
 /**
- * Headline multipliers for the core count on show
+ * Netify runtime on show
  */
-const stats = computed<readonly Stat[]>(() =>
-  [
-    multi.value
-      ? versus(data.tcpcores?.echo, 'Netty', "Netty's TCP echo on 4 cores")
-      : versus(data.tcp?.echo, 'Netty', "Netty's TCP echo on 1 core"),
-    versus(data.websocket?.broadcast, 'Colyseus', 'the broadcasts of Colyseus'),
-  ].filter((stat: Stat | null): stat is Stat => stat !== null),
-)
+const runtime = ref<'bun' | 'node'>('bun')
 
 /**
  * Whether the open test has multi-core results
  */
-const hasCores = computed<boolean>(() => (test.value?.coreRows.length ?? 0) > 1)
+const hasCores = computed<boolean>(
+  () =>
+    test.value?.coreRows.some(
+      (row: Measurement): boolean => row.name !== 'netify',
+    ) ?? false,
+)
 
 /**
- * The rows on show, single or multi-core
+ * Unfiltered rows for the open test and core count
  */
-const rows = computed<readonly Measurement[]>(() =>
+const pool = computed<readonly Measurement[]>(() =>
   multi.value && hasCores.value
     ? (test.value?.coreRows ?? [])
     : (test.value?.rows ?? []),
 )
 
 /**
- * The open test's fastest value
+ * Whether both Bun and Node results exist for the open test
  */
-const best = computed<number>(() => rows.value[0]?.value ?? 1)
+const hasRuntimes = computed<boolean>(() => {
+  const seen = new Set<string>(
+    pool.value
+      .filter((row: Measurement): boolean => row.name === 'netify')
+      .map((row: Measurement): string => row.runtime),
+  )
+  return seen.has('bun') && seen.has('node')
+})
+
+/**
+ * The rows on show for the chosen runtime
+ */
+const rows = computed<readonly Measurement[]>(() =>
+  hasRuntimes.value ? forRuntime(pool.value, runtime.value) : pool.value,
+)
+
+/**
+ * Netify's figure in the rows on show, or null
+ */
+const ours = computed<number | null>(
+  () =>
+    rows.value.find((row: Measurement): boolean => row.name === 'netify')
+      ?.value ?? null,
+)
 
 /**
  * A value with thousands separators
  * @param value the measurement
- * @returns The value as it's shown
  */
 const grouped = (value: number): string =>
   Math.round(value).toLocaleString('en-GB')
 
 /**
- * A bar's width as a share of the fastest
+ * A value cut short for the axis
+ * @param value the tick
+ */
+const short = (value: number): string => {
+  if (value >= 1_000_000) return `${String(value / 1_000_000)}M`
+  if (value >= 1_000) return `${String(value / 1_000)}k`
+  return String(value)
+}
+
+/**
+ * How many times faster Netify is, or null
+ * @param value the other server's figure
+ */
+const factor = (value: number): number | null =>
+  ours.value === null || value <= 0 ? null : ours.value / value
+
+/**
+ * A factor for the title
+ * @param value how many times faster
+ */
+const rounded = (value: number): string =>
+  value < 10 ? value.toFixed(1) : String(Math.round(value))
+
+/**
+ * Axis that fits the fastest figure
+ */
+const scale = computed<Scale>(() => {
+  const top = rows.value[0]?.value ?? 1
+  const rough = top / 3
+  const power = 10 ** Math.floor(Math.log10(rough))
+  const step =
+    STEPS.map((step: number): number => step * power).find(
+      (candidate: number): boolean => candidate >= rough,
+    ) ?? power * 10
+  const max = Math.ceil(top / step) * step
+  const ticks = Array.from(
+    { length: Math.round(max / step) + 1 },
+    (_value: unknown, index: number): number => index * step,
+  )
+  return { max, ticks }
+})
+
+/**
+ * A bar's width on the axis
  * @param value the measurement
- * @returns A CSS width
  */
 const width = (value: number): string =>
-  `${String(Math.max(1.5, (value / best.value) * 100))}%`
+  `${String(Math.max(0.8, (value / scale.value.max) * 100))}%`
+
+/**
+ * Netify against the nearest and slowest rivals, or null
+ */
+const claim = computed<Claim | null>(() => {
+  const rivals = rows.value.filter(
+    (row: Measurement): boolean => row.name !== 'netify',
+  )
+  const nearest = rivals[0]
+  const slowest = rivals[rivals.length - 1]
+  if (nearest === undefined || slowest === undefined) return null
+
+  const ahead = factor(nearest.value)
+  if (ahead === null || ahead <= 1) return null
+
+  const behind = factor(slowest.value) ?? 0
+  return {
+    lead: `${rounded(ahead)}× ${nearest.name}’s throughput`,
+    tail: slowest === nearest ? '' : `${rounded(behind)}× ${slowest.name}’s`,
+  }
+})
+
+/**
+ * The setup for the open test, then the run count
+ */
+const facts = computed<readonly Fact[]>(() => {
+  const detail =
+    multi.value && hasCores.value ? test.value?.coreDetail : test.value?.detail
+  const parts = (detail ?? '').split(', ').map((part: string): Fact => {
+    const match = /^([\d,]+) (.*)$/.exec(part)
+    return match === null
+      ? { before: part, figure: '', after: '' }
+      : { before: '', figure: match[1] ?? '', after: match[2] ?? '' }
+  })
+  return [
+    ...parts,
+    { before: 'median of', figure: String(RUNS), after: 'runs' },
+  ]
+})
+
+/**
+ * What the table is showing
+ */
+const caption = computed<string>(() =>
+  [
+    test.value?.label ?? '',
+    RuntimeLabel.of(
+      rows.value.find((row: Measurement): boolean => row.name === 'netify')
+        ?.runtime ?? runtime.value,
+    ),
+    multi.value && hasCores.value ? '4 cores' : '1 core',
+  ].join(' · '),
+)
 
 /**
  * The chart, watched so the bars grow once it's on screen
@@ -275,331 +430,402 @@ onBeforeUnmount((): void => {
 
 <template>
   <section class="benchmarks">
-    <div class="intro">
-      <p class="label">Benchmarks</p>
-      <h2 class="title">Throughput against<br />other servers</h2>
+    <p class="label">Benchmarks</p>
+    <div class="head">
+      <h2 class="title">
+        <template v-if="claim !== null">
+          {{ claim.lead
+          }}<span v-if="claim.tail !== ''" class="tail">{{ claim.tail }}</span>
+        </template>
+        <template v-else>Throughput against other servers</template>
+      </h2>
+      <p class="facts">
+        <span v-for="fact in facts" :key="`${fact.before}${fact.figure}`">
+          {{ fact.before }} <strong>{{ fact.figure }}</strong>
+          {{ fact.after }}
+        </span>
+      </p>
     </div>
 
-    <div class="stats">
-      <div v-for="stat in stats" :key="stat.text" class="stat">
-        <span class="times">{{ stat.times }}</span>
-        <span class="text">{{ stat.text }}</span>
-      </div>
-    </div>
-
-    <div ref="chart" class="chart" :class="{ shown }">
-      <div class="toolbar">
-        <div class="tabs" role="tablist">
+    <div class="box">
+      <div class="bar">
+        <div class="group" role="group" aria-label="Test">
           <button
             v-for="(item, index) in TESTS"
             :key="item.label"
             type="button"
-            role="tab"
-            class="tab"
-            :class="{ active: index === active }"
-            :aria-selected="index === active"
+            class="option"
+            :class="{ on: index === active }"
+            :aria-pressed="index === active"
             @click="active = index"
           >
             {{ item.label }}
           </button>
         </div>
-        <div v-if="hasCores" class="tabs cores">
+        <div v-if="hasRuntimes" class="group" role="group" aria-label="Runtime">
           <button
             type="button"
-            class="tab"
-            :class="{ active: !multi }"
+            class="option"
+            :class="{ on: runtime === 'bun' }"
+            :aria-pressed="runtime === 'bun'"
+            @click="runtime = 'bun'"
+          >
+            Bun
+          </button>
+          <button
+            type="button"
+            class="option"
+            :class="{ on: runtime === 'node' }"
+            :aria-pressed="runtime === 'node'"
+            @click="runtime = 'node'"
+          >
+            Node
+          </button>
+        </div>
+        <div v-if="hasCores" class="group" role="group" aria-label="Cores">
+          <button
+            type="button"
+            class="option"
+            :class="{ on: !multi }"
+            :aria-pressed="!multi"
             @click="multi = false"
           >
             1 core
           </button>
           <button
             type="button"
-            class="tab"
-            :class="{ active: multi }"
+            class="option"
+            :class="{ on: multi }"
+            :aria-pressed="multi"
             @click="multi = true"
           >
             4 cores
           </button>
         </div>
-        <span v-if="test !== undefined" class="unit">{{ test.unit }}</span>
+        <span class="unit">{{ test?.unit }} · higher is better</span>
       </div>
 
-      <ol
-        v-if="test !== undefined"
-        class="rows"
-        :style="{ height: ROWS_HEIGHT }"
-      >
-        <li
-          v-for="(row, index) in rows"
-          :key="row.name"
-          class="row"
-          :class="{ ours: row.name === 'netify' }"
-          :style="{ '--delay': `${String(index * 60)}ms` }"
-        >
-          <span class="name">
-            {{ row.name === 'netify' ? 'Netify' : row.name
-            }}<small>{{ RuntimeLabel.of(row.runtime) }}</small>
+      <div ref="chart" class="table" :class="{ shown }">
+        <div class="row header" aria-hidden="true">
+          <span class="rank">#</span>
+          <span class="name">Server</span>
+          <span class="axis">
+            <span v-for="tick in scale.ticks" :key="tick">{{
+              short(tick)
+            }}</span>
           </span>
-          <span class="track">
-            <span class="bar" :style="{ '--width': width(row.value) }" />
-          </span>
-          <span class="value">{{ grouped(row.value) }}</span>
-        </li>
-      </ol>
+          <span class="value">{{ test?.unit }}</span>
+          <span class="times">Netify ×</span>
+        </div>
+        <ol class="rows" :style="{ minHeight: ROWS_HEIGHT }">
+          <li
+            v-for="(row, index) in rows"
+            :key="`${row.name}:${row.runtime}`"
+            class="row"
+            :class="{ ours: row.name === 'netify' }"
+            :style="{ '--delay': `${String(index * 60)}ms` }"
+          >
+            <span class="rank">{{ String(index + 1).padStart(2, '0') }}</span>
+            <span class="name"
+              >{{ row.name === 'netify' ? 'Netify' : row.name }}
+              <small>{{ RuntimeLabel.of(row.runtime) }}</small></span
+            >
+            <span class="track">
+              <span class="fill" :style="{ '--width': width(row.value) }" />
+            </span>
+            <span class="value">{{ grouped(row.value) }}</span>
+            <span class="times">{{
+              row.name === 'netify'
+                ? '—'
+                : `${(factor(row.value) ?? 0).toFixed(1)}×`
+            }}</span>
+          </li>
+        </ol>
+      </div>
 
-      <p class="note">
-        {{ multi && hasCores ? test?.coreDetail : test?.detail }}. Each figure
-        is the median of three runs.
-        <a :href="withBase('/scaling/performance#running-it')"
-          >Run it yourself</a
-        >
-      </p>
+      <div class="foot">
+        <span>Showing {{ caption }}</span>
+        <a class="run" :href="withBase('/scaling/performance#running-it')">
+          Run it yourself <ArrowRight :size="13" />
+        </a>
+      </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.benchmarks {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr);
-  align-items: start;
-  gap: 64px;
-}
-
-.intro {
-  grid-column: 1 / -1;
-}
-
 .label {
   margin: 0;
   color: var(--nf-faint);
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px 64px;
+  margin-top: 18px;
+}
+
 .title {
-  margin: 14px 0 0;
+  max-width: 620px;
+  margin: 0;
   padding: 0;
   border: 0;
   color: var(--nf-fg);
-  font-size: clamp(30px, 3.2vw, 46px);
+  font-size: clamp(32px, 4.2vw, 48px);
   font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
+  line-height: 1.05;
+  letter-spacing: -0.037em;
 }
 
-.stats {
-  display: flex;
-  flex-direction: column;
+.tail {
+  display: block;
+  color: var(--nf-dim);
 }
 
-.stat {
-  display: flex;
-  flex-direction: column;
-  padding: 28px 0 32px;
-  border-top: 1px solid var(--nf-line-strong);
-}
-
-.stat:last-child {
-  border-bottom: 1px solid var(--nf-line-strong);
-}
-
-.times {
-  color: var(--nf-fg);
-  font-size: clamp(44px, 4.6vw, 64px);
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.04em;
-}
-
-.text {
-  margin-top: 10px;
-  color: var(--nf-muted);
-  font-size: 16px;
-}
-
-.toolbar {
+.facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 18px;
+  gap: 8px 28px;
+  margin: 0;
+  color: var(--nf-faint);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
 }
 
-.toolbar .tabs {
-  margin-bottom: 0;
+.facts strong {
+  color: var(--nf-fg);
+  font-weight: 400;
 }
 
-.tabs {
-  display: inline-flex;
-  gap: 2px;
-  margin-bottom: 18px;
-  padding: 3px;
+.box {
+  margin-top: 48px;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 0;
-  background: var(--nf-surface);
 }
 
-.tab {
-  padding: 5px 12px;
-  border-radius: 0;
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--nf-line-strong);
+  background: var(--nf-panel);
+}
+
+.group {
+  display: flex;
+  border: 1px solid var(--nf-edge);
+}
+
+.option {
+  height: 34px;
+  padding: 0 14px;
   color: var(--nf-muted);
-  font-size: 13px;
-  font-weight: 500;
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
   transition:
     background-color 0.15s,
     color 0.15s;
 }
 
-.tab:hover {
+.option + .option {
+  border-left: 1px solid var(--nf-edge);
+}
+
+.option:hover {
   color: var(--nf-fg);
 }
 
-.tab.active {
-  box-shadow: inset 0 0 0 1px var(--nf-line-strong);
-  color: var(--nf-fg);
+.option.on {
+  background: var(--nf-fg);
+  color: var(--nf-surface);
+}
+
+.option:focus-visible {
+  outline: 1px solid var(--nf-fg);
+  outline-offset: 2px;
 }
 
 .unit {
-  align-self: center;
   margin-left: auto;
-  padding: 3px 10px;
-  border: 1px solid var(--nf-line-strong);
-  border-radius: 0;
-  color: var(--nf-muted);
+  color: var(--nf-dim);
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
+}
+
+.table {
+  padding: 8px 24px 4px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
 }
 
 .rows {
   margin: 0;
-  padding: 8px;
-  border: 1px solid var(--nf-line-strong);
-  border-radius: 0;
+  padding: 0;
   list-style: none;
-  box-sizing: content-box;
 }
 
 .row {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr) 110px;
+  display: flex;
+  height: 44px;
   align-items: center;
-  gap: 18px;
-  height: 52px;
-  padding: 0 16px;
-  border-radius: 0;
+  gap: 16px;
+  border-bottom: 1px solid var(--nf-chip);
+}
+
+.row.header {
+  height: 32px;
+  border-bottom-color: var(--nf-line-strong);
+  color: var(--nf-dim);
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.rank {
+  width: 22px;
+  flex: none;
+  color: var(--nf-dim);
 }
 
 .name {
   display: flex;
-  overflow: hidden;
+  width: 150px;
+  flex: none;
   align-items: baseline;
   gap: 8px;
-  color: var(--nf-muted);
-  font-family: var(--vp-font-family-mono);
-  font-size: 15px;
+  overflow: hidden;
+  color: var(--nf-lead);
   white-space: nowrap;
 }
 
-.name small {
-  color: var(--nf-faint);
-  font-size: 12px;
+.header .name {
+  color: inherit;
 }
 
-.ours .name,
-.ours .value {
-  color: var(--nf-fg);
-  font-weight: 600;
+.name small {
+  color: var(--nf-dim);
+  font-size: 11px;
+}
+
+.axis {
+  display: flex;
+  min-width: 60px;
+  flex: 1 1 auto;
+  justify-content: space-between;
 }
 
 .track {
   position: relative;
-  height: 10px;
-  border-radius: 0;
-  background: var(--nf-line);
+  min-width: 60px;
+  height: 8px;
+  flex: 1 1 auto;
 }
 
-.bar {
+.fill {
   position: absolute;
   inset: 0 auto 0 0;
   width: 0;
-  border-radius: inherit;
-  background: var(--nf-faint);
+  background: var(--nf-bar);
   transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--delay);
 }
 
-.shown .bar {
+.shown .fill {
   width: var(--width);
+}
+
+.value {
+  width: 92px;
+  flex: none;
+  color: var(--nf-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.times {
+  width: 64px;
+  flex: none;
+  color: var(--nf-faint);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.header .value,
+.header .times {
+  color: inherit;
+}
+
+.ours .name,
+.ours .value,
+.ours .times {
+  color: var(--nf-fg);
 }
 
 .ours .track {
   height: 14px;
 }
 
-.ours .bar {
+.ours .fill {
   background: var(--nf-fg);
 }
 
-.value {
-  color: var(--nf-muted);
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--nf-line-strong);
+  color: var(--nf-dim);
   font-family: var(--vp-font-family-mono);
-  font-size: 14px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+  font-size: 12px;
 }
 
-.note {
-  margin: 18px 0 0;
-  color: var(--nf-muted);
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-.note a {
+.run {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: var(--nf-fg);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
+  transition: opacity 0.15s;
 }
 
-@media (max-width: 960px) {
-  .benchmarks {
-    grid-template-columns: minmax(0, 1fr);
+.run:hover {
+  opacity: 0.8;
+}
+
+@media (max-width: 720px) {
+  .table {
+    padding: 8px 16px 4px;
   }
 
-  .stats {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 24px;
-  }
-
-  .stat:last-child {
-    border-bottom: 0;
-  }
-
-  .row {
-    grid-template-columns: 104px minmax(0, 1fr) 82px;
-    gap: 10px;
-    padding: 0 10px;
-  }
-
-  .name {
-    font-size: 14px;
-  }
-
-  .name small {
+  .rank,
+  .times {
     display: none;
   }
 
+  .name {
+    width: 104px;
+  }
+
   .value {
-    font-size: 12.5px;
+    width: 80px;
+  }
+
+  .unit {
+    margin-left: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bar {
+  .fill {
     transition: none;
   }
 }

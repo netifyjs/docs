@@ -11,7 +11,7 @@ You don't need it. Every idea is explained where it comes up, starting with [How
 
 ## Running on Node
 
-No. Netify needs Bun 1.2 or newer. It's built on Bun's TCP, UDP and WebSocket servers. See [Installation](/guide/installation).
+Yes. Netify supports Node.js 22.15 and newer alongside Bun 1.4 and newer. It picks the runtime automatically and uses Node's built-in sockets and Netify's own WebSocket server. See [Installation](/guide/installation).
 
 ## Connecting from a browser
 
@@ -27,7 +27,7 @@ It depends on your message rates and handler work. The [performance page](/scali
 
 ## Using more than one core
 
-A Bun process uses one core. [`Cluster`](/scaling/clustering) runs one process per core on a shared port. [Sharding](/scaling/sharding) connects players across processes.
+A Bun or Node process uses one core. [`Cluster`](/scaling/clustering) runs one process per core on a shared port. [Sharding](/scaling/sharding) connects players across processes.
 
 ## Using it in production
 
@@ -47,12 +47,12 @@ There's no built-in JSON codec. Add two small handlers on top of a length prefix
 
 ## Serving a website or an HTTP API
 
-Use a web framework. Netify's HTTP codecs have no router and suit a small endpoint next to a game server. Both can run in one Bun process on different ports. See [HTTP](/transports/http).
+Use a web framework. Netify's HTTP codecs have no router and suit a small endpoint next to a game server. Both can run in one process on different ports. See [HTTP](/transports/http).
 
 ## Writing plain JavaScript
 
-That works. Bun runs Netify's source whether your files are `.ts` or `.js`. To convert a sample, drop the types and `public`, `private` and `override`.
+That works on both Bun and Node.js. To convert a sample, drop the types and `public`, `private` and `override`.
 
 ## Getting help
 
-Check [Troubleshooting](/help/troubleshooting) first. Then open an issue on [GitHub](https://github.com/netifyjs/netify/issues) with the Bun and Netify versions, the error and the smallest server that shows it.
+Check [Troubleshooting](/help/troubleshooting) first. Then open an issue on [GitHub](https://github.com/netifyjs/netify/issues) with the runtime and Netify versions, the error and the smallest server that shows it.

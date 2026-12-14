@@ -456,16 +456,16 @@ For `WorkerPool`. See [Worker threads](/scaling/workers#workerpool).
 
 For `WorkerGroup`. See [Worker threads](/scaling/workers#workergroup).
 
-| Option        | Type                               | Default         | What it does                             |
-| ------------- | ---------------------------------- | --------------- | ---------------------------------------- |
-| `script`      | `string \| URL`                    | Required        | Script each thread runs                  |
-| `workers`     | `number`                           | One per core    | Threads to start                         |
-| `shared`      | `SharedArrayBuffer`                | None            | Memory every thread can see              |
-| `env`         | `Readonly<Record<string, string>>` | None            | Extra environment variables              |
-| `argv`        | `readonly string[]`                | `[]`            | Extra arguments at the end of `Bun.argv` |
-| `restart`     | `boolean`                          | `true`          | Start dead threads again                 |
-| `stopTimeout` | `number`                           | `10000`         | Time a stopping thread gets, in ms       |
-| `logger`      | `Logger`                           | `ConsoleLogger` | Where dead threads get reported          |
+| Option        | Type                               | Default         | What it does                                 |
+| ------------- | ---------------------------------- | --------------- | -------------------------------------------- |
+| `script`      | `string \| URL`                    | Required        | Script each thread runs                      |
+| `workers`     | `number`                           | One per core    | Threads to start                             |
+| `shared`      | `SharedArrayBuffer`                | None            | Memory every thread can see                  |
+| `env`         | `Readonly<Record<string, string>>` | None            | Extra environment variables                  |
+| `argv`        | `readonly string[]`                | `[]`            | Extra arguments at the end of `process.argv` |
+| `restart`     | `boolean`                          | `true`          | Start dead threads again                     |
+| `stopTimeout` | `number`                           | `10000`         | Time a stopping thread gets, in ms           |
+| `logger`      | `Logger`                           | `ConsoleLogger` | Where dead threads get reported              |
 
 ### `SharedRingOptions`
 

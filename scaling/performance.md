@@ -13,7 +13,7 @@ Every number here comes from one machine. Run the benchmarks on your own hardwar
 | -------- | --------------------------------------- |
 | CPU      | AMD Ryzen 7 7800X3D                     |
 | OS       | Fedora Linux 45, kernel 7.3             |
-| Runtime  | Bun 1.4.5                               |
+| Runtimes | Bun 1.4.5, Node.js 24.20.0              |
 | Messages | 64 bytes unless it says otherwise       |
 | Load     | Bun load generators on the same machine |
 
@@ -21,7 +21,7 @@ It's a desktop on bare Linux. Traffic goes over loopback, and the load generator
 
 ## Against other frameworks
 
-Each server in [netifyjs/benchmarks](https://github.com/netifyjs/benchmarks) is written the way its framework's docs show, and one Bun load generator drives them all. Figures are the median of three runs. ZeroMQ runs on Node 24 because its native addon won't load in Bun. Netty runs on Java 21. Everything else runs on Bun with compression off.
+Each server in [netifyjs/benchmarks](https://github.com/netifyjs/benchmarks) is written the way its framework's docs show, and one Bun load generator drives them all. Figures are the median of three runs. Netify is measured on both Bun and Node 24. ZeroMQ runs on Node 24 because its native addon won't load in Bun. Netty runs on Java 21. Everything else runs on Bun with compression off.
 
 Striped bars are raw APIs like `Bun.listen` and `node:net`, with no framing, routing or connection handling. They show the upper limit.
 
@@ -53,7 +53,7 @@ On 4 cores Netify uses [`Cluster`](/scaling/clustering), `ws` and Socket.IO use 
 
 <BenchChart group="websocketcores" title="WebSocket echo on 4 cores" :baselines="['uWebSockets.js', 'ws']" caption="160 clients from ten load processes, 32 binary messages in flight" />
 
-The broadcast test runs for three seconds. Netify publishes to a native topic that Bun copies to each socket in native code. Colyseus and Socket.IO loop over their sockets in JavaScript. Broadcast results vary by about 20% between runs.
+The broadcast test runs for three seconds. On Bun, Netify publishes to a native topic that copies the frame to each socket in native code. On Node, Netify writes the encoded frame straight to each socket through its own WebSocket server. Colyseus and Socket.IO loop over their sockets in JavaScript. Broadcast results vary by about 20% between runs.
 
 <BenchChart group="websocket" kind="broadcast" title="Room broadcast" unit="deliveries/s" :baselines="['uWebSockets.js', 'ws']" caption="One room of 1000 clients, counted on arrival" />
 
@@ -80,7 +80,7 @@ BENCH_LOADS=6 bun run frameworks
 
 For a local copy of Netify, see the README in that repository.
 
-Pass a group name to run one group: `tcp`, `udp`, `http`, `websocket`, `tcpcores`, `httpcores` or `websocketcores`. Pass a list like `tcp/netify,tcp/netty` to pick servers.
+Pass a group name to run one group: `tcp`, `udp`, `http`, `websocket`, `tcpcores`, `httpcores` or `websocketcores`. Pass a list like `tcp/netify,tcp/netty` to pick servers, or `tcp/netify:node` to pick one runtime.
 
 | Variable     | Default        | What it does                       |
 | ------------ | -------------- | ---------------------------------- |
@@ -98,12 +98,12 @@ JAVA_BIN=/path/to/java bun run frameworks tcp/netty,tcpcores/netty
 
 Netify runs as 4 processes sharing one port through [`Cluster`](/scaling/clustering), with ten load processes driving 160 connections.
 
-| Test           | 1 core      | 4 cores     |
-| -------------- | ----------- | ----------- |
-| TCP echo       | 5.59M msg/s | 18.0M msg/s |
-| UDP echo       | 315k msg/s  | 1.06M msg/s |
-| HTTP plaintext | 1.28M req/s | 4.13M req/s |
-| WebSocket echo | 1.66M msg/s | 2.19M msg/s |
+| Test           | Bun 1 core  | Bun 4 cores | Node 1 core | Node 4 cores |
+| -------------- | ----------- | ----------- | ----------- | ------------ |
+| TCP echo       | 5.59M msg/s | 18.0M msg/s | 3.75M msg/s | 12.5M msg/s  |
+| UDP echo       | 315k msg/s  | 1.06M msg/s | 157k msg/s  | 547k msg/s   |
+| HTTP plaintext | 1.28M req/s | 4.13M req/s | 746k req/s  | 2.68M req/s  |
+| WebSocket echo | 1.66M msg/s | 2.19M msg/s | 1.27M msg/s | 1.72M msg/s  |
 
 With the load on the same machine, 4 cores give a little over three times one core for TCP, UDP and HTTP. WebSocket clients cost more to run and hit their limit first. UDP runs one port per worker, since Bun's UDP sockets can't share a port between processes.
 

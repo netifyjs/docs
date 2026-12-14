@@ -141,13 +141,13 @@ const store = new RedisLimitStore({
 })
 ```
 
-| Option               | Default          | What it sets                                                  |
-| -------------------- | ---------------- | ------------------------------------------------------------- |
-| `redis`              | Required         | Bun `RedisClient` (or anything with `send`)                   |
-| `prefix`             | `'netify:limit'` | Prefix added before every key                                 |
-| `onError`            | `'fallback'`     | `'fallback'`, `'deny'`, `'allow'` or `'throw'` if Redis fails |
-| `fallbackMaxEntries` | `100000`         | Capacity of the local fallback `MemoryLimitStore`             |
-| `logger`             | None             | Receives a warning on Redis errors                            |
+| Option               | Default          | What it sets                                                    |
+| -------------------- | ---------------- | --------------------------------------------------------------- |
+| `redis`              | Required         | Bun `RedisClient` or any Node client with `send(command, args)` |
+| `prefix`             | `'netify:limit'` | Prefix added before every key                                   |
+| `onError`            | `'fallback'`     | `'fallback'`, `'deny'`, `'allow'` or `'throw'` if Redis fails   |
+| `fallbackMaxEntries` | `100000`         | Capacity of the local fallback `MemoryLimitStore`               |
+| `logger`             | None             | Receives a warning on Redis errors                              |
 
 Pass `store` alongside `key` in `@guards.limit`. A store that answers with a promise holds that client's later packets until it answers, the same as an `async` handler. You can also write a custom `LimitStore` with `take(key, count, window, cost?)`.
 

@@ -2,11 +2,6 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 /**
- * Pixel size in CSS pixels
- */
-const CELL = 4
-
-/**
  * Seconds the motion takes to ease in
  */
 const EASE_IN = 4
@@ -20,7 +15,7 @@ void main() { gl_Position = vec4(position, 0.0, 1.0); }
 `
 
 /**
- * One fragment per cell: a tilted ring of streaming dots with a bright rim, dithered into four tones
+ * A wide ring dropping in from the top right, dithered into 3 pixel dots that stream along it
  */
 const FRAGMENT = `
 precision highp float;
@@ -28,16 +23,10 @@ uniform vec2 size;
 uniform float time;
 uniform float dark;
 
-const vec2 centre = vec2(0.98, 0.2);
-const vec2 axis = vec2(0.98, -0.198);
-const vec2 radii = vec2(0.91, 0.11);
-const float spin = 0.35;
-const float sheet = 1.1;
-const float falloff = 0.7;
+const float pitch = 3.0;
 
 float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
 float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
-float bayer8(vec2 a) { return bayer4(0.5 * a) * 0.25 + bayer2(a); }
 
 float hash(vec2 p) {
   p = fract(p * vec2(234.34, 435.345));
@@ -57,41 +46,43 @@ float noise(vec2 p) {
 }
 
 void main() {
-  vec2 cell = floor(gl_FragCoord.xy);
-  vec2 uv = (cell + 0.5) / size;
-  float aspect = size.x / size.y;
-  vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
+  vec2 pixel = vec2(floor(gl_FragCoord.x), size.y - 1.0 - floor(gl_FragCoord.y));
+  vec2 cell = floor(pixel / pitch);
+  vec2 inside = mod(pixel, pitch);
+  if (inside.x > pitch - 1.5 || inside.y > pitch - 1.5) discard;
 
-  vec2 q = p - vec2(centre.x * aspect / 1.78, centre.y);
-  q = vec2(dot(q, axis), dot(q, vec2(-axis.y, axis.x)));
-  vec2 r = q / radii;
-  float e = length(r);
-  float angle = atan(r.y, r.x);
+  vec2 at = cell * pitch;
+  vec2 uv = at / size;
 
-  float streak = noise(vec2(angle * 60.0 - time * spin * 6.0, e * 18.0));
-  float grain = hash(cell + floor(time * 3.0) * 0.01);
-  float front = smoothstep(0.5, -3.0, r.y);
-  float outside = step(1.0, e) * exp(-(e - 1.0) * falloff);
-  float dots = outside * front * sheet * (0.35 + 0.9 * streak) * (0.55 + 0.6 * grain);
+  float breathe = 1.0 + 0.012 * sin(time * 0.35);
+  vec2 centre = vec2(0.86, -0.42) * size;
+  vec2 radii = vec2(0.46, 0.78) * size * breathe;
+  vec2 n = (at - centre) / radii;
+  float r = length(n);
+  float angle = atan(n.y, n.x);
 
-  float rim = exp(-pow((e - 1.0) / 0.035, 2.0));
-  float inner = 0.45 * exp(-pow((e - 0.86) / 0.025, 2.0));
+  float flow = noise(vec2(angle * 52.0 - time * 1.8, r * 14.0 - time * 0.4));
+  float shimmer = noise(vec2(angle * 140.0 + time * 2.6, 3.0));
 
-  float star = step(0.9975, hash(cell * 1.37)) * (0.35 + 0.45 * sin(time * 1.7 + hash(cell) * 40.0));
+  float v = exp(-pow((r - 1.0) * 26.0, 2.0)) * 1.1 * (0.85 + 0.3 * shimmer);
+  v += r > 1.0
+    ? exp(-pow((r - 1.0) * 5.5, 2.0)) * 0.42 * (0.7 + 0.6 * flow)
+    : exp(-pow((1.0 - r) * 9.0, 2.0)) * 0.12 * (0.7 + 0.6 * flow);
 
-  vec2 text = (uv - vec2(0.26, 0.5)) / vec2(0.5, 0.34);
-  float clear = mix(0.3, 1.0, smoothstep(0.55, 1.25, length(text)));
+  float fade = clamp((uv.x - 0.34) / 0.36, 0.0, 1.0) * clamp(1.0 - (uv.y - 0.55) / 0.4, 0.0, 1.0);
+  v *= fade;
 
-  float shape = clamp((dots + rim + inner) * clear + star, 0.0, 1.0);
-  float level = clamp(floor(shape * 4.0 + bayer8(cell)), 0.0, 4.0);
+  float seed = hash(cell * 1.37);
+  float star = step(1.0 - 0.0016 * (0.35 + fade), seed) * step(-0.2, sin(time * (1.0 + seed * 2.0) + hash(cell) * 40.0));
 
-  float alpha = level < 0.5 ? 0.0 : level < 1.5 ? 0.12 : level < 2.5 ? 0.34 : level < 3.5 ? 0.66 : 1.0;
-  gl_FragColor = vec4(vec3(dark) * alpha, alpha);
+  float lit = max(step(bayer4(cell) + 0.03, v), star);
+  if (lit < 0.5) discard;
+  gl_FragColor = vec4(vec3(dark), 1.0);
 }
 `
 
 /**
- * The canvas, one pixel per cell
+ * The canvas, one pixel per CSS pixel
  */
 const canvas = ref<HTMLCanvasElement | null>(null)
 
@@ -176,14 +167,12 @@ const start = (element: HTMLCanvasElement): (() => void) | null => {
     const parent = element.parentElement
     const width = Math.max(1, parent?.clientWidth ?? 1)
     const height = Math.max(1, parent?.clientHeight ?? 1)
-    const cols = Math.ceil(width / CELL)
-    const rows = Math.ceil(height / CELL)
-    element.width = cols
-    element.height = rows
-    element.style.width = `${String(cols * CELL)}px`
-    element.style.height = `${String(rows * CELL)}px`
-    gl.viewport(0, 0, cols, rows)
-    gl.uniform2f(size, cols, rows)
+    element.width = width
+    element.height = height
+    element.style.width = `${String(width)}px`
+    element.style.height = `${String(height)}px`
+    gl.viewport(0, 0, width, height)
+    gl.uniform2f(size, width, height)
   }
 
   const render = (): void => {
@@ -263,7 +252,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .dither {
   position: absolute;
-  bottom: 0;
+  top: 0;
   left: 0;
   image-rendering: pixelated;
 }

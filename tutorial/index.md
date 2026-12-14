@@ -1,15 +1,15 @@
 ---
 title: 'Tutorial: build a multiplayer game server'
-description: 'Build a small multiplayer game server with Netify and Bun, from a TCP chat server up to a browser client that moves dots around a shared room.'
+description: 'Build a small multiplayer game server with Netify on Bun or Node.js, from a TCP chat server up to a browser client that moves dots around a shared room.'
 ---
 
 # Build a multiplayer game server
 
-You'll build a shared world where players log in, pick a room, chat and move a dot with the arrow keys. It's one Bun process that speaks TCP and WebSocket, plus a web page to play in.
+You'll build a shared world where players log in, pick a room, chat and move a dot with the arrow keys. It's one server process that speaks TCP and WebSocket, plus a web page to play in.
 
 ## What you need
 
-- Bun 1.2 or newer.
+- Bun 1.4 or newer, or Node.js 22.15 or newer.
 - A project with Netify installed, as in [Installation](/guide/installation).
 - `nc` (netcat) for the first part, and a browser for the last.
 

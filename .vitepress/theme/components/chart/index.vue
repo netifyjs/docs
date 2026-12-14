@@ -156,7 +156,7 @@ const width = (value: number): string =>
     <ol class="rows">
       <li
         v-for="(row, index) in rows"
-        :key="row.name"
+        :key="`${row.name}:${row.runtime}`"
         class="row"
         :class="{
           ours: row.name === 'netify',
@@ -299,6 +299,11 @@ const width = (value: number): string =>
   font-weight: 600;
 }
 
+.ours .name small {
+  color: var(--nf-muted);
+  font-weight: 500;
+}
+
 .ours .track {
   height: 12px;
 }
@@ -362,13 +367,17 @@ const width = (value: number): string =>
   }
 
   .row {
-    grid-template-columns: 100px minmax(0, 1fr) 74px;
+    grid-template-columns: 112px minmax(0, 1fr) 74px;
     gap: 8px;
     padding: 0 10px;
   }
 
   .name small {
     display: none;
+  }
+
+  .ours .name small {
+    display: inline;
   }
 
   .foot {

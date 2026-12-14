@@ -24,8 +24,8 @@ onMounted((): void => {
 <template>
   <div class="search">
     <button type="button" class="button" aria-label="Search" @click="open">
-      <Search :size="15" class="icon" />
-      <span class="label">Search</span>
+      <Search :size="15" />
+      <span class="label">Search docs</span>
       <kbd class="keys">{{ hint }}</kbd>
     </button>
   </div>
@@ -37,8 +37,7 @@ onMounted((): void => {
   z-index: 2;
   top: 0;
   display: none;
-  margin: 0 0 8px;
-  padding: 20px 0 16px;
+  padding: 24px 0 4px;
   background: var(--vp-sidebar-bg-color);
 }
 
@@ -51,12 +50,13 @@ onMounted((): void => {
 .button {
   display: flex;
   width: 100%;
-  height: 36px;
+  height: 38px;
   align-items: center;
-  gap: 8px;
-  padding: 0 8px 0 10px;
+  gap: 10px;
+  padding: 0 12px;
   border: 1px solid var(--nf-line-strong);
-  color: var(--nf-muted);
+  background: var(--nf-well);
+  color: var(--nf-faint);
   font-size: 14px;
   transition:
     border-color 0.15s,
@@ -64,7 +64,7 @@ onMounted((): void => {
 }
 
 .button:hover {
-  border-color: var(--nf-faint);
+  border-color: var(--nf-edge);
   color: var(--nf-fg);
 }
 
@@ -75,8 +75,8 @@ onMounted((): void => {
 
 .keys {
   padding: 1px 5px;
-  border: 1px solid var(--nf-line);
-  color: var(--nf-faint);
+  border: 1px solid var(--nf-edge);
+  color: var(--nf-dim);
   font-family: var(--vp-font-family-mono);
   font-size: 11px;
 }

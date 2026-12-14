@@ -15,39 +15,75 @@ const normalise = (link: string): string =>
   link.replace(/(^|\/)index$/, '$1').replace(/\/$/, '')
 
 /**
- * Sidebar group the page sits in, or null
+ * The innermost group holding a link, or null
+ * @param items sidebar entries to search
+ * @param path the page's path
+ * @param parent the group the entries sit in
  */
-const group = computed<string | null>(() => {
+const groupOf = (
+  items: readonly DefaultTheme.SidebarItem[],
+  path: string,
+  parent: string | null,
+): string | null => {
+  for (const item of items) {
+    if (item.link !== undefined && normalise(item.link) === path) return parent
+    if (item.items === undefined) continue
+
+    const found = groupOf(item.items, path, item.text ?? parent)
+    if (found !== null) return found
+  }
+
+  return null
+}
+
+/**
+ * Section, group and page title, in order
+ */
+const trail = computed<string[]>(() => {
   const path = normalise(
     `/${data.page.value.relativePath.replace(/\.md$/, '')}`,
   )
   const sidebar = data.theme.value.sidebar
-  const groups = Array.isArray(sidebar) ? sidebar : []
+  const items = Array.isArray(sidebar) ? sidebar : []
+  const section = (data.theme.value.nav ?? []).find(
+    (entry: DefaultTheme.NavItem): boolean =>
+      'activeMatch' in entry &&
+      entry.activeMatch !== undefined &&
+      new RegExp(entry.activeMatch).test(path),
+  )?.text
 
-  for (const entry of groups) {
-    const items = entry.items ?? []
-    const found = items.some(
-      (item: DefaultTheme.SidebarItem): boolean =>
-        item.link !== undefined && normalise(item.link) === path,
-    )
-    if (found) return entry.text ?? null
-  }
-
-  return null
+  const steps = [section, groupOf(items, path, null), data.page.value.title]
+  return steps.filter(
+    (step: string | null | undefined, index: number): step is string =>
+      typeof step === 'string' &&
+      step.length > 0 &&
+      steps.indexOf(step) === index,
+  )
 })
 </script>
 
 <template>
-  <p v-if="group !== null" class="breadcrumb">{{ group }}</p>
+  <nav v-if="trail.length > 1" class="breadcrumb" aria-label="Breadcrumb">
+    <template v-for="(step, index) in trail" :key="step">
+      <span v-if="index > 0" aria-hidden="true">/</span>
+      <span :class="{ current: index === trail.length - 1 }">{{ step }}</span>
+    </template>
+  </nav>
 </template>
 
 <style scoped>
 .breadcrumb {
-  margin: 0 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--nf-dim);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.current {
   color: var(--nf-muted);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 20px;
-  letter-spacing: -0.01em;
 }
 </style>

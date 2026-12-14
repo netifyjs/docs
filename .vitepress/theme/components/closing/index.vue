@@ -4,9 +4,10 @@ import { withBase } from 'vitepress'
 
 <template>
   <section class="closing">
-    <code class="install"><span>$</span> bun add @netifyjs/netify</code>
-    <h2>Write your first server</h2>
-    <p>The guide starts with a TCP echo server and builds up from there.</p>
+    <p class="command">$ bun add @netifyjs/netify</p>
+    <h2 class="title">
+      Write your first server<span class="cursor" aria-hidden="true">_</span>
+    </h2>
     <div class="actions">
       <a class="button primary" :href="withBase('/guide/first-server')">
         Start the guide
@@ -18,69 +19,54 @@ import { withBase } from 'vitepress'
 
 <style scoped>
 .closing {
-  position: relative;
-  display: flex;
-  overflow: hidden;
-  flex-direction: column;
-  align-items: center;
-  padding: 24px 0;
   text-align: center;
 }
 
-.closing > * {
-  position: relative;
-  z-index: 1;
-}
-
-.install {
-  margin-bottom: 22px;
-  padding: 5px 12px;
-  border: 1px solid var(--nf-line-strong);
-  border-radius: 0;
-  background: var(--nf-surface);
-  color: var(--nf-fg-soft);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12.5px;
-}
-
-.install span {
-  color: var(--nf-faint);
-}
-
-h2 {
+.command {
   margin: 0;
-  color: var(--nf-fg);
-  font-size: clamp(30px, 3.2vw, 46px);
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
-}
-
-h2 span {
   color: var(--nf-faint);
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
 }
 
-p {
-  margin: 16px 0 0;
-  color: var(--nf-muted);
-  font-size: 15px;
+.title {
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+  color: var(--nf-fg);
+  font-size: clamp(36px, 5vw, 56px);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.036em;
+}
+
+.cursor {
+  animation: blink 1.05s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
 }
 
 .actions {
   display: flex;
-  gap: 10px;
-  margin-top: 26px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 40px;
 }
 
 .button {
-  display: inline-flex;
+  display: flex;
+  height: 46px;
+  box-sizing: border-box;
   align-items: center;
-  height: 38px;
-  padding: 0 16px;
-  border: 1px solid var(--nf-line-strong);
-  border-radius: 0;
+  padding: 0 20px;
+  border: 1px solid var(--nf-edge);
   color: var(--nf-fg);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   text-decoration: none;
   transition:
@@ -100,5 +86,11 @@ p {
 
 .button.primary:hover {
   opacity: 0.88;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor {
+    animation: none;
+  }
 }
 </style>

@@ -144,7 +144,12 @@ export class ResultsReader {
  */
 export default defineLoader({
   /**
-   * Reads them, or returns nothing when there are none
+   * Reloads on snapshot updates
+   */
+  watch: ['./snapshot.json'],
+
+  /**
+   * Reads them, or returns nothing if none exist
    */
   async load(): Promise<Results> {
     return ResultsReader.read()
