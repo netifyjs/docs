@@ -1,6 +1,6 @@
 ---
 title: Introduction
-description: 'Netify is a Netty-style networking library for Bun, where TCP, UDP and WebSocket servers are built from small handler classes chained into a pipeline.'
+description: 'Netify is a Netty-style networking library for Bun and Node.js, where TCP, UDP and WebSocket servers are built from small handler classes chained into a pipeline.'
 ---
 
 <script setup>

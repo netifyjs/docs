@@ -1,6 +1,6 @@
 ---
 title: Game servers in JavaScript
-description: 'Build a multiplayer game server on Bun with Netify. The tick loop, broadcasts, packed state, picking a transport and sharding zones.'
+description: 'Build a multiplayer game server on Bun or Node.js with Netify. The tick loop, broadcasts, packed state, picking a transport and sharding zones.'
 ---
 
 # Game servers

@@ -1,6 +1,6 @@
 ---
 title: UDP server in Bun
-description: 'Send and receive UDP datagrams in Bun with DatagramBootstrap. Replies, connected sockets, sending to many players, broadcast and multicast.'
+description: 'Send and receive UDP datagrams on Bun or Node.js with DatagramBootstrap. Replies, connected sockets, sending to many players, broadcast and multicast.'
 ---
 
 # UDP

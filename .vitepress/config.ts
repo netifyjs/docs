@@ -47,7 +47,7 @@ const STRUCTURED = JSON.stringify({
       name: 'NetifyJS',
       alternateName: ['netifyjs', 'Netify', 'netify.js', '@netifyjs/netify'],
       description:
-        'A Netty-inspired networking framework for Bun and Node.js, for TCP, UDP, reliable UDP and WebSocket servers, with the parts to write your own game protocol.',
+        'Netty-style networking for Bun and Node.js. Build TCP, UDP, WebSocket and HTTP servers with one pipeline, frame your own wire protocol and run it across every core.',
       keywords:
         'Bun, Node.js, TypeScript, Netty, networking, game server, multiplayer, TCP, UDP, WebSocket, Socket.IO alternative, game protocol',
       url: SITE,
@@ -100,7 +100,7 @@ const headOf = (page: PageData): HeadConfig[] => {
   const url = urlOf(page)
   const title =
     page.relativePath === 'index.md'
-      ? 'NetifyJS | Netty-inspired networking for Bun and Node.js'
+      ? 'NetifyJS | Raw sockets, zero boilerplate, for Bun and Node.js'
       : `${page.title} | NetifyJS`
   const description = page.description
 
@@ -134,7 +134,7 @@ export default defineConfig({
    * The site description
    */
   description:
-    'A Netty-inspired networking framework for Bun and Node.js, for TCP, UDP, reliable UDP and WebSocket servers, with the parts to write your own game protocol.',
+    'Netty-style networking for Bun and Node.js. Build TCP, UDP, WebSocket and HTTP servers with one pipeline, frame your own wire protocol and run it across every core.',
   /**
    * Extra head tags
    */
@@ -151,7 +151,7 @@ export default defineConfig({
       'meta',
       {
         property: 'og:image:alt',
-        content: 'Netify, networking for game servers on Bun and Node.js',
+        content: 'Netify. Raw sockets, zero boilerplate.',
       },
     ],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],

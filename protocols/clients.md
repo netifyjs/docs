@@ -1,6 +1,6 @@
 ---
 title: Protocol clients
-description: 'Connect to your own protocol from Bun with a Netify client, wait for replies in tests and run bots for load testing.'
+description: 'Connect to your own protocol from Bun or Node.js with a Netify client, wait for replies in tests and run bots for load testing.'
 ---
 
 # Clients

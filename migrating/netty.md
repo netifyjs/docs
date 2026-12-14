@@ -1,6 +1,6 @@
 ---
 title: Migrating from Netty to Bun
-description: 'Netify brings Netty channels, pipelines, handlers and codecs to Bun and TypeScript. The class names, what changed and how to port a handler.'
+description: 'Netify brings Netty channels, pipelines, handlers and codecs to TypeScript on Bun and Node.js. The class names, what changed and how to port a handler.'
 ---
 
 # From Netty

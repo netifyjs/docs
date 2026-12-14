@@ -1,6 +1,6 @@
 ---
 title: Reliable UDP for games
-description: 'Reliable UDP in Bun with acks, resends, ordering and fragmentation. Lanes keep chat reliable while position updates skip the resends.'
+description: 'Reliable UDP on Bun and Node.js with acks, resends, ordering and fragmentation. Lanes keep chat reliable while position updates skip the resends.'
 ---
 
 # Reliable UDP

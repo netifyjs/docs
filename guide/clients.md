@@ -1,6 +1,6 @@
 ---
 title: TCP, UDP and WebSocket clients in Bun
-description: 'Connect to servers from Bun with Netify. TCP clients with framing and replies, reconnecting, TLS, UDP, reliable UDP, WebSocket and HTTP.'
+description: 'Connect to servers from Bun or Node.js with Netify. TCP clients with framing and replies, reconnecting, TLS, UDP, reliable UDP, WebSocket and HTTP.'
 ---
 
 # Clients

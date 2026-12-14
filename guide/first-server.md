@@ -1,6 +1,6 @@
 ---
 title: Your first TCP server in Bun
-description: 'Build a TCP echo server and client in Bun with Netify, then change the server to read lines of text.'
+description: 'Build a TCP echo server and client on Bun or Node.js with Netify, then change the server to read lines of text.'
 ---
 
 # Your first server

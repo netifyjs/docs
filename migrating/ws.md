@@ -1,6 +1,6 @@
 ---
 title: Migrating from ws to Bun
-description: 'Port a ws WebSocket server to Netify on Bun. Connections, messages, verifyClient and broadcasts mapped to handlers, the upgrade hook and native topics.'
+description: 'Port a ws WebSocket server to Netify on Bun or Node.js. Connections, messages, verifyClient and broadcasts mapped to handlers, the upgrade hook and native topics.'
 ---
 
 # From ws

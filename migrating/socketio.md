@@ -1,6 +1,6 @@
 ---
 title: Socket.IO alternative for Bun
-description: 'A Socket.IO alternative for Bun. Move events, rooms, middleware and broadcasts over to native WebSocket handlers and topics, with code for both.'
+description: 'A Socket.IO alternative for Bun and Node.js. Move events, rooms, middleware and broadcasts over to native WebSocket handlers and topics, with code for both.'
 ---
 
 # Socket.IO alternative for Bun

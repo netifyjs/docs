@@ -1,6 +1,6 @@
 ---
 title: HTTP codecs
-description: "Netify's HTTP/1.x codecs for Bun, modelled on Netty's, with keep-alive, pipelining, streamed bodies and size limits."
+description: "Netify's HTTP/1.x codecs for Bun and Node.js, modelled on Netty's, with keep-alive, pipelining, streamed bodies and size limits."
 ---
 
 # HTTP
