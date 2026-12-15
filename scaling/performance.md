@@ -100,12 +100,12 @@ Netify runs as 4 processes sharing one port through [`Cluster`](/scaling/cluster
 
 | Test           | Bun 1 core  | Bun 4 cores | Node 1 core | Node 4 cores |
 | -------------- | ----------- | ----------- | ----------- | ------------ |
-| TCP echo       | 5.59M msg/s | 18.0M msg/s | 3.75M msg/s | 12.5M msg/s  |
+| TCP echo       | 5.59M msg/s | 18.0M msg/s | 3.75M msg/s | 13.6M msg/s  |
 | UDP echo       | 315k msg/s  | 1.06M msg/s | 157k msg/s  | 547k msg/s   |
 | HTTP plaintext | 1.28M req/s | 4.13M req/s | 746k req/s  | 2.68M req/s  |
-| WebSocket echo | 1.66M msg/s | 2.19M msg/s | 1.27M msg/s | 1.72M msg/s  |
+| WebSocket echo | 3.21M msg/s | 11.4M msg/s | 2.19M msg/s | 7.76M msg/s  |
 
-With the load on the same machine, 4 cores give a little over three times one core for TCP, UDP and HTTP. WebSocket clients cost more to run and hit their limit first. UDP runs one port per worker, since Bun's UDP sockets can't share a port between processes.
+With the load on the same machine, 4 cores give a little over three times one core across TCP, UDP, HTTP and WebSocket. UDP runs one port per worker, since Bun's UDP sockets can't share a port between processes.
 
 ## Between shards
 
@@ -141,7 +141,7 @@ Netify's two WebSocket setups on the `websocket` benchmark, which drives one ser
 
 Bare `Bun.serve` got the same. The load generator holds all three back.
 
-Broadcasting to a room of 1000 sockets, native topics reached about 1.8M deliveries a second in the `fanout` benchmark. The framework suite pushes harder and got 5.6M, against 320k for `ws`.
+Broadcasting to a room of 1000 sockets, native topics reached about 1.8M deliveries a second in the `fanout` benchmark. The framework suite pushes harder and got 5.6M on Bun and 4.0M on Node, against 320k for `ws`.
 
 ## Reliable UDP
 
