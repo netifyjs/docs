@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
+import Announce from '#theme/components/announce/index.vue'
 import Benchmarks from '#theme/components/benchmarks/index.vue'
 import Build from '#theme/components/build/index.vue'
 import Closing from '#theme/components/closing/index.vue'
@@ -64,6 +65,7 @@ onBeforeUnmount((): void => {
 
 <template>
   <div ref="root" class="landing">
+    <Announce />
     <Navbar />
     <Hero />
 
@@ -95,27 +97,49 @@ onBeforeUnmount((): void => {
   max-width: 1200px;
   box-sizing: border-box;
   margin: 0 auto;
-  padding: 0 32px;
+  border-right: 1px solid var(--nf-line);
+  border-left: 1px solid var(--nf-line);
+  counter-reset: section;
 }
 
 .section {
-  padding-top: 144px;
+  position: relative;
+  padding: 96px 32px;
+  border-top: 1px solid var(--nf-line);
+  counter-increment: section;
   scroll-margin-top: 60px;
 }
 
-.section.runtimes {
-  padding-top: 96px;
+.section:first-child {
+  border-top: 0;
 }
 
-.section.protocols {
-  padding-top: 128px;
+.section::before,
+.section::after {
+  position: absolute;
+  top: -5px;
+  width: 9px;
+  height: 9px;
+  background:
+    linear-gradient(var(--nf-faint), var(--nf-faint)) center / 9px 1px no-repeat,
+    linear-gradient(var(--nf-faint), var(--nf-faint)) center / 1px 9px no-repeat;
+  content: '';
+  pointer-events: none;
+}
+
+.section::before {
+  left: -5px;
+}
+
+.section::after {
+  right: -5px;
 }
 
 .section.closing {
-  padding-bottom: 120px;
+  padding: 0;
 }
 
-.section.reveal {
+.section.reveal > * {
   opacity: 0;
   transform: translateY(20px);
   transition:
@@ -123,24 +147,23 @@ onBeforeUnmount((): void => {
     transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.section.reveal.in {
+.section.reveal.in > * {
   opacity: 1;
   transform: none;
 }
 
 @media (max-width: 640px) {
   .main {
-    padding: 0 20px;
+    border: 0;
   }
 
-  .section,
-  .section.runtimes,
-  .section.protocols {
-    padding-top: 96px;
+  .section {
+    padding: 80px 20px;
   }
 
-  .section.closing {
-    padding-bottom: 88px;
+  .section::before,
+  .section::after {
+    display: none;
   }
 }
 </style>

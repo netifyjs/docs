@@ -1,14 +1,12 @@
 <script lang="ts" setup>
-import { ArrowRight, Check, Copy } from 'lucide-vue-next'
+import { ArrowRight, Check, Copy, Github } from 'lucide-vue-next'
 import { withBase } from 'vitepress'
 import { computed, ref } from 'vue'
 
-import Dither from '#theme/components/dither/index.vue'
-import { data as release } from '#theme/release/index.data'
+import Stack from '#theme/components/stack/index.vue'
 import { data as results } from '#theme/results/index.data'
 import type { HeadlineStat } from '#theme/types/headline/index'
 import { Headline } from '#theme/utils/headline/index'
-import { LatestRelease } from '#theme/utils/release/index'
 
 /**
  * A runtime the install box can show
@@ -70,11 +68,6 @@ const command = computed<string>(
 const STATS: readonly HeadlineStat[] = Headline.of(results)
 
 /**
- * Latest version on npm, or null
- */
-const version = LatestRelease.use(release.version)
-
-/**
  * Whether the command was just copied
  */
 const copied = ref<boolean>(false)
@@ -94,75 +87,81 @@ const copy = async (): Promise<void> => {
 
 <template>
   <header class="hero">
-    <div class="art" aria-hidden="true">
-      <Dither />
-    </div>
+    <div class="frame">
+      <span class="tick tl" aria-hidden="true" />
+      <span class="tick tr" aria-hidden="true" />
 
-    <div class="inner">
-      <a class="release" href="https://github.com/netifyjs/netify/releases">
-        {{ version === null ? 'v1.0.0' : `v${version}` }}
-        <span class="notes">Release notes <ArrowRight :size="12" /></span>
-      </a>
-      <h1 class="title">
-        Raw sockets,<br class="break" />
-        zero boilerplate
-      </h1>
-      <p class="lead">
-        Build TCP, UDP, WebSocket and HTTP servers on Bun and Node.js with one
-        pipeline. Frame your own wire protocol and run it across every core.
-      </p>
-      <div class="actions">
-        <a class="start" :href="withBase('/guide/introduction')">
-          Get started <ArrowRight :size="15" />
-        </a>
-        <div class="install">
-          <div class="runtimes" role="group" aria-label="Package manager">
-            <button
-              v-for="option in RUNTIMES"
-              :key="option.name"
-              type="button"
-              class="runtime"
-              :class="{ active: runtime === option.name }"
-              :aria-pressed="runtime === option.name"
-              :title="option.title"
-              @click="runtime = option.name"
+      <div class="split">
+        <div class="intro">
+          <h1 class="title">Raw sockets, zero&nbsp;boilerplate</h1>
+          <p class="lead">
+            Build TCP, UDP, WebSocket and HTTP servers on Bun and Node.js with
+            one pipeline. Frame your own wire protocol and run it across every
+            core.
+          </p>
+          <div class="actions">
+            <a class="button primary" :href="withBase('/guide/introduction')">
+              Get started <ArrowRight :size="15" />
+            </a>
+            <a class="button" href="https://github.com/netifyjs/netify">
+              <Github :size="15" /> View on GitHub
+            </a>
+          </div>
+          <div class="install">
+            <div class="runtimes" role="group" aria-label="Package manager">
+              <button
+                v-for="option in RUNTIMES"
+                :key="option.name"
+                type="button"
+                class="runtime"
+                :class="{ active: runtime === option.name }"
+                :aria-pressed="runtime === option.name"
+                :title="option.title"
+                @click="runtime = option.name"
+              >
+                {{ option.label }}
+              </button>
+            </div>
+            <span class="command"
+              ><span class="prompt">$</span> {{ command }}</span
             >
-              {{ option.label }}
+            <button
+              type="button"
+              class="copy"
+              aria-label="Copy install command"
+              @click="copy"
+            >
+              <Check v-if="copied" :size="15" />
+              <Copy v-else :size="15" />
             </button>
           </div>
-          <span class="command"
-            ><span class="prompt">$</span> {{ command }}</span
-          >
-          <button
-            type="button"
-            class="copy"
-            aria-label="Copy install command"
-            @click="copy"
-          >
-            <Check v-if="copied" :size="15" />
-            <Copy v-else :size="15" />
-          </button>
+          <ul class="meta">
+            <li>TypeScript</li>
+            <li>No runtime dependencies</li>
+            <li>Bun 1.4 or Node.js 22.15</li>
+          </ul>
+        </div>
+
+        <div class="art">
+          <Stack />
         </div>
       </div>
-      <p class="meta">
-        <a href="https://github.com/netifyjs/netify">Open source</a>
-        <span class="slash" aria-hidden="true">/</span>
-        <span>TypeScript</span>
-        <span class="slash" aria-hidden="true">/</span>
-        <span>No runtime dependencies</span>
-        <span class="slash" aria-hidden="true">/</span>
-        <span>Bun 1.4 or Node.js 22.15</span>
-      </p>
 
-      <dl v-if="STATS.length > 0" class="stats">
-        <div v-for="stat in STATS" :key="stat.text" class="stat">
-          <dt class="text">{{ stat.text }}</dt>
-          <dd class="value">
-            {{ stat.value
-            }}<span v-if="stat.unit !== ''" class="unit"> {{ stat.unit }}</span>
-          </dd>
-        </div>
-      </dl>
+      <div v-if="STATS.length > 0" class="strip">
+        <span class="tick ml" aria-hidden="true" />
+        <span class="tick mr" aria-hidden="true" />
+        <dl class="stats">
+          <div v-for="stat in STATS" :key="stat.text" class="stat">
+            <dt class="text">{{ stat.text }}</dt>
+            <dd class="value">
+              {{ stat.value
+              }}<span v-if="stat.unit !== ''" class="unit">
+                {{ stat.unit }}</span
+              >
+            </dd>
+          </div>
+        </dl>
+      </div>
     </div>
   </header>
 </template>
@@ -170,69 +169,119 @@ const copy = async (): Promise<void> => {
 <style scoped>
 .hero {
   position: relative;
-  overflow: hidden;
   border-bottom: 1px solid var(--nf-line);
 }
 
-.art {
-  position: absolute;
-  overflow: hidden;
-  inset: 0;
-}
-
-.inner {
+.frame {
   position: relative;
   max-width: 1200px;
   box-sizing: border-box;
   margin: 0 auto;
-  padding: 120px 32px 0;
+  border-right: 1px solid var(--nf-line);
+  border-left: 1px solid var(--nf-line);
 }
 
-.release {
-  display: inline-flex;
-  height: 28px;
-  box-sizing: border-box;
-  align-items: center;
-  gap: 10px;
-  padding: 0 4px 0 10px;
-  border: 1px solid var(--nf-edge);
-  background: color-mix(in srgb, var(--nf-surface) 60%, transparent);
-  color: var(--nf-muted);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-  text-decoration: none;
-  transition: border-color 0.15s;
+.tick {
+  position: absolute;
+  z-index: 1;
+  top: -5px;
+  width: 9px;
+  height: 9px;
+  pointer-events: none;
 }
 
-.release:hover {
-  border-color: var(--nf-faint);
+.tick::before,
+.tick::after {
+  position: absolute;
+  background: var(--nf-faint);
+  content: '';
 }
 
-.notes {
+.tick::before {
+  top: 4px;
+  left: 0;
+  width: 9px;
+  height: 1px;
+}
+
+.tick::after {
+  top: 0;
+  left: 4px;
+  width: 1px;
+  height: 9px;
+}
+
+.tl,
+.ml {
+  left: -5px;
+}
+
+.tr,
+.mr {
+  right: -5px;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.intro {
   display: flex;
-  height: 20px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 88px 32px 80px;
+}
+
+.art {
+  position: relative;
+  display: flex;
+  overflow: hidden;
   align-items: center;
-  gap: 6px;
-  padding: 0 8px;
-  background: var(--nf-chip);
-  color: var(--nf-fg);
+  justify-content: center;
+  padding: 48px 32px;
+  border-left: 1px solid var(--nf-line);
+}
+
+.art::before {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    var(--nf-edge) 1px,
+    transparent 0
+  );
+  background-size: 18px 18px;
+  mask-image: radial-gradient(
+    ellipse 70% 70% at 50% 50%,
+    #000 40%,
+    transparent
+  );
+  content: '';
+  pointer-events: none;
+}
+
+.art > * {
+  position: relative;
 }
 
 .title {
-  max-width: 760px;
-  margin: 28px 0 0;
+  max-width: 520px;
+  margin: 0;
   color: var(--nf-fg);
-  font-size: clamp(40px, 6vw, 76px);
+  font-size: clamp(40px, 5vw, 64px);
   font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.04em;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
 }
 
 .lead {
-  max-width: 540px;
-  margin: 28px 0 0;
+  max-width: 440px;
+  margin: 20px 0 0;
   color: var(--nf-muted);
-  font-size: 18px;
+  font-size: 17px;
   line-height: 1.6;
   text-wrap: pretty;
 }
@@ -241,45 +290,60 @@ const copy = async (): Promise<void> => {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 40px;
+  margin-top: 36px;
 }
 
-.start {
-  display: flex;
-  height: 46px;
+.button {
+  display: inline-flex;
+  height: 40px;
   box-sizing: border-box;
   align-items: center;
   gap: 8px;
-  padding: 0 20px;
-  background: var(--nf-fg);
-  color: var(--nf-surface);
-  font-size: 15px;
+  padding: 0 16px;
+  border: 1px solid var(--nf-edge);
+  color: var(--nf-fg);
+  font-size: 14px;
   font-weight: 500;
   text-decoration: none;
-  transition: opacity 0.15s;
+  transition:
+    border-color 0.15s,
+    opacity 0.15s;
+  white-space: nowrap;
 }
 
-.start:hover {
+.button:hover {
+  border-color: var(--nf-faint);
+}
+
+.primary {
+  border-color: var(--nf-fg);
+  background: var(--nf-fg);
+  color: var(--nf-surface);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--nf-fg) 10%, transparent);
+}
+
+.primary:hover {
+  border-color: var(--nf-fg);
   opacity: 0.88;
 }
 
 .install {
   display: flex;
-  height: 46px;
+  height: 40px;
   box-sizing: border-box;
   align-items: center;
-  border: 1px solid var(--nf-edge);
-  background: color-mix(in srgb, var(--nf-surface) 70%, transparent);
+  margin-top: 16px;
+  border: 1px dashed var(--nf-edge);
 }
 
 .runtimes {
   display: flex;
   height: 100%;
-  border-right: 1px solid var(--nf-edge);
+  border-right: 1px dashed var(--nf-edge);
 }
 
 .runtime {
-  padding: 0 14px;
+  padding: 0 12px;
   color: var(--nf-faint);
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
@@ -287,33 +351,32 @@ const copy = async (): Promise<void> => {
 }
 
 .runtime:hover {
-  color: var(--nf-muted);
+  color: var(--nf-fg);
 }
 
 .runtime.active {
-  box-shadow: inset 0 -1px 0 var(--nf-fg);
   color: var(--nf-fg);
 }
 
 .command {
-  padding: 0 4px 0 16px;
+  padding: 0 4px 0 14px;
   color: var(--nf-fg);
   font-family: var(--vp-font-family-mono);
-  font-size: 14px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
 .prompt {
-  color: var(--nf-dim);
+  color: var(--nf-faint);
 }
 
 .copy {
   display: flex;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   align-items: center;
   justify-content: center;
-  margin: 0 6px 0 8px;
+  margin: 0 4px 0 6px;
   color: var(--nf-faint);
   transition: color 0.15s;
 }
@@ -322,71 +385,60 @@ const copy = async (): Promise<void> => {
   color: var(--nf-fg);
 }
 
-.runtime:focus-visible,
-.copy:focus-visible {
-  outline: 1px solid var(--nf-fg);
-  outline-offset: -4px;
-}
-
 .meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
-  margin: 28px 0 0;
+  gap: 6px 0;
+  margin: 24px 0 0;
+  padding: 0;
   color: var(--nf-faint);
   font-family: var(--vp-font-family-mono);
-  font-size: 12px;
+  font-size: 11px;
+  list-style: none;
 }
 
-.meta a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.meta a:hover {
-  color: var(--nf-fg);
-}
-
-.slash {
+.meta li + li::before {
+  margin: 0 10px;
   color: var(--nf-slash);
+  content: '/';
+}
+
+.strip {
+  position: relative;
+  border-top: 1px solid var(--nf-line);
 }
 
 .stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 104px 0 0;
-  border-top: 1px solid var(--nf-line);
-  background: color-mix(in srgb, var(--nf-surface) 75%, transparent);
+  margin: 0;
 }
 
 .stat {
   display: flex;
   flex-direction: column-reverse;
-  padding: 28px 24px 32px;
-  border-right: 1px solid var(--nf-line);
+  justify-content: flex-end;
+  padding: 28px 32px 32px;
+  border-left: 1px solid var(--nf-line);
 }
 
 .stat:first-child {
-  padding-left: 0;
-}
-
-.stat:last-child {
-  border-right: 0;
+  border-left: 0;
 }
 
 .value {
   margin: 0;
   color: var(--nf-fg);
-  font-size: 34px;
+  font-size: 30px;
   font-weight: 500;
   line-height: 1.1;
   letter-spacing: -0.03em;
 }
 
 .unit {
-  margin-left: 4px;
+  margin-left: 2px;
   color: var(--nf-faint);
-  font-size: 15px;
+  font-size: 14px;
   letter-spacing: 0;
 }
 
@@ -394,20 +446,26 @@ const copy = async (): Promise<void> => {
   margin-top: 8px;
   color: var(--nf-faint);
   font-family: var(--vp-font-family-mono);
-  font-size: 12px;
+  font-size: 11px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .art {
+    padding: 24px 20px 32px;
+    border-top: 1px solid var(--nf-line);
+    border-left: 0;
+  }
+
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .stat:nth-child(2n) {
-    border-right: 0;
-  }
-
   .stat:nth-child(2n + 1) {
-    padding-left: 0;
+    border-left: 0;
   }
 
   .stat:nth-child(n + 3) {
@@ -416,26 +474,29 @@ const copy = async (): Promise<void> => {
 }
 
 @media (max-width: 640px) {
-  .inner {
-    padding: 72px 20px 0;
+  .frame {
+    border: 0;
   }
 
-  .break {
+  .tick {
     display: none;
+  }
+
+  .intro {
+    padding: 56px 20px 48px;
   }
 
   .lead {
     font-size: 16px;
   }
 
-  .actions,
   .install {
     width: 100%;
   }
 
-  .start {
+  .button {
+    flex: 1;
     justify-content: center;
-    width: 100%;
   }
 
   .command {
@@ -443,15 +504,22 @@ const copy = async (): Promise<void> => {
     flex: 1;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 13px;
   }
 
-  .stats {
-    margin-top: 64px;
+  .stat {
+    padding: 24px 20px 28px;
   }
 
   .value {
-    font-size: 28px;
+    font-size: 26px;
+  }
+
+  .meta {
+    gap: 6px 16px;
+  }
+
+  .meta li + li::before {
+    content: none;
   }
 }
 </style>

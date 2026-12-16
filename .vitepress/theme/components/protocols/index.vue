@@ -96,6 +96,23 @@ const PROTOCOLS: readonly Protocol[] = [
 const active = ref<string>('tcp')
 
 /**
+ * Centre of a transport along the bottom of the fan-out
+ * @param index place in the list
+ */
+const spot = (index: number): number => 40 + index * 80
+
+/**
+ * Short names for the fan-out
+ */
+const SHORT: Readonly<Record<string, string>> = {
+  tcp: 'tcp',
+  udp: 'udp',
+  reliable: 'rudp',
+  websocket: 'ws',
+  http: 'http',
+}
+
+/**
  * The transport on show, with its details
  */
 const current = computed<Protocol | undefined>((): Protocol | undefined =>
@@ -140,6 +157,34 @@ const current = computed<Protocol | undefined>((): Protocol | undefined =>
               {{ protocol.title }} guide <ArrowRight :size="13" />
             </a>
           </div>
+        </li>
+        <li class="spare" aria-hidden="true">
+          <p class="caption">One handler, every transport</p>
+          <svg class="fan" viewBox="0 0 400 150">
+            <rect class="handler" x="150" y="8" width="100" height="30" />
+            <text class="handler-name" x="200" y="27" text-anchor="middle">
+              Chat
+            </text>
+            <path class="bus" d="M 200 38 V 72 M 40 72 H 360" />
+            <g
+              v-for="(protocol, index) in PROTOCOLS"
+              :key="protocol.key"
+              class="leg"
+              :class="{ on: protocol.key === active }"
+              @click="active = protocol.key"
+            >
+              <path class="bus" :d="`M ${String(spot(index))} 72 V 108`" />
+              <path
+                v-if="protocol.key === active"
+                class="wire"
+                :d="`M 200 38 V 72 H ${String(spot(index))} V 108`"
+              />
+              <rect :x="spot(index) - 32" y="108" width="64" height="28" />
+              <text :x="spot(index)" y="126" text-anchor="middle">
+                {{ SHORT[protocol.key] ?? protocol.key }}
+              </text>
+            </g>
+          </svg>
         </li>
       </ul>
 
@@ -188,8 +233,85 @@ const current = computed<Protocol | undefined>((): Protocol | undefined =>
   border-bottom: 1px solid var(--nf-line-strong);
 }
 
-.row:last-child {
-  border-bottom: 0;
+.spare {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  padding: 28px 24px;
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    var(--nf-line-strong) 1px,
+    transparent 0
+  );
+  background-size: 14px 14px;
+}
+
+.caption {
+  margin: 0;
+  color: var(--nf-faint);
+  font-family: var(--vp-font-family-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fan {
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  overflow: visible;
+}
+
+.fan rect {
+  fill: var(--nf-surface);
+  stroke: var(--nf-edge);
+}
+
+.fan text {
+  fill: var(--nf-dim);
+  font-family: var(--vp-font-family-mono);
+  font-size: 11px;
+}
+
+.fan .handler {
+  stroke: var(--nf-faint);
+}
+
+.fan .handler-name {
+  fill: var(--nf-fg);
+}
+
+.bus {
+  fill: none;
+  stroke: var(--nf-edge);
+}
+
+.wire {
+  fill: none;
+  stroke: var(--nf-fg);
+  stroke-dasharray: 6 6;
+  animation: flow 0.9s linear infinite;
+}
+
+.leg {
+  cursor: pointer;
+}
+
+.leg.on rect {
+  stroke: var(--nf-fg);
+}
+
+.leg.on text,
+.leg:hover text {
+  fill: var(--nf-fg);
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: -12;
+  }
 }
 
 .row.active {
@@ -363,10 +485,15 @@ const current = computed<Protocol | undefined>((): Protocol | undefined =>
     border-right: 0;
     border-bottom: 1px solid var(--nf-line-strong);
   }
+
+  .spare {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cursor {
+  .cursor,
+  .wire {
     animation: none;
   }
 }

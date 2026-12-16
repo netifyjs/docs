@@ -3,17 +3,31 @@ import { ArrowRight } from 'lucide-vue-next'
 import { withBase } from 'vitepress'
 
 /**
- * What works differently, top to bottom then across
+ * A Netty topic and where the guide covers it
  */
-const TOPICS: readonly string[] = [
-  'Building blocks',
-  'Threads',
-  'Slow handlers',
-  'Writes',
-  'Buffers',
-  'WebSocket',
-  'Reliable UDP',
-  'Scaling out',
+type Topic = {
+  /**
+   * What the topic is called
+   */
+  readonly title: string
+  /**
+   * Page and section covering it
+   */
+  readonly link: string
+}
+
+/**
+ * Netty topics the migration guide walks through
+ */
+const TOPICS: readonly Topic[] = [
+  { title: 'Building blocks', link: '/migrating/netty#names' },
+  { title: 'Threads', link: '/migrating/netty#threads' },
+  { title: 'Slow handlers', link: '/migrating/netty#async-work' },
+  { title: 'Writes', link: '/migrating/netty#writes' },
+  { title: 'Buffers', link: '/migrating/netty#buffers' },
+  { title: 'WebSocket', link: '/migrating/netty#beyond-netty' },
+  { title: 'Reliable UDP', link: '/migrating/netty#beyond-netty' },
+  { title: 'Scaling out', link: '/migrating/netty#beyond-netty' },
 ]
 </script>
 
@@ -27,9 +41,12 @@ const TOPICS: readonly string[] = [
       </a>
     </div>
     <ol class="topics">
-      <li v-for="(topic, index) in TOPICS" :key="topic">
-        <span class="number">0{{ index + 1 }}</span
-        >{{ topic }}
+      <li v-for="(topic, index) in TOPICS" :key="topic.title">
+        <a class="topic" :href="withBase(topic.link)">
+          <span class="number">0{{ index + 1 }}</span>
+          <span class="name">{{ topic.title }}</span>
+          <ArrowRight class="arrow" :size="14" />
+        </a>
       </li>
     </ol>
   </section>
@@ -41,9 +58,6 @@ const TOPICS: readonly string[] = [
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 40px 64px;
-  padding: 48px 0;
-  border-top: 1px solid var(--nf-line-strong);
-  border-bottom: 1px solid var(--nf-line-strong);
 }
 
 .side {
@@ -58,6 +72,15 @@ const TOPICS: readonly string[] = [
   font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+
+.label::before {
+  margin-right: 12px;
+  padding: 3px 6px;
+  border: 1px solid var(--nf-edge);
+  color: var(--nf-fg);
+  content: counter(section, decimal-leading-zero);
+  letter-spacing: 0.04em;
 }
 
 .title {
@@ -92,22 +115,65 @@ const TOPICS: readonly string[] = [
 .topics {
   display: grid;
   min-width: 0;
-  flex: 1 1 480px;
-  grid-auto-flow: column;
+  flex: 1 1 560px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(4, auto);
-  gap: 14px 40px;
+  gap: 1px;
   margin: 0;
   padding: 0;
-  color: var(--nf-fg-soft);
-  font-size: 15px;
+  border: 1px solid var(--nf-line-strong);
+  background: var(--nf-line-strong);
   list-style: none;
 }
 
+.topic {
+  display: flex;
+  height: 100%;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  background: var(--nf-surface);
+  color: var(--nf-fg-soft);
+  font-size: 15px;
+  text-decoration: none;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.topic:hover {
+  background: var(--nf-raised);
+  color: var(--nf-fg);
+}
+
 .number {
-  margin-right: 12px;
   color: var(--nf-dim);
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
+}
+
+.name {
+  flex: 1;
+}
+
+.arrow {
+  color: var(--nf-dim);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+
+.topic:hover .arrow {
+  color: var(--nf-fg);
+  opacity: 1;
+  transform: none;
+}
+
+@media (max-width: 640px) {
+  .topics {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

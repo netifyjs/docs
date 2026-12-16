@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { withBase } from 'vitepress'
 
+import Glyph from '#theme/components/glyph/index.vue'
 import Intro from '#theme/components/intro/index.vue'
 
 /**
@@ -19,6 +20,10 @@ type Part = {
    * The page about it
    */
   readonly link: string
+  /**
+   * The picture above it
+   */
+  readonly kind: 'packets' | 'routing' | 'scaling'
 }
 
 /**
@@ -43,16 +48,19 @@ const PARTS: readonly Part[] = [
     title: 'Packets',
     text: 'Schemas, formats, custom formats and direct writes.',
     link: '/protocols/packets',
+    kind: 'packets',
   },
   {
     title: 'Routing',
     text: 'Route by class or by field, with sessions and events.',
     link: '/protocols/custom#handling-packets',
+    kind: 'routing',
   },
   {
     title: 'Scaling',
     text: 'Every core, shards, gateways and slow work, with the same handlers.',
     link: '/scaling/games',
+    kind: 'scaling',
   },
 ]
 
@@ -90,6 +98,7 @@ const TAGS: readonly Tag[] = [
       <li v-for="(part, index) in PARTS" :key="part.title" class="part">
         <a :href="withBase(part.link)">
           <span class="number">0{{ index + 1 }}</span>
+          <div class="art"><Glyph :kind="part.kind" /></div>
           <h3 class="title">{{ part.title }}</h3>
           <p class="text">{{ part.text }}</p>
         </a>
@@ -140,8 +149,25 @@ const TAGS: readonly Tag[] = [
   font-size: 12px;
 }
 
+.art {
+  display: flex;
+  height: 132px;
+  align-items: center;
+  justify-content: center;
+  margin: 20px -28px 0;
+  padding: 0 28px;
+  border-top: 1px solid var(--nf-line);
+  border-bottom: 1px solid var(--nf-line);
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    var(--nf-line-strong) 1px,
+    transparent 0
+  );
+  background-size: 14px 14px;
+}
+
 .title {
-  margin: 40px 0 10px;
+  margin: 28px 0 10px;
   padding: 0;
   border: 0;
   color: var(--nf-fg);

@@ -1,5 +1,12 @@
 <script lang="ts" setup>
-import { ChevronDown, Github, Menu, Search, X } from 'lucide-vue-next'
+import {
+  ArrowRight,
+  ChevronDown,
+  Github,
+  Menu,
+  Search,
+  X,
+} from 'lucide-vue-next'
 import { withBase } from 'vitepress'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
@@ -193,6 +200,11 @@ const href = (link: string): string =>
   link.startsWith('http') ? link : withBase(link)
 
 /**
+ * The search shortcut as this keyboard writes it
+ */
+const shortcut = ref<string>('Ctrl K')
+
+/**
  * Opens the local search box
  */
 const search = (): void => {
@@ -220,6 +232,7 @@ const escape = (event: KeyboardEvent): void => {
 }
 
 onMounted((): void => {
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) shortcut.value = '⌘K'
   document.addEventListener('pointerdown', outside)
   document.addEventListener('keydown', escape)
 })
@@ -280,11 +293,13 @@ onBeforeUnmount((): void => {
       <div class="tools">
         <button
           type="button"
-          class="icon"
+          class="find"
           aria-label="Search docs"
           @click="search"
         >
-          <Search :size="17" :stroke-width="2" />
+          <Search :size="14" :stroke-width="2" />
+          <span class="hint">Search docs</span>
+          <kbd class="keys">{{ shortcut }}</kbd>
         </button>
         <a
           class="icon"
@@ -294,9 +309,8 @@ onBeforeUnmount((): void => {
           <Github :size="17" :stroke-width="1.8" />
         </a>
         <Appearance />
-        <span class="rule" aria-hidden="true" />
         <a class="start" :href="withBase('/guide/introduction')">
-          Get started
+          Get started <ArrowRight :size="14" />
         </a>
         <button
           type="button"
@@ -346,16 +360,18 @@ onBeforeUnmount((): void => {
   max-width: 1200px;
   height: 60px;
   box-sizing: border-box;
-  align-items: center;
-  gap: 28px;
+  align-items: stretch;
   margin: 0 auto;
-  padding: 0 32px;
+  border-right: 1px solid var(--nf-line);
+  border-left: 1px solid var(--nf-line);
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 9px;
+  padding: 0 24px 0 32px;
+  border-right: 1px solid var(--nf-line);
   color: var(--nf-fg);
   font-size: 15px;
   font-weight: 600;
@@ -365,7 +381,9 @@ onBeforeUnmount((): void => {
 
 .menus {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: 2px;
+  padding: 0 12px;
 }
 
 .menu {
@@ -381,11 +399,14 @@ onBeforeUnmount((): void => {
   color: var(--nf-fg-soft);
   font-size: 14px;
   text-decoration: none;
-  transition: color 0.15s;
+  transition:
+    color 0.15s,
+    background-color 0.15s;
 }
 
 .item:hover,
 .item.open {
+  background: var(--nf-chip);
   color: var(--nf-fg);
 }
 
@@ -466,6 +487,43 @@ onBeforeUnmount((): void => {
   align-items: center;
   gap: 4px;
   margin-left: auto;
+  padding-left: 12px;
+}
+
+.find {
+  display: flex;
+  width: 220px;
+  height: 34px;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 8px;
+  margin-right: 6px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--nf-edge);
+  color: var(--nf-faint);
+  font-size: 13px;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.find:hover {
+  border-color: var(--nf-faint);
+  color: var(--nf-muted);
+}
+
+.hint {
+  flex: 1;
+  text-align: left;
+}
+
+.keys {
+  padding: 2px 5px;
+  border: 1px solid var(--nf-edge);
+  background: var(--nf-chip);
+  color: var(--nf-muted);
+  font-family: var(--vp-font-family-mono);
+  font-size: 10.5px;
 }
 
 .icon {
@@ -482,21 +540,16 @@ onBeforeUnmount((): void => {
   color: var(--nf-fg);
 }
 
-.rule {
-  width: 1px;
-  height: 20px;
-  margin: 0 10px;
-  background: var(--nf-edge);
-}
-
 .start {
   display: flex;
-  height: 32px;
+  align-self: stretch;
   align-items: center;
-  padding: 0 14px;
+  gap: 8px;
+  margin-left: 12px;
+  padding: 0 24px;
   background: var(--nf-fg);
   color: var(--nf-surface);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   text-decoration: none;
   transition: opacity 0.15s;
@@ -542,18 +595,39 @@ onBeforeUnmount((): void => {
 
 .item:focus-visible,
 .icon:focus-visible,
+.find:focus-visible,
 .entry:focus-visible {
   outline: 1px solid var(--nf-fg);
   outline-offset: -2px;
 }
 
-@media (max-width: 820px) {
-  .inner {
-    padding: 0 20px;
+@media (max-width: 1080px) {
+  .find {
+    width: 36px;
+    justify-content: center;
+    margin-right: 0;
+    padding: 0;
+    border-color: transparent;
+    color: var(--nf-muted);
   }
 
-  .menus,
-  .rule {
+  .hint,
+  .keys {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .inner {
+    border: 0;
+  }
+
+  .brand {
+    padding: 0 20px;
+    border-right: 0;
+  }
+
+  .menus {
     display: none;
   }
 
@@ -561,8 +635,17 @@ onBeforeUnmount((): void => {
     display: flex;
   }
 
+  .tools {
+    padding-right: 12px;
+  }
+
   .start {
+    order: 0;
+    align-self: center;
+    height: 34px;
     margin-left: 6px;
+    padding: 0 14px;
+    font-size: 13px;
   }
 }
 

@@ -563,6 +563,15 @@ onBeforeUnmount((): void => {
   text-transform: uppercase;
 }
 
+.label::before {
+  margin-right: 12px;
+  padding: 3px 6px;
+  border: 1px solid var(--nf-edge);
+  color: var(--nf-fg);
+  content: counter(section, decimal-leading-zero);
+  letter-spacing: 0.04em;
+}
+
 .head {
   display: flex;
   flex-wrap: wrap;
