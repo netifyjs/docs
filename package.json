@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "bun run source && bun --bun vitepress dev",
-    "build": "bun run source && bun --bun vitepress build",
+    "build": "bun run source && rm -rf .vitepress/cache/twoslash && bun --bun vitepress build",
     "preview": "bun --bun vitepress preview",
     "source": "bun .vitepress/scripts/source/index.ts",
     "format": "bun --bun prettier --write .",

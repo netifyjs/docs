@@ -2,7 +2,7 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 /**
- * Takes Twoslash setup out of the llms text and Markdown copies
+ * Takes Twoslash setup out of the llms text, Markdown copies and search index
  * @class
  */
 export class HiddenSetup {

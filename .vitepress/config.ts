@@ -1,6 +1,7 @@
 import { resolve } from 'node:path'
 
 import { transformerTwoslash } from '@shikijs/vitepress-twoslash'
+import { createFileSystemTypesCache } from '@shikijs/vitepress-twoslash/cache-fs'
 import ts from 'typescript'
 import {
   defineConfig,
@@ -185,6 +186,18 @@ export default defineConfig({
      * Build plugins
      */
     plugins: [
+      {
+        /**
+         * Plugin name
+         */
+        name: 'collect',
+        /**
+         * Frees the client pass before the server pass starts
+         */
+        closeBundle: (): void => {
+          Bun.gc(true)
+        },
+      },
       llmstxt({
         /**
          * Where links point
@@ -275,6 +288,12 @@ export default defineConfig({
      */
     codeTransformers: [
       transformerTwoslash({
+        /**
+         * Shares checked blocks between the client and server passes of a build
+         */
+        ...(process.argv.includes('build')
+          ? { typesCache: createFileSystemTypesCache() }
+          : {}),
         /**
          * The compiler settings
          */
@@ -407,7 +426,24 @@ export default defineConfig({
     /**
      * The search box
      */
-    search: { provider: 'local' },
+    search: {
+      /**
+       * Built in the browser
+       */
+      provider: 'local',
+      /**
+       * Index settings
+       */
+      options: {
+        /**
+         * Indexes code blocks without Twoslash
+         */
+        _render: (source, env, markdown): string => {
+          const html = markdown.render(HiddenSetup.strip(source), env)
+          return env.frontmatter?.['search'] === false ? '' : html
+        },
+      },
+    },
     /**
      * The footer
      */
