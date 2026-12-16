@@ -1,12 +1,5 @@
 <script lang="ts" setup>
-import {
-  ArrowRight,
-  ChevronDown,
-  Github,
-  Menu,
-  Search,
-  X,
-} from 'lucide-vue-next'
+import { ChevronDown, Github, Menu, Search, X } from 'lucide-vue-next'
 import { withBase } from 'vitepress'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
@@ -309,9 +302,6 @@ onBeforeUnmount((): void => {
           <Github :size="17" :stroke-width="1.8" />
         </a>
         <Appearance />
-        <a class="start" :href="withBase('/guide/introduction')">
-          Get started <ArrowRight :size="14" />
-        </a>
         <button
           type="button"
           class="icon toggle"
@@ -487,7 +477,7 @@ onBeforeUnmount((): void => {
   align-items: center;
   gap: 4px;
   margin-left: auto;
-  padding-left: 12px;
+  padding: 0 24px 0 12px;
 }
 
 .find {
@@ -518,12 +508,17 @@ onBeforeUnmount((): void => {
 }
 
 .keys {
-  padding: 2px 5px;
+  display: flex;
+  height: 20px;
+  box-sizing: border-box;
+  align-items: center;
+  padding: 0 5px;
   border: 1px solid var(--nf-edge);
   background: var(--nf-chip);
   color: var(--nf-muted);
   font-family: var(--vp-font-family-mono);
   font-size: 10.5px;
+  line-height: 1;
 }
 
 .icon {
@@ -538,25 +533,6 @@ onBeforeUnmount((): void => {
 
 .icon:hover {
   color: var(--nf-fg);
-}
-
-.start {
-  display: flex;
-  align-self: stretch;
-  align-items: center;
-  gap: 8px;
-  margin-left: 12px;
-  padding: 0 24px;
-  background: var(--nf-fg);
-  color: var(--nf-surface);
-  font-size: 14px;
-  font-weight: 500;
-  text-decoration: none;
-  transition: opacity 0.15s;
-}
-
-.start:hover {
-  opacity: 0.88;
 }
 
 .toggle {
@@ -637,21 +613,6 @@ onBeforeUnmount((): void => {
 
   .tools {
     padding-right: 12px;
-  }
-
-  .start {
-    order: 0;
-    align-self: center;
-    height: 34px;
-    margin-left: 6px;
-    padding: 0 14px;
-    font-size: 13px;
-  }
-}
-
-@media (max-width: 480px) {
-  .start {
-    display: none;
   }
 }
 

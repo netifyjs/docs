@@ -25,9 +25,19 @@ import SOURCE from './source.json' with { type: 'json' }
 const SITE = 'https://netifyjs.dev'
 
 /**
+ * Short hash of the share image
+ */
+const IMAGE_VERSION = new Bun.CryptoHasher('md5')
+  .update(
+    await Bun.file(resolve(import.meta.dirname, '../public/og.png')).bytes(),
+  )
+  .digest('hex')
+  .slice(0, 8)
+
+/**
  * The image shown when a page is shared
  */
-const IMAGE = `${SITE}/og.png`
+const IMAGE = `${SITE}/og.png?v=${IMAGE_VERSION}`
 
 /**
  * What search engines read about the project on the home page
