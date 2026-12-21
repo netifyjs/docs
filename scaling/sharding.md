@@ -192,7 +192,7 @@ router.close()
 | `timeout`     | Link default      | Default timeout in ms for `ask` and `scatter`                  |
 
 - `handle` and `ask`: if this shard owns `key`, `ask` invokes the local handler directly without touching the link. For a remote key, it sends the request to the owning shard. With `ShardSlots`, if the slot moved while the call was in flight, the contacted shard returns a redirect and `ask` retries automatically up to `retries` times. An `ask` for a slot that's moving waits up to a second for the move to finish.
-- `on` and `send`: fire-and-forget delivery to the shard owning `key`, invoking locally when owned here. `send` returns false while the key's slot is moving.
+- `on` and `send`: fire-and-forget delivery to the shard owning `key`, invoking locally when owned here. A message for a slot that's moving waits up to a second, then goes to whichever shard has it.
 - `handleScatter` and `scatter`: fans out a request in parallel across every shard in `link.members` (`includeSelf: true` by default). Each item in the returned array is `{ shard, ok: true, value }` or `{ shard, ok: false, error }`, so one failed shard never rejects the rest.
 - `close()`: detaches every handler and listener from `link`.
 

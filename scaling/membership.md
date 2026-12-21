@@ -141,7 +141,7 @@ const slots = ShardSlots.of({ link, name: 'zones', mover })
 const owner = slots.ownerOf('forest')
 ```
 
-`ownerOf` gives the shard serving a key, or null while its slot is moving. On null, wait a moment and ask again before you send a player anywhere. `owns` is true while this shard holds the key's slot, frozen or not. On the shard that's handing it over, `await slots.whenSettled(ShardSlots.slotOf('forest'))` waits for the move to finish.
+`ownerOf` gives the shard holding a key, or null if no running shard is known to have it. During a move it's still the old shard until the new one takes over. `owns` is true while this shard holds the key's slot. `slots.serves(ShardSlots.slotOf('forest'))` turns false while the slot is frozen, so check it before you change anything in there. On the shard that's handing it over, `await slots.whenSettled(ShardSlots.slotOf('forest'))` waits for the move to finish.
 
 ### What a move does
 
