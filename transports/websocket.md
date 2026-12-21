@@ -211,7 +211,7 @@ Publishes to a slow client join the same queue. Its topics come off Bun's fan-ou
 | `maxPendingBytes`          | 4 MiB   | The channel fails with `QueueFullError` and closes |
 | `closeOnBackpressureLimit` | `false` | Slow clients close once Bun's buffer fills         |
 
-`maxPendingBytes` goes in `childOptions`.
+`maxPendingBytes` goes in `childOptions`. A single message bigger than that is refused too, so raise it if you send large ones. A channel that fails this way closes with code 1011.
 
 ### Closing
 

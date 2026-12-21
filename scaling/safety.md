@@ -81,8 +81,11 @@ A client can open a socket and then send nothing, or send its first bytes one at
 | `firstReadTimeout` | `childOptions` on `ServerBootstrap`     | Off                            |
 | `handshakeTimeout` | `options` on `ServerBootstrap`          | 10 seconds, TLS only           |
 | `headerTimeout`    | `HttpServerCodec`, `HttpRequestDecoder` | 10 seconds on the server codec |
+| `minBodyRate`      | `HttpServerCodec`, `HttpRequestDecoder` | 240 bytes a second             |
 
 `firstReadTimeout` closes a connection that hasn't sent a byte in that many milliseconds. Turn it on for protocols where the client speaks first.
+
+`headerTimeout` covers the first line and headers. After that, a body has to bring in `minBodyRate` bytes a second, checked once every `headerTimeout`. A slow upload that keeps moving is left alone.
 
 ## Slow readers
 

@@ -654,14 +654,15 @@ if (result.ok) {
 resumes.close()
 ```
 
-| Option             | Default  | What it sets                                             |
-| ------------------ | -------- | -------------------------------------------------------- |
-| `secret`           | Required | HMAC-SHA256 signing key, at least 16 bytes               |
-| `ttlMs`            | `30000`  | Milliseconds a detached session remains resumable        |
-| `maxBufferPackets` | `64`     | Most unacknowledged outbound frames kept per session     |
-| `maxBufferBytes`   | `65536`  | Most unacknowledged outbound bytes kept per session      |
-| `maxSessions`      | `10000`  | Cap on active and parked sessions, `0` for unlimited     |
-| `onExpire`         | None     | Called with `(user, sessionId)` when a parked one lapses |
+| Option             | Default         | What it sets                                             |
+| ------------------ | --------------- | -------------------------------------------------------- |
+| `secret`           | Required        | HMAC-SHA256 signing key, at least 16 bytes               |
+| `ttlMs`            | `30000`         | Milliseconds a detached session remains resumable        |
+| `maxBufferPackets` | `64`            | Most unacknowledged outbound frames kept per session     |
+| `maxBufferBytes`   | `65536`         | Most unacknowledged outbound bytes kept per session      |
+| `maxSessions`      | `10000`         | Cap on active and parked sessions, `0` for unlimited     |
+| `onExpire`         | None            | Called with `(user, sessionId)` when a parked one lapses |
+| `logger`           | `ConsoleLogger` | Where a failed `onExpire` is reported                    |
 
 `issue` binds a live session and returns a signed token. `record` stores an encoded outbound frame in the replay ring and returns its monotonic sequence number, evicting the oldest buffered frames once either cap is reached. `ack` discards frames up to the client's confirmed sequence number.
 

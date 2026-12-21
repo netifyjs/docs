@@ -283,6 +283,7 @@ For `HttpRequestDecoder`, `HttpResponseDecoder`, `HttpServerCodec` and `HttpClie
 | `maxHeaderSize`        | `number` | `8192`                               | Largest header block in bytes                                      |
 | `maxChunkSize`         | `number` | `8192`                               | Largest piece of a chunk                                           |
 | `headerTimeout`        | `number` | `0`, or `10000` on `HttpServerCodec` | Milliseconds the first line and headers get to arrive, `0` for off |
+| `minBodyRate`          | `number` | `240`                                | Bytes a second a body has to keep up over each `headerTimeout`     |
 | `maxHeaderCount`       | `number` | `100`                                | Maximum header lines per message                                   |
 | `maxTrailerCount`      | `number` | `32`                                 | Maximum trailer lines per chunked message                          |
 
@@ -538,6 +539,7 @@ For `ReliableHandler`.
 | `simulate`               | `SimulateOptions`              | Off                            | Fakes loss and lag                                                       |
 | `admit`                  | `(address: string) => boolean` | None                           | Checks new remote addresses before issuing cookies                       |
 | `maxPacketsPerSecond`    | `number`                       | `0`                            | Inbound data packets per second per peer, `0` for unlimited              |
+| `maxAuthFailures`        | `number`                       | `0`                            | Forged packets before a peer is dropped, `0` for no limit                |
 | `maxChallengesPerSecond` | `number`                       | `0`                            | Outbound stateless challenges per second across peers, `0` for unlimited |
 
 `ReliableHandler.defaultLanes` is `reliable-ordered` on lane 0 and `unreliable` on lane 1.
@@ -595,7 +597,7 @@ Passed to `WebSocketBootstrap.options`.
 | `backpressureLimit`        | `number`         | `16777216` (16 MiB) | Bytes Bun queues before Netify holds sends                                  |
 | `parkLimit`                | `number`         | `1048576` (1 MiB)   | Bytes Bun holds for a socket before Netify queues its topic messages itself |
 | `closeOnBackpressureLimit` | `boolean`        | `false`             | Closes a socket past the limit                                              |
-| `perMessageDeflate`        | `boolean`        | `false`             | Compresses messages                                                         |
+| `perMessageDeflate`        | `boolean`        | `false`             | Compresses messages, Bun only                                               |
 | `sendPings`                | `boolean`        | `true`              | Pings idle sockets                                                          |
 | `upgrade`                  | `UpgradeHandler` | Accepts everyone    | Checks each request before upgrading                                        |
 | `controlFrames`            | `boolean`        | `false`             | Passes pings and pongs to the pipeline                                      |

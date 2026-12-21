@@ -141,7 +141,7 @@ const slots = ShardSlots.of({ link, name: 'zones', mover })
 const owner = slots.ownerOf('forest')
 ```
 
-`ownerOf` gives the shard serving a key, or null while its slot is moving. On null, wait a moment and ask again before you send a player anywhere. `owns` is true while this shard holds the key's slot.
+`ownerOf` gives the shard serving a key, or null while its slot is moving. On null, wait a moment and ask again before you send a player anywhere. `owns` is true while this shard holds the key's slot, frozen or not. On the shard that's handing it over, `await slots.whenSettled(ShardSlots.slotOf('forest'))` waits for the move to finish.
 
 ### What a move does
 
@@ -191,6 +191,8 @@ Cluster.onStop(async (): Promise<void> => {
 Connecting shards agree on the newest link protocol version they both speak, so you can upgrade shards one at a time while the cluster runs. Only versions with nothing in common fail, with `Link version does not match`. `link.versionOf(shard)` gives the version a connection agreed on.
 
 The handshake signs the version, so nobody in between can force an older one.
+
+Run every shard on the same runtime. Bun and Node.js pack messages differently, so a link between them is refused with `Link format does not match`.
 
 ## Next
 

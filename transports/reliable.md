@@ -124,11 +124,11 @@ Joins and leaves arrive as `PeerConnected` and `PeerDisconnected` user events. T
 | Reason      | What happened                                                       |
 | ----------- | ------------------------------------------------------------------- |
 | `'closed'`  | The other side hung up, or reconnected from the same address        |
-| `'timeout'` | Nothing heard for `timeout` ms                                      |
+| `'timeout'` | Nothing heard for `timeout` ms, or `peer.finish()` ran out of time  |
 | `'resends'` | A message ran out of resends, often from mismatched lanes or limits |
-| `'local'`   | You called `peer.close()`                                           |
+| `'local'`   | This side hung up, or couldn't build its packets                    |
 
-`peer.close()` sends what's queued once more and hangs up without waiting for acks. When nothing gets through, resends back off, doubling up to a second apart. They count against `maxSendRate`.
+`peer.close()` sends what's queued once more and hangs up without waiting for acks. `peer.finish()` waits until the other side has acked everything, for 5 seconds at most. Pass your own limit in milliseconds, like `peer.finish(1000)`. When nothing gets through, resends back off, doubling up to a second apart. They count against `maxSendRate`.
 
 Each peer has a `data` field for your own things, like a player id.
 
@@ -149,7 +149,7 @@ The default is `reliable-ordered` on lane 0 and `unreliable` on lane 1. You can 
 
 Reliable lanes split big messages into fragments. An unreliable message has to fit in one packet: 1179 bytes of payload with the default MTU, or 1155 with encryption.
 
-`send` doesn't copy your buffer, so leave it alone once sent. If `send` can't take a message it throws a `RangeError`, usually `Message is too large` or `Send queue is full`. A lane is full at `maxQueuedBytes`, counting each message as its payload plus 64 bytes.
+`send` doesn't copy your buffer, so leave it alone once sent. If `send` can't take a message it throws a `RangeError`, usually `Message is too large` or `Send queue is full`. A full queue is a `SendQueueFullError`, so you can tell it apart with `instanceof`. A lane is full at `maxQueuedBytes`, counting each message as its payload plus 64 bytes.
 
 Each lane can override `maxQueuedBytes`, `maxResends` and `priority` (0 by default). Higher-priority lanes pack first into outgoing datagrams, so critical control or RPC traffic can go ahead of bulk updates.
 
@@ -177,7 +177,7 @@ await new ReliableBootstrap()
 
 ## Encryption
 
-Set `encryption: true` on both ends for AES-256-GCM, with keys agreed over X25519. Replayed packets and anything more than 2048 packets late are dropped.
+Set `encryption: true` on both ends for AES-256-GCM, with keys agreed over X25519. Replayed packets and anything more than 2048 packets late are dropped. Forged packets are dropped too, and the peer stays connected. Set `maxAuthFailures` to disconnect it after that many.
 
 The server makes a fresh key pair each start, so a client can't spot someone in the middle. Give the server a fixed key pair and pin its public key on the client.
 

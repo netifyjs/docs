@@ -268,29 +268,30 @@ See [UDP](/transports/udp).
 
 See [Reliable UDP](/transports/reliable).
 
-| Export              | Kind  | What it is                                                                             |
-| ------------------- | ----- | -------------------------------------------------------------------------------------- |
-| `ReliableBootstrap` | Class | Binds a reliable server or connects a client                                           |
-| `ReliableHandler`   | Class | Pipeline handler that runs the protocol                                                |
-| `ReliablePeer`      | Class | One connected peer                                                                     |
-| `ReliableMessage`   | Class | A message from a peer on a lane                                                        |
-| `PeerConnected`     | Class | User event when a peer connects                                                        |
-| `PeerDisconnected`  | Class | User event when a peer leaves                                                          |
-| `ReliableOptions`   | Type  | Every setting for `ReliableHandler`                                                    |
-| `ReliableSettings`  | Type  | `ReliableOptions` without `role` and `server`                                          |
-| `ReliableRole`      | Type  | `'server' \| 'client'`                                                                 |
-| `ReliableServer`    | Type  | Channel and handler from `bind`                                                        |
-| `ReliableClient`    | Type  | Channel, handler and peer from `connect`                                               |
-| `LaneOptions`       | Type  | Delivery mode for a lane                                                               |
-| `Delivery`          | Type  | `'reliable-ordered' \| 'reliable-unordered' \| 'unreliable-sequenced' \| 'unreliable'` |
-| `EncryptionOptions` | Type  | Key pair and expected server key                                                       |
-| `KeyPair`           | Type  | X25519 public and private key                                                          |
-| `SimulateOptions`   | Type  | Fake loss, latency, jitter and duplicates                                              |
-| `DisconnectReason`  | Type  | `'closed' \| 'timeout' \| 'resends' \| 'local'`                                        |
-| `PeerState`         | Type  | `'connecting' \| 'connected' \| 'closed'`                                              |
-| `PeerStats`         | Type  | Packet and resend counters                                                             |
-| `PeerSnapshot`      | Type  | Counts from `peer.snapshot()`                                                          |
-| `HandlerSnapshot`   | Type  | Totals from `handler.snapshot()`                                                       |
+| Export               | Kind  | What it is                                                                             |
+| -------------------- | ----- | -------------------------------------------------------------------------------------- |
+| `ReliableBootstrap`  | Class | Binds a reliable server or connects a client                                           |
+| `ReliableHandler`    | Class | Pipeline handler that runs the protocol                                                |
+| `ReliablePeer`       | Class | One connected peer                                                                     |
+| `ReliableMessage`    | Class | A message from a peer on a lane                                                        |
+| `SendQueueFullError` | Class | Thrown by `send` once a lane is at `maxQueuedBytes`                                    |
+| `PeerConnected`      | Class | User event when a peer connects                                                        |
+| `PeerDisconnected`   | Class | User event when a peer leaves                                                          |
+| `ReliableOptions`    | Type  | Every setting for `ReliableHandler`                                                    |
+| `ReliableSettings`   | Type  | `ReliableOptions` without `role` and `server`                                          |
+| `ReliableRole`       | Type  | `'server' \| 'client'`                                                                 |
+| `ReliableServer`     | Type  | Channel and handler from `bind`                                                        |
+| `ReliableClient`     | Type  | Channel, handler and peer from `connect`                                               |
+| `LaneOptions`        | Type  | Delivery mode for a lane                                                               |
+| `Delivery`           | Type  | `'reliable-ordered' \| 'reliable-unordered' \| 'unreliable-sequenced' \| 'unreliable'` |
+| `EncryptionOptions`  | Type  | Key pair and expected server key                                                       |
+| `KeyPair`            | Type  | X25519 public and private key                                                          |
+| `SimulateOptions`    | Type  | Fake loss, latency, jitter and duplicates                                              |
+| `DisconnectReason`   | Type  | `'closed' \| 'timeout' \| 'resends' \| 'local'`                                        |
+| `PeerState`          | Type  | `'connecting' \| 'connected' \| 'closed'`                                              |
+| `PeerStats`          | Type  | Packet and resend counters                                                             |
+| `PeerSnapshot`       | Type  | Counts from `peer.snapshot()`                                                          |
+| `HandlerSnapshot`    | Type  | Totals from `handler.snapshot()`                                                       |
 
 ### WebSocket server
 
@@ -347,6 +348,8 @@ See [Sharding](/scaling/sharding).
 | `ShardMap`           | Class | Maps zones to shards and ports                         |
 | `ShardMapOptions`    | Type  | Shard count and first port                             |
 | `ShardLink`          | Class | Messages, requests, handoffs and recalls               |
+| `ShardDownError`     | Class | The shard asked isn't running                          |
+| `NoHandlerError`     | Class | The shard asked has no handler for the topic           |
 | `ShardLinkOptions`   | Type  | Id, peers, timeouts and message size                   |
 | `ShardLinkStats`     | Type  | Counts from `link.stats`                               |
 | `ShardPeer`          | Type  | Where a shard listens, TCP or Unix socket              |
@@ -767,19 +770,20 @@ Extends `Channel`. Writes take a `DatagramPacket`, or bytes on a connected chann
 | ---------------- | ---------------------------------------------------------------- | ------------------------------------------------- |
 | `address`        | `readonly PacketAddress`                                         | Peer address                                      |
 | `salt`           | `readonly number`                                                | Random number the client picked for the handshake |
-| `session`        | `number`                                                         | Session id                                        |
+| `session`        | `readonly number`                                                | Session id                                        |
 | `state`          | `PeerState`                                                      | Where it is in its life                           |
 | `stats`          | `readonly PeerStats`                                             | Packet and resend counters                        |
 | `lastReceivedAt` | `number`                                                         | Last packet in                                    |
-| `lastSentAt`     | `number`                                                         | Last packet out                                   |
+| `lastSentAt`     | `get number`                                                     | Last packet out                                   |
 | `restingIn`      | `number`                                                         | Timer slot the handler next wakes it in, or -1    |
-| `failed`         | `boolean`                                                        | A message ran out of resends                      |
-| `closing`        | `boolean`                                                        | True once `close` has been called                 |
+| `failed`         | `get boolean`                                                    | A message ran out of resends                      |
+| `closing`        | `get boolean`                                                    | True once `close` or `finish` has been called     |
 | `data`           | `unknown`                                                        | Your own data                                     |
-| `cipher`         | `PacketCipher \| null`                                           | Packet cipher, or null                            |
+| `cipher`         | `readonly PacketCipher \| null`                                  | Packet cipher, or null                            |
 | `rtt`            | `get number`                                                     | Smoothed round trip in ms                         |
 | `send`           | `(lane: number, content: ByteBuf \| Uint8Array \| string): void` | Queues a message on a lane                        |
 | `close`          | `(): void`                                                       | Hangs up on the next tick                         |
+| `finish`         | `(timeout?: number): void`                                       | Hangs up once every message is acked              |
 | `snapshot`       | `(): PeerSnapshot`                                               | Current counters and send state                   |
 | `receive`        | `(bytes: Uint8Array, now: number, out: ReliableMessage[]): void` | Handler hook for a data packet                    |
 | `pack`           | `(now: number, out: Uint8Array[], force: boolean): void`         | Handler hook that builds packets                  |

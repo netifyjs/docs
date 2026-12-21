@@ -123,7 +123,9 @@ link.handle('online', (name: unknown): boolean => online.has(String(name)))
 const found = await link.request<boolean>(3, 'online', 'ana')
 ```
 
-After 5 seconds a request fails with `Request timed out`. If the target isn't running, it fails with `Shard is down` straight away. Change the wait with `timeout` on the link.
+After 5 seconds a request fails with `Request timed out`. If the target isn't running, it fails with `Shard is down` straight away. Change the wait with `timeout` on the link, or pass one in milliseconds as the last argument of `request`.
+
+The errors are `ShardDownError` and `NoHandlerError`, so you can check them with `instanceof`. `NoHandlerError` means the other shard has no `handle` for that topic.
 
 ## Routing requests by key
 
@@ -189,8 +191,8 @@ router.close()
 | `retryDelay`  | `25`              | Milliseconds waited before retrying without a replacement hint |
 | `timeout`     | Link default      | Default timeout in ms for `ask` and `scatter`                  |
 
-- `handle` and `ask`: if this shard owns `key`, `ask` invokes the local handler directly without touching the link. For a remote key, it sends the request to the owning shard. With `ShardSlots`, if the slot moved while the call was in flight, the contacted shard returns a redirect and `ask` retries automatically up to `retries` times.
-- `on` and `send`: fire-and-forget delivery to the shard owning `key`, invoking locally when owned here.
+- `handle` and `ask`: if this shard owns `key`, `ask` invokes the local handler directly without touching the link. For a remote key, it sends the request to the owning shard. With `ShardSlots`, if the slot moved while the call was in flight, the contacted shard returns a redirect and `ask` retries automatically up to `retries` times. An `ask` for a slot that's moving waits up to a second for the move to finish.
+- `on` and `send`: fire-and-forget delivery to the shard owning `key`, invoking locally when owned here. `send` returns false while the key's slot is moving.
 - `handleScatter` and `scatter`: fans out a request in parallel across every shard in `link.members` (`includeSelf: true` by default). Each item in the returned array is `{ shard, ok: true, value }` or `{ shard, ok: false, error }`, so one failed shard never rejects the rest.
 - `close()`: detaches every handler and listener from `link`.
 
