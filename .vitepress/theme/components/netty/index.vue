@@ -2,6 +2,10 @@
 import { ArrowRight } from 'lucide-vue-next'
 import { withBase } from 'vitepress'
 
+import Intro from '#theme/components/intro/index.vue'
+import Listing from '#theme/components/listing/index.vue'
+import Strip from '#theme/components/strip/index.vue'
+
 /**
  * A Netty topic and where the guide covers it
  */
@@ -20,160 +24,99 @@ type Topic = {
  * Netty topics the migration guide walks through
  */
 const TOPICS: readonly Topic[] = [
-  { title: 'Building blocks', link: '/migrating/netty#names' },
   { title: 'Threads', link: '/migrating/netty#threads' },
   { title: 'Slow handlers', link: '/migrating/netty#async-work' },
   { title: 'Writes', link: '/migrating/netty#writes' },
   { title: 'Buffers', link: '/migrating/netty#buffers' },
-  { title: 'WebSocket', link: '/migrating/netty#beyond-netty' },
-  { title: 'Reliable UDP', link: '/migrating/netty#beyond-netty' },
-  { title: 'Scaling out', link: '/migrating/netty#beyond-netty' },
 ]
 </script>
 
 <template>
   <section class="netty">
-    <div class="side">
-      <p class="label">Coming from Netty</p>
-      <h2 class="title">The model you know, on Bun and Node.js</h2>
+    <Intro>
+      <template #title>The model you know, on Bun and Node.js</template>
+      Channels, pipelines, handlers and codecs work the way they do in Netty,
+      and most class names carry over.
       <a class="more" :href="withBase('/migrating/netty')">
-        What's different <ArrowRight :size="14" />
+        See what's different <ArrowRight :size="14" />
       </a>
+    </Intro>
+
+    <div class="pair">
+      <div class="side">
+        <p class="bar">Netty <span>Java</span></p>
+        <Listing><slot name="java" /></Listing>
+      </div>
+      <div class="side">
+        <p class="bar">Netify <span>TypeScript</span></p>
+        <Listing><slot name="netify" /></Listing>
+      </div>
     </div>
-    <ol class="topics">
-      <li v-for="(topic, index) in TOPICS" :key="topic.title">
-        <a class="topic" :href="withBase(topic.link)">
-          <span class="number">0{{ index + 1 }}</span>
-          <span class="name">{{ topic.title }}</span>
-          <ArrowRight class="arrow" :size="14" />
-        </a>
-      </li>
-    </ol>
+    <Strip :links="TOPICS" />
   </section>
 </template>
 
 <style scoped>
-.netty {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 40px 64px;
-}
-
-.side {
-  min-width: 0;
-  flex: 1 1 340px;
-}
-
-.label {
-  margin: 0;
-  color: var(--nf-faint);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.label::before {
-  margin-right: 12px;
-  padding: 3px 6px;
-  border: 1px solid var(--nf-edge);
-  color: var(--nf-fg);
-  content: counter(section, decimal-leading-zero);
-  letter-spacing: 0.04em;
-}
-
-.title {
-  margin: 18px 0 0;
-  padding: 0;
-  border: 0;
-  color: var(--nf-fg);
-  font-size: 32px;
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
-}
-
 .more {
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
   align-items: center;
-  gap: 8px;
-  margin-top: 24px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--nf-rule);
+  gap: 6px;
+  margin-top: 12px;
   color: var(--nf-fg);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   text-decoration: none;
-  transition: border-color 0.15s;
 }
 
 .more:hover {
-  border-color: var(--nf-fg);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
-.topics {
+.pair {
+  --listing-size: 12.5px;
+
   display: grid;
-  min-width: 0;
-  flex: 1 1 560px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  margin: 0;
-  padding: 0;
+  margin-top: 56px;
   border: 1px solid var(--nf-line-strong);
-  background: var(--nf-line-strong);
-  list-style: none;
 }
 
-.topic {
+.side + .side {
+  border-left: 1px solid var(--nf-line-strong);
+}
+
+.bar {
   display: flex;
-  height: 100%;
-  box-sizing: border-box;
+  height: 44px;
   align-items: center;
-  gap: 14px;
-  padding: 18px 20px;
-  background: var(--nf-surface);
-  color: var(--nf-fg-soft);
-  font-size: 15px;
-  text-decoration: none;
-  transition:
-    background 0.15s,
-    color 0.15s;
-}
-
-.topic:hover {
-  background: var(--nf-raised);
+  justify-content: space-between;
+  margin: 0;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--nf-line-strong);
   color: var(--nf-fg);
+  font-size: 14px;
+  font-weight: 500;
 }
 
-.number {
-  color: var(--nf-dim);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
+.bar span {
+  color: var(--nf-faint);
+  font-weight: 400;
 }
 
-.name {
-  flex: 1;
-}
+@media (max-width: 860px) {
+  .bar {
+    padding: 0 20px;
+  }
 
-.arrow {
-  color: var(--nf-dim);
-  opacity: 0;
-  transform: translateX(-4px);
-  transition:
-    opacity 0.15s,
-    transform 0.15s;
-}
-
-.topic:hover .arrow {
-  color: var(--nf-fg);
-  opacity: 1;
-  transform: none;
-}
-
-@media (max-width: 640px) {
-  .topics {
+  .pair {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side + .side {
+    border-top: 1px solid var(--nf-line-strong);
+    border-left: 0;
   }
 }
 </style>

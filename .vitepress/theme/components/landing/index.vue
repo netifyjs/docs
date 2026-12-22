@@ -10,7 +10,6 @@ import Hero from '#theme/components/hero/index.vue'
 import Navbar from '#theme/components/navbar/index.vue'
 import Netty from '#theme/components/netty/index.vue'
 import Protocols from '#theme/components/protocols/index.vue'
-import Runtimes from '#theme/components/runtimes/index.vue'
 import { data } from '#theme/results/index.data'
 
 /**
@@ -70,8 +69,7 @@ onBeforeUnmount((): void => {
     <Hero />
 
     <main class="main">
-      <div class="section runtimes"><Runtimes /></div>
-      <div class="section protocols">
+      <div class="section">
         <Protocols>
           <template #tcp><slot name="tcp" /></template>
           <template #udp><slot name="udp" /></template>
@@ -81,11 +79,16 @@ onBeforeUnmount((): void => {
         </Protocols>
       </div>
       <div class="section"><Build /></div>
+      <div class="section">
+        <Netty>
+          <template #java><slot name="java" /></template>
+          <template #netify><slot name="netify" /></template>
+        </Netty>
+      </div>
       <div v-if="measured" id="benchmarks" class="section">
         <Benchmarks />
       </div>
-      <div class="section"><Netty /></div>
-      <div class="section closing"><Closing /></div>
+      <div class="section"><Closing /></div>
     </main>
 
     <Colophon />
@@ -93,77 +96,47 @@ onBeforeUnmount((): void => {
 </template>
 
 <style scoped>
-.main {
+.section {
   max-width: 1200px;
   box-sizing: border-box;
   margin: 0 auto;
-  border-right: 1px solid var(--nf-line);
-  border-left: 1px solid var(--nf-line);
-  counter-reset: section;
+  padding: 144px 32px;
+  scroll-margin-top: 0;
 }
 
-.section {
-  position: relative;
-  padding: 96px 32px;
-  border-top: 1px solid var(--nf-line);
-  counter-increment: section;
-  scroll-margin-top: 60px;
+.section + .section {
+  padding-top: 0;
 }
 
-.section:first-child {
-  border-top: 0;
+.section:last-child {
+  padding-top: 24px;
+  padding-bottom: 136px;
 }
 
-.section::before,
-.section::after {
-  position: absolute;
-  top: -5px;
-  width: 9px;
-  height: 9px;
-  background:
-    linear-gradient(var(--nf-faint), var(--nf-faint)) center / 9px 1px no-repeat,
-    linear-gradient(var(--nf-faint), var(--nf-faint)) center / 1px 9px no-repeat;
-  content: '';
-  pointer-events: none;
-}
-
-.section::before {
-  left: -5px;
-}
-
-.section::after {
-  right: -5px;
-}
-
-.section.closing {
-  padding: 0;
-}
-
-.section.reveal > * {
+.section.reveal :deep(> section > *) {
   opacity: 0;
-  transform: translateY(20px);
-  transition:
-    opacity 0.6s ease,
-    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translateY(8px);
 }
 
-.section.reveal.in > * {
+.section.reveal.in :deep(> section > *) {
   opacity: 1;
   transform: none;
+  transition:
+    opacity 0.6s ease-out,
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.section.reveal.in :deep(> section > :nth-child(2)) {
+  transition-delay: 0.08s;
+}
+
+.section.reveal.in :deep(> section > :nth-child(n + 3)) {
+  transition-delay: 0.16s;
 }
 
 @media (max-width: 640px) {
-  .main {
-    border: 0;
-  }
-
   .section {
     padding: 80px 20px;
-  }
-
-  .section::before,
-  .section::after {
-    display: none;
   }
 }
 </style>

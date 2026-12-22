@@ -193,6 +193,15 @@ export default defineConfig({
    */
   vite: {
     /**
+     * Packages bundled before the dev server starts
+     */
+    optimizeDeps: {
+      /**
+       * Only imported once the landing page is up
+       */
+      include: ['gsap'],
+    },
+    /**
      * Build plugins
      */
     plugins: [

@@ -49,6 +49,15 @@ const server = await new ServerBootstrap()
 
 Incoming data runs top to bottom and `chat` gets one string per line. Its writes pass back up through `encoder`. Decoders ignore writes and encoders ignore reads.
 
+If a client sends `hi`, the read and the reply go like this:
+
+| Direction | Handler   | What it does          | Passes on           |
+| --------- | --------- | --------------------- | ------------------- |
+| Read      | `lines`   | Cuts at the newline   | The bytes of `hi`   |
+| Read      | `decoder` | Turns bytes into text | `'hi'`              |
+| Read      | `chat`    | Writes a reply        | `'You said hi\n'`   |
+| Write     | `encoder` | Turns text into bytes | Bytes to the socket |
+
 `addBefore` and `replace` change a running pipeline, like a new codec after a handshake. The [reference](/reference/api#pipeline) has the rest.
 
 The setup function runs once per connection, synchronously, before `channelActive`. If it throws, the error goes to `exceptionCaught` and the channel closes. Clients use `new Bootstrap().handler(setup)`. A handler created outside the function ends up in every pipeline, which is only safe in the cases under [Sharing a handler](/guide/handlers#sharing-a-handler).

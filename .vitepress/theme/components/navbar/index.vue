@@ -315,23 +315,25 @@ onBeforeUnmount((): void => {
       </div>
     </div>
 
-    <div v-if="open === 'menu'" class="sheet">
-      <div v-for="group in GROUPS" :key="group.key" class="group">
-        <p class="heading">{{ group.title }}</p>
-        <a
-          v-for="entry in group.entries"
-          :key="entry.title"
-          class="entry"
-          :href="href(entry.link)"
-          @click="close"
-        >
-          <span class="title">{{ entry.title }}</span>
-          <span class="text" :class="{ code: entry.code }">{{
-            entry.text
-          }}</span>
-        </a>
+    <Transition name="drop">
+      <div v-if="open === 'menu'" class="sheet">
+        <div v-for="group in GROUPS" :key="group.key" class="group">
+          <p class="heading">{{ group.title }}</p>
+          <a
+            v-for="entry in group.entries"
+            :key="entry.title"
+            class="entry"
+            :href="href(entry.link)"
+            @click="close"
+          >
+            <span class="title">{{ entry.title }}</span>
+            <span class="text" :class="{ code: entry.code }">{{
+              entry.text
+            }}</span>
+          </a>
+        </div>
       </div>
-    </div>
+    </Transition>
   </nav>
 </template>
 
@@ -352,16 +354,13 @@ onBeforeUnmount((): void => {
   box-sizing: border-box;
   align-items: stretch;
   margin: 0 auto;
-  border-right: 1px solid var(--nf-line);
-  border-left: 1px solid var(--nf-line);
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 0 24px 0 32px;
-  border-right: 1px solid var(--nf-line);
+  padding: 0 16px 0 32px;
   color: var(--nf-fg);
   font-size: 15px;
   font-weight: 600;
@@ -462,14 +461,14 @@ onBeforeUnmount((): void => {
 .drop-enter-active,
 .drop-leave-active {
   transition:
-    opacity 0.14s ease,
-    transform 0.14s ease;
+    opacity 0.18s ease-out,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .drop-enter-from,
 .drop-leave-to {
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translateY(-6px);
 }
 
 .tools {

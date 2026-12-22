@@ -3,6 +3,9 @@ import { ArrowRight } from 'lucide-vue-next'
 import { withBase } from 'vitepress'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
+import Figure from '#theme/components/figure/index.vue'
+import Intro from '#theme/components/intro/index.vue'
+import Segments from '#theme/components/segments/index.vue'
 import { data, type Measurement } from '#theme/results/index.data'
 import { RuntimeLabel } from '#theme/utils/runtime/index'
 
@@ -273,13 +276,6 @@ const ours = computed<number | null>(
 )
 
 /**
- * A value with thousands separators
- * @param value the measurement
- */
-const grouped = (value: number): string =>
-  Math.round(value).toLocaleString('en-GB')
-
-/**
  * A value cut short for the axis
  * @param value the tick
  */
@@ -369,20 +365,6 @@ const facts = computed<readonly Fact[]>(() => {
 })
 
 /**
- * What the table is showing
- */
-const caption = computed<string>(() =>
-  [
-    test.value?.label ?? '',
-    RuntimeLabel.of(
-      rows.value.find((row: Measurement): boolean => row.name === 'netify')
-        ?.runtime ?? runtime.value,
-    ),
-    multi.value && hasCores.value ? '4 cores' : '1 core',
-  ].join(' · '),
-)
-
-/**
  * The chart, watched so the bars grow once it's on screen
  */
 const chart = ref<HTMLElement | null>(null)
@@ -430,84 +412,49 @@ onBeforeUnmount((): void => {
 
 <template>
   <section class="benchmarks">
-    <p class="label">Benchmarks</p>
-    <div class="head">
-      <h2 class="title">
+    <Intro>
+      <template #title>
         <template v-if="claim !== null">
           {{ claim.lead
           }}<span v-if="claim.tail !== ''" class="tail">{{ claim.tail }}</span>
         </template>
         <template v-else>Throughput against other servers</template>
-      </h2>
+      </template>
       <p class="facts">
         <span v-for="fact in facts" :key="`${fact.before}${fact.figure}`">
           {{ fact.before }} <strong>{{ fact.figure }}</strong>
           {{ fact.after }}
         </span>
       </p>
-    </div>
+    </Intro>
 
     <div class="box">
       <div class="bar">
-        <div class="group" role="group" aria-label="Test">
-          <button
-            v-for="(item, index) in TESTS"
-            :key="item.label"
-            type="button"
-            class="option"
-            :class="{ on: index === active }"
-            :aria-pressed="index === active"
-            @click="active = index"
-          >
-            {{ item.label }}
-          </button>
-        </div>
-        <div v-if="hasRuntimes" class="group" role="group" aria-label="Runtime">
-          <button
-            type="button"
-            class="option"
-            :class="{ on: runtime === 'bun' }"
-            :aria-pressed="runtime === 'bun'"
-            @click="runtime = 'bun'"
-          >
-            Bun
-          </button>
-          <button
-            type="button"
-            class="option"
-            :class="{ on: runtime === 'node' }"
-            :aria-pressed="runtime === 'node'"
-            @click="runtime = 'node'"
-          >
-            Node
-          </button>
-        </div>
-        <div v-if="hasCores" class="group" role="group" aria-label="Cores">
-          <button
-            type="button"
-            class="option"
-            :class="{ on: !multi }"
-            :aria-pressed="!multi"
-            @click="multi = false"
-          >
-            1 core
-          </button>
-          <button
-            type="button"
-            class="option"
-            :class="{ on: multi }"
-            :aria-pressed="multi"
-            @click="multi = true"
-          >
-            4 cores
-          </button>
-        </div>
-        <span class="unit">{{ test?.unit }} · higher is better</span>
+        <Segments
+          label="Test"
+          :options="TESTS.map((item: Test): string => item.label)"
+          :picked="active"
+          @pick="active = $event"
+        />
+        <Segments
+          v-if="hasRuntimes"
+          label="Runtime"
+          :options="['Bun', 'Node']"
+          :picked="runtime === 'bun' ? 0 : 1"
+          @pick="runtime = $event === 0 ? 'bun' : 'node'"
+        />
+        <Segments
+          v-if="hasCores"
+          label="Cores"
+          :options="['1 core', '4 cores']"
+          :picked="multi ? 1 : 0"
+          @pick="multi = $event === 1"
+        />
+        <span class="unit">{{ test?.unit }}, higher is better</span>
       </div>
 
       <div ref="chart" class="table" :class="{ shown }">
         <div class="row header" aria-hidden="true">
-          <span class="rank">#</span>
           <span class="name">Server</span>
           <span class="axis">
             <span v-for="tick in scale.ticks" :key="tick">{{
@@ -517,7 +464,12 @@ onBeforeUnmount((): void => {
           <span class="value">{{ test?.unit }}</span>
           <span class="times">Netify ×</span>
         </div>
-        <ol class="rows" :style="{ minHeight: ROWS_HEIGHT }">
+        <TransitionGroup
+          tag="ol"
+          name="row"
+          class="rows"
+          :style="{ minHeight: ROWS_HEIGHT }"
+        >
           <li
             v-for="(row, index) in rows"
             :key="`${row.name}:${row.runtime}`"
@@ -525,7 +477,6 @@ onBeforeUnmount((): void => {
             :class="{ ours: row.name === 'netify' }"
             :style="{ '--delay': `${String(index * 60)}ms` }"
           >
-            <span class="rank">{{ String(index + 1).padStart(2, '0') }}</span>
             <span class="name"
               >{{ row.name === 'netify' ? 'Netify' : row.name }}
               <small>{{ RuntimeLabel.of(row.runtime) }}</small></span
@@ -533,18 +484,17 @@ onBeforeUnmount((): void => {
             <span class="track">
               <span class="fill" :style="{ '--width': width(row.value) }" />
             </span>
-            <span class="value">{{ grouped(row.value) }}</span>
+            <span class="value"><Figure :value="row.value" /></span>
             <span class="times">{{
               row.name === 'netify'
                 ? '—'
                 : `${(factor(row.value) ?? 0).toFixed(1)}×`
             }}</span>
           </li>
-        </ol>
+        </TransitionGroup>
       </div>
 
       <div class="foot">
-        <span>Showing {{ caption }}</span>
         <a class="run" :href="withBase('/scaling/performance#running-it')">
           Run it yourself <ArrowRight :size="13" />
         </a>
@@ -554,45 +504,6 @@ onBeforeUnmount((): void => {
 </template>
 
 <style scoped>
-.label {
-  margin: 0;
-  color: var(--nf-faint);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.label::before {
-  margin-right: 12px;
-  padding: 3px 6px;
-  border: 1px solid var(--nf-edge);
-  color: var(--nf-fg);
-  content: counter(section, decimal-leading-zero);
-  letter-spacing: 0.04em;
-}
-
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px 64px;
-  margin-top: 18px;
-}
-
-.title {
-  max-width: 620px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  color: var(--nf-fg);
-  font-size: clamp(32px, 4.2vw, 48px);
-  font-weight: 500;
-  line-height: 1.05;
-  letter-spacing: -0.037em;
-}
-
 .tail {
   display: block;
   color: var(--nf-dim);
@@ -604,8 +515,7 @@ onBeforeUnmount((): void => {
   gap: 8px 28px;
   margin: 0;
   color: var(--nf-faint);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .facts strong {
@@ -614,7 +524,7 @@ onBeforeUnmount((): void => {
 }
 
 .box {
-  margin-top: 48px;
+  margin-top: 56px;
   border: 1px solid var(--nf-line-strong);
 }
 
@@ -625,41 +535,6 @@ onBeforeUnmount((): void => {
   gap: 12px 20px;
   padding: 16px 20px;
   border-bottom: 1px solid var(--nf-line-strong);
-  background: var(--nf-panel);
-}
-
-.group {
-  display: flex;
-  border: 1px solid var(--nf-edge);
-}
-
-.option {
-  height: 34px;
-  padding: 0 14px;
-  color: var(--nf-muted);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
-}
-
-.option + .option {
-  border-left: 1px solid var(--nf-edge);
-}
-
-.option:hover {
-  color: var(--nf-fg);
-}
-
-.option.on {
-  background: var(--nf-fg);
-  color: var(--nf-surface);
-}
-
-.option:focus-visible {
-  outline: 1px solid var(--nf-fg);
-  outline-offset: 2px;
 }
 
 .unit {
@@ -676,6 +551,7 @@ onBeforeUnmount((): void => {
 }
 
 .rows {
+  position: relative;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -689,19 +565,15 @@ onBeforeUnmount((): void => {
   border-bottom: 1px solid var(--nf-chip);
 }
 
+.rows .row:last-child {
+  border-bottom: 0;
+}
+
 .row.header {
   height: 32px;
   border-bottom-color: var(--nf-line-strong);
   color: var(--nf-dim);
-  font-size: 11px;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-
-.rank {
-  width: 22px;
-  flex: none;
-  color: var(--nf-dim);
+  font-size: 12px;
 }
 
 .name {
@@ -734,20 +606,49 @@ onBeforeUnmount((): void => {
 .track {
   position: relative;
   min-width: 60px;
-  height: 8px;
+  height: 10px;
   flex: 1 1 auto;
 }
 
 .fill {
   position: absolute;
   inset: 0 auto 0 0;
-  width: 0;
+  width: var(--width);
   background: var(--nf-bar);
-  transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--delay);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .shown .fill {
-  width: var(--width);
+  transform: none;
+  animation: grow 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--delay) backwards;
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.row-move {
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.row-enter-active {
+  transition: opacity 0.3s;
+}
+
+.row-leave-active {
+  position: absolute;
+  right: 0;
+  left: 0;
+  transition: opacity 0.12s;
+}
+
+.row-enter-from,
+.row-leave-to {
+  opacity: 0;
 }
 
 .value {
@@ -788,8 +689,7 @@ onBeforeUnmount((): void => {
 .foot {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 12px 24px;
+  justify-content: flex-end;
   padding: 16px 24px;
   border-top: 1px solid var(--nf-line-strong);
   color: var(--nf-dim);
@@ -815,17 +715,16 @@ onBeforeUnmount((): void => {
     padding: 8px 16px 4px;
   }
 
-  .rank,
   .times {
     display: none;
   }
 
   .name {
-    width: 104px;
+    width: 122px;
   }
 
   .value {
-    width: 80px;
+    width: 72px;
   }
 
   .unit {
@@ -834,8 +733,15 @@ onBeforeUnmount((): void => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fill {
+  .fill,
+  .row-move,
+  .row-enter-active,
+  .row-leave-active {
     transition: none;
+  }
+
+  .shown .fill {
+    animation: none;
   }
 }
 </style>

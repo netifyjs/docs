@@ -26,7 +26,7 @@ import {
   type Channel,
   type HandlerContext,
 } from '@netifyjs/netify'
-
+// ---cut---
 class Chat extends InboundHandlerAdapter<string> {
   public override channelRead(context: HandlerContext, line: string): void {
     context.writeAndFlush(`${line}\n`)
@@ -58,7 +58,7 @@ import {
   type DatagramChannel,
   type HandlerContext,
 } from '@netifyjs/netify'
-
+// ---cut---
 class Ping extends InboundHandlerAdapter<DatagramPacket> {
   public override channelRead(
     context: HandlerContext,
@@ -86,7 +86,7 @@ import {
   type DatagramChannel,
   type HandlerContext,
 } from '@netifyjs/netify'
-
+// ---cut---
 class Game extends InboundHandlerAdapter<ReliableMessage> {
   public override channelRead(
     context: HandlerContext,
@@ -120,7 +120,7 @@ import {
   type HandlerContext,
   type WebSocketChannel,
 } from '@netifyjs/netify'
-
+// ---cut---
 class Lobby extends InboundHandlerAdapter<TextWebSocketFrame> {
   public override channelActive(context: HandlerContext): void {
     const channel = context.channel as WebSocketChannel
@@ -159,7 +159,7 @@ import {
   type Channel,
   type HandlerContext,
 } from '@netifyjs/netify'
-
+// ---cut---
 class Hello extends InboundHandlerAdapter<FullHttpRequest> {
   public override channelRead(
     context: HandlerContext,
@@ -183,6 +183,56 @@ await new ServerBootstrap()
       .addLast<Hello>('hello', new Hello())
   })
   .bind({ port: 8000 })
+```
+
+</template>
+<template #java>
+
+```java
+public class EchoHandler extends ChannelInboundHandlerAdapter {
+  @Override
+  public void channelRead(ChannelHandlerContext ctx, Object msg) {
+    ctx.writeAndFlush(msg);
+  }
+}
+
+new ServerBootstrap()
+  .group(boss, workers)
+  .channel(NioServerSocketChannel.class)
+  .childHandler(new ChannelInitializer<SocketChannel>() {
+    @Override
+    public void initChannel(SocketChannel ch) {
+      ch.pipeline().addLast("echo", new EchoHandler());
+    }
+  })
+  .bind(9000).sync();
+```
+
+</template>
+<template #netify>
+
+```ts twoslash
+import {
+  InboundHandlerAdapter,
+  ServerBootstrap,
+  type Channel,
+  type HandlerContext,
+} from '@netifyjs/netify'
+// ---cut---
+class EchoHandler extends InboundHandlerAdapter<unknown> {
+  public override channelRead(
+    context: HandlerContext,
+    message: unknown,
+  ): void {
+    context.writeAndFlush(message)
+  }
+}
+
+await new ServerBootstrap()
+  .childHandler((channel: Channel): void => {
+    channel.pipeline.addLast<EchoHandler>('echo', new EchoHandler())
+  })
+  .bind({ port: 9000 })
 ```
 
 </template>

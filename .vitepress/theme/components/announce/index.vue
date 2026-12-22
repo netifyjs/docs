@@ -60,29 +60,6 @@ onMounted((): void => {
   align-items: center;
   justify-content: center;
   border-bottom: 1px solid var(--nf-line);
-  background-color: var(--nf-surface);
-  background-image: radial-gradient(
-    circle at 1px 1px,
-    var(--nf-edge) 1px,
-    transparent 0
-  );
-  background-size: 8px 8px;
-  animation: drift 24s linear infinite;
-}
-
-.announce::before {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 30%,
-    color-mix(in srgb, var(--nf-fg) 8%, transparent) 50%,
-    transparent 70%
-  );
-  background-size: 200% 100%;
-  content: '';
-  animation: sweep 7s ease-in-out infinite;
-  pointer-events: none;
 }
 
 .link {
@@ -92,17 +69,17 @@ onMounted((): void => {
   gap: 12px;
   padding: 0 14px;
   background: var(--nf-surface);
-  color: var(--nf-fg);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
+  color: var(--nf-fg-soft);
+  font-size: 13px;
   line-height: 24px;
   text-decoration: none;
 }
 
 .chip {
   padding: 0 6px;
-  background: var(--nf-fg);
-  color: var(--nf-surface);
+  border: 1px solid var(--nf-edge);
+  color: var(--nf-fg);
+  font-family: var(--vp-font-family-mono);
   font-size: 11px;
   line-height: 18px;
 }
@@ -141,32 +118,9 @@ onMounted((): void => {
   outline-offset: 2px;
 }
 
-@keyframes drift {
-  to {
-    background-position: 80px 0;
-  }
-}
-
-@keyframes sweep {
-  0% {
-    background-position: 100% 0;
-  }
-
-  100% {
-    background-position: -100% 0;
-  }
-}
-
 @media (max-width: 640px) {
   .text {
     display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .announce,
-  .announce::before {
-    animation: none;
   }
 }
 </style>

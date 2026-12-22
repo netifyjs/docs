@@ -1,8 +1,13 @@
 <script lang="ts" setup>
+import { ArrowRight } from 'lucide-vue-next'
 import { withBase } from 'vitepress'
+import { type Component } from 'vue'
 
-import Glyph from '#theme/components/glyph/index.vue'
 import Intro from '#theme/components/intro/index.vue'
+import Cores from '#theme/components/motion/cores/index.vue'
+import Routes from '#theme/components/motion/routes/index.vue'
+import Signal from '#theme/components/motion/signal/index.vue'
+import Strip from '#theme/components/strip/index.vue'
 
 /**
  * A link with a short name
@@ -21,13 +26,13 @@ type Part = {
    */
   readonly link: string
   /**
-   * The picture above it
+   * The drawing above it
    */
-  readonly kind: 'packets' | 'routing' | 'scaling'
+  readonly art: Component
 }
 
 /**
- * A tag under the cells
+ * A link under the cells
  */
 type Tag = {
   /**
@@ -48,24 +53,24 @@ const PARTS: readonly Part[] = [
     title: 'Packets',
     text: 'Schemas, formats, custom formats and direct writes.',
     link: '/protocols/packets',
-    kind: 'packets',
+    art: Signal,
   },
   {
     title: 'Routing',
     text: 'Route by class or by field, with sessions and events.',
     link: '/protocols/custom#handling-packets',
-    kind: 'routing',
+    art: Routes,
   },
   {
     title: 'Scaling',
     text: 'Every core, shards, gateways and slow work, with the same handlers.',
     link: '/scaling/games',
-    kind: 'scaling',
+    art: Cores,
   },
 ]
 
 /**
- * Tags under the cells
+ * Links under the cells
  */
 const TAGS: readonly Tag[] = [
   {
@@ -90,38 +95,32 @@ const TAGS: readonly Tag[] = [
 
 <template>
   <section class="build">
-    <Intro label="Build">
+    <Intro>
       <template #title>Your own protocol, in TypeScript</template>
+      Describe each packet once with <code>@netifyjs/protocol</code>. It reads,
+      checks and routes them, and the same schemas work in the browser.
     </Intro>
 
     <ul class="parts">
-      <li v-for="(part, index) in PARTS" :key="part.title" class="part">
-        <a :href="withBase(part.link)">
-          <span class="number">0{{ index + 1 }}</span>
-          <div class="art"><Glyph :kind="part.kind" /></div>
-          <h3 class="title">{{ part.title }}</h3>
+      <li v-for="part in PARTS" :key="part.title" class="part">
+        <a class="about" :href="withBase(part.link)">
+          <component :is="part.art" class="art" />
+          <h3 class="title">
+            {{ part.title }} <ArrowRight class="arrow" :size="16" />
+          </h3>
           <p class="text">{{ part.text }}</p>
         </a>
       </li>
     </ul>
 
-    <div class="tags">
-      <span class="label">On every core</span>
-      <a
-        v-for="tag in TAGS"
-        :key="tag.title"
-        class="tag"
-        :href="withBase(tag.link)"
-        >{{ tag.title }}</a
-      >
-    </div>
+    <Strip :links="TAGS" />
   </section>
 </template>
 
 <style scoped>
 .parts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
   margin: 56px 0 0;
   padding: 0;
@@ -131,54 +130,43 @@ const TAGS: readonly Tag[] = [
 }
 
 .part {
+  min-width: 0;
   background: var(--nf-surface);
+  transition: background-color 0.25s;
 }
 
-.part a {
+.part:hover {
+  background: var(--nf-raised);
+}
+
+.about {
   display: block;
   height: 100%;
   box-sizing: border-box;
-  padding: 32px 28px;
+  padding: 28px 24px 32px;
   color: inherit;
   text-decoration: none;
 }
 
-.number {
-  color: var(--nf-dim);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-}
-
 .art {
-  display: flex;
-  height: 132px;
-  align-items: center;
-  justify-content: center;
-  margin: 20px -28px 0;
-  padding: 0 28px;
-  border-top: 1px solid var(--nf-line);
-  border-bottom: 1px solid var(--nf-line);
-  background-image: radial-gradient(
-    circle at 1px 1px,
-    var(--nf-line-strong) 1px,
-    transparent 0
-  );
-  background-size: 14px 14px;
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+  margin: 0 auto 28px;
 }
 
 .title {
-  margin: 28px 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 8px;
   padding: 0;
   border: 0;
   color: var(--nf-fg);
   font-size: 20px;
   font-weight: 500;
-  letter-spacing: -0.015em;
-}
-
-.part a:hover .title {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  letter-spacing: -0.025em;
 }
 
 .text {
@@ -188,35 +176,33 @@ const TAGS: readonly Tag[] = [
   line-height: 1.6;
 }
 
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 20px;
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-}
-
-.label {
-  margin-right: 8px;
-  color: var(--nf-dim);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.tag {
-  padding: 7px 11px;
-  border: 1px solid var(--nf-line-strong);
-  color: var(--nf-muted);
-  text-decoration: none;
-  transition:
-    border-color 0.15s,
-    color 0.15s;
-}
-
-.tag:hover {
-  border-color: var(--nf-faint);
+.arrow {
+  flex: none;
   color: var(--nf-fg);
+  opacity: 0;
+  transform: translateX(-6px);
+  transition:
+    opacity 0.2s,
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+a:hover .arrow,
+a:focus-visible .arrow {
+  opacity: 1;
+  transform: none;
+}
+
+a:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (max-width: 860px) {
+  .parts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .about {
+    padding: 18px 20px 24px;
+  }
 }
 </style>

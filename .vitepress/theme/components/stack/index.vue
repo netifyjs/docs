@@ -1,9 +1,11 @@
 <script lang="ts" setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
+import Trace from '#theme/components/trace/index.vue'
 import type { Faces } from '#theme/types/faces/index'
 import type { Layer } from '#theme/types/layer/index'
 import { Isometric } from '#theme/utils/isometric/index'
+import { Loop, type Parts, type Timeline } from '#theme/utils/loop/index'
 
 /**
  * A note beside one slab
@@ -108,9 +110,175 @@ const MARK: string = Isometric.lid(
 )
 
 /**
- * Path the write follows down the notes' rail
+ * Where the notes start
  */
-const CLIMB = `M ${String(RAIL)} ${String(LAYERS[LAYERS.length - 1]?.edge[1] ?? 0)} V ${String(LAYERS[0]?.edge[1] ?? 0)}`
+const TOP = (LAYERS[LAYERS.length - 1]?.edge[1] ?? 0) - 24
+
+/**
+ * Where the notes end
+ */
+const BOTTOM = (LAYERS[0]?.edge[1] ?? 0) + 26
+
+/**
+ * Line the notes hang off
+ */
+const LINE = `M ${String(RAIL)} ${String(LAYERS[LAYERS.length - 1]?.edge[1] ?? 0)} V ${String(LAYERS[0]?.edge[1] ?? 0)}`
+
+/**
+ * Plan distance of each wire along the front edge
+ */
+const LANES: readonly number[] = [68, 84, 100, 116, 132]
+
+/**
+ * How far wires run past the stack
+ */
+const REACH = 210
+
+/**
+ * Wires into the logo
+ */
+const INPUTS: readonly string[] = LANES.map(
+  (x: number): string =>
+    `M ${Isometric.point(x, SIZE + REACH, SUMMIT + THICK)} L ${Isometric.point(x, (SIZE + KEY) / 2, SUMMIT + THICK)}`,
+)
+
+/**
+ * Wires out of the socket
+ */
+const OUTPUTS: readonly string[] = LANES.map(
+  (x: number): string =>
+    `M ${Isometric.point(x, SIZE, THICK / 2)} L ${Isometric.point(x, SIZE + REACH, THICK / 2)}`,
+)
+
+/**
+ * Front edge of a slab's lid, left to right
+ * @param lid height of the lid
+ */
+const rim = (lid: number): string =>
+  `M ${Isometric.point(0, SIZE, lid)} L ${Isometric.point(SIZE, SIZE, lid)} L ${Isometric.point(SIZE, 0, lid)}`
+
+/**
+ * Front edge of every slab, bottom first
+ */
+const RIMS: readonly string[] = NOTES.map(
+  (_note: Note, index: number): string => rim(index * (THICK + GAP) + THICK),
+)
+
+/**
+ * Front edge of the logo tile
+ */
+const CROWN: string = rim(SUMMIT + THICK)
+
+/**
+ * The drawing
+ */
+const root = ref<SVGSVGElement | null>(null)
+
+defineExpose({ root })
+
+/**
+ * Tells the parent what the write is up to
+ */
+const emit = defineEmits<{ (event: 'leave'): void }>()
+
+/**
+ * Takes a write in at the top and out through the socket
+ * @param timeline running order
+ * @param parts finds pieces of the drawing
+ */
+const score = (timeline: Timeline, parts: Parts): void => {
+  const run = { '--head': 1.4 }
+  const wait = { '--head': 0 }
+  const lanes = { each: 0.13, from: 'center' } as const
+
+  const enter = (start: number): void => {
+    timeline
+      .fromTo(
+        parts('.input'),
+        wait,
+        { ...run, duration: 1.4, ease: 'power1.in', stagger: lanes },
+        start,
+      )
+      .to(
+        parts('.halo'),
+        { opacity: 1, duration: 0.3, ease: 'power2.out' },
+        start + 1.05,
+      )
+      .to(
+        parts('.halo'),
+        { opacity: 0.35, duration: 1.3, ease: 'power2.inOut' },
+        start + 1.4,
+      )
+      .fromTo(
+        parts('.crown'),
+        wait,
+        { ...run, duration: 1.2, ease: 'power2.inOut' },
+        start + 1.15,
+      )
+  }
+
+  const fall = (start: number): void => {
+    const top = LAYERS.length - 1
+    LAYERS.forEach((_layer: Layer, turn: number): void => {
+      const index = top - turn
+      const at = start + turn * 0.3
+      timeline
+        .to(
+          parts('.lift')[index] ?? [],
+          { y: 6, duration: 0.28, ease: 'power2.out' },
+          at,
+        )
+        .to(
+          parts('.lift')[index] ?? [],
+          { y: 0, duration: 1, ease: 'elastic.out(1, 0.55)' },
+          at + 0.28,
+        )
+        .fromTo(
+          parts('.rim')[index] ?? [],
+          wait,
+          { ...run, duration: 1.1, ease: 'power1.inOut' },
+          at,
+        )
+        .fromTo(
+          parts('.lead')[index] ?? [],
+          wait,
+          { '--head': 1.9, duration: 0.6, ease: 'none' },
+          at + 0.8,
+        )
+        .to(
+          parts('.detail')[index] ?? [],
+          { opacity: 1, duration: 0.2 },
+          at + 1.05,
+        )
+        .to(
+          parts('.detail')[index] ?? [],
+          { opacity: 0.7, duration: 0.9 },
+          at + 1.7,
+        )
+    })
+  }
+
+  const leave = (start: number): void => {
+    timeline
+      .call((): void => emit('leave'), [], start)
+      .fromTo(
+        parts('.output'),
+        wait,
+        { ...run, duration: 1.5, ease: 'power1.out', stagger: lanes },
+        start,
+      )
+  }
+
+  enter(0)
+  fall(1.45)
+  enter(2.9)
+  leave(3)
+  fall(4.35)
+  leave(5.9)
+  timeline.set({}, {}, 5.8)
+}
+
+Loop.play(root, score)
 
 /**
  * Narrow screens that leave the notes out
@@ -148,12 +316,12 @@ onBeforeUnmount((): void => {
 
 <template>
   <svg
+    ref="root"
     class="stack"
     :class="{ wide }"
     :viewBox="wide ? '-190 -290 600 500' : '-190 -290 380 500'"
     role="img"
     aria-label="A write passing down Netify's layers, from handler to socket"
-    :style="{ '--n': LAYERS.length }"
   >
     <defs>
       <pattern
@@ -169,6 +337,33 @@ onBeforeUnmount((): void => {
         <stop offset="0" class="sheen-top" />
         <stop offset="1" class="sheen-bottom" />
       </linearGradient>
+      <linearGradient
+        id="stack-fade-ramp"
+        gradientUnits="userSpaceOnUse"
+        x1="-262"
+        y1="0"
+        x2="-120"
+        y2="0"
+      >
+        <stop offset="0" stop-color="#fff" stop-opacity="0" />
+        <stop offset="1" stop-color="#fff" />
+      </linearGradient>
+      <mask
+        id="stack-fade"
+        maskUnits="userSpaceOnUse"
+        x="-300"
+        y="-320"
+        width="600"
+        height="600"
+      >
+        <rect
+          x="-300"
+          y="-320"
+          width="600"
+          height="600"
+          fill="url(#stack-fade-ramp)"
+        />
+      </mask>
       <filter
         id="stack-glow-small"
         x="-50%"
@@ -184,26 +379,19 @@ onBeforeUnmount((): void => {
     </defs>
 
     <g v-if="wide" class="rail">
-      <path :d="CLIMB" />
-      <circle class="read" r="3">
-        <animateMotion
-          :path="CLIMB"
-          dur="2.8s"
-          begin="1.41s"
-          repeatCount="indefinite"
-          keyPoints="0;1;1"
-          keyTimes="0;0.23;1"
-          calcMode="linear"
-        />
-        <animate
-          attributeName="opacity"
-          values="1;1;0;0"
-          keyTimes="0;0.23;0.26;1"
-          dur="2.8s"
-          begin="1.41s"
-          repeatCount="indefinite"
-        />
-      </circle>
+      <rect
+        class="clear"
+        :x="RAIL + 1"
+        :y="TOP"
+        width="360"
+        :height="BOTTOM - TOP"
+      />
+      <path :d="LINE" />
+    </g>
+
+    <g class="wires" mask="url(#stack-fade)">
+      <path v-for="wire in OUTPUTS" :key="wire" class="wire" :d="wire" />
+      <Trace v-for="wire in OUTPUTS" :key="wire" class="output" :path="wire" />
     </g>
 
     <g
@@ -216,11 +404,17 @@ onBeforeUnmount((): void => {
         <polygon class="right" :points="layer.faces.right" />
         <polygon class="left" :points="layer.faces.left" />
         <polygon class="top" :points="layer.faces.top" />
+        <Trace class="rim" :path="RIMS[index] ?? ''" />
       </g>
       <g v-if="wide" class="note">
         <path
           class="leader"
           :d="`M ${String(layer.edge[0] + 8)} ${String(layer.edge[1])} H ${String(RAIL)}`"
+        />
+        <Trace
+          class="lead"
+          :path="`M ${String(layer.edge[0] + 8)} ${String(layer.edge[1])} H ${String(RAIL)}`"
+          :tail="0.8"
         />
         <text class="path" :x="RAIL + 14" :y="layer.edge[1] - 4">
           {{ layer.label }}
@@ -238,6 +432,16 @@ onBeforeUnmount((): void => {
         <polygon class="left" :points="TILE.left" />
         <polygon class="top" :points="TILE.top" />
         <polygon class="dots" :points="TILE.top" />
+        <Trace class="crown" :path="CROWN" />
+        <g class="wires" mask="url(#stack-fade)">
+          <path v-for="wire in INPUTS" :key="wire" class="wire" :d="wire" />
+          <Trace
+            v-for="wire in INPUTS"
+            :key="wire"
+            class="input"
+            :path="wire"
+          />
+        </g>
         <g class="key">
           <polygon
             class="halo"
@@ -281,9 +485,9 @@ html.dark .stack {
   --face-top: #0d0d0d;
   --face-left: #080808;
   --face-right: #040404;
-  --face-edge: #262626;
+  --face-edge: #434343;
   --face-lit: #fafafa;
-  --face-ink: #5a5a5a;
+  --face-ink: #878787;
 }
 
 polygon {
@@ -310,9 +514,15 @@ polygon {
   opacity: 0.15;
 }
 
+.trace {
+  --trace-width: 2.25;
+
+  filter: drop-shadow(0 0 6px var(--nf-fg));
+}
+
 .tile .top {
   stroke: var(--face-lit);
-  stroke-opacity: 0.55;
+  stroke-opacity: 0.7;
 }
 
 .key polygon {
@@ -342,7 +552,6 @@ polygon {
   fill: var(--face-lit);
   stroke: none;
   opacity: 0.35;
-  animation: halo 3.2s ease-in-out infinite;
 }
 
 .mark rect {
@@ -363,14 +572,22 @@ polygon {
 .dot {
   fill: var(--face-lit);
   opacity: 0.4;
-  animation: twinkle 3.2s ease-in-out infinite;
+}
+
+.clear {
+  fill: var(--nf-surface);
 }
 
 .rail path,
-.leader {
+.leader,
+.wire {
   fill: none;
   stroke: var(--face-edge);
   stroke-width: 1;
+}
+
+.wire {
+  stroke: color-mix(in srgb, var(--face-lit) 38%, var(--nf-surface));
 }
 
 .rail path {
@@ -378,14 +595,10 @@ polygon {
   stroke: var(--face-ink);
 }
 
-.read {
-  fill: var(--face-lit);
-}
-
 .note text {
   font-family: var(--vp-font-family-mono);
   paint-order: stroke;
-  stroke: var(--vp-c-bg);
+  stroke: var(--nf-surface);
   stroke-width: 6px;
   stroke-linejoin: round;
 }
@@ -396,59 +609,24 @@ polygon {
 }
 
 .detail {
-  fill: var(--face-ink);
+  fill: var(--face-lit);
+  opacity: 0.7;
   font-size: 12.5px;
 }
 
 .layer,
 .tile {
-  --beat: 2.8s;
-  --at: calc(1s + (var(--n) - var(--i)) * 0.16s);
-
-  animation:
-    settle 0.9s calc(var(--i) * 0.09s) cubic-bezier(0.2, 0.8, 0.2, 1) backwards,
-    breathe 5.6s 1s ease-in-out infinite;
-}
-
-.lift {
-  animation: ripple var(--beat) var(--at) cubic-bezier(0.3, 0.7, 0.3, 1)
-    infinite;
-}
-
-.tile {
-  animation: settle 0.9s calc(var(--i) * 0.09s) cubic-bezier(0.2, 0.8, 0.2, 1)
+  animation: settle 0.9s calc(var(--i) * 0.08s) cubic-bezier(0.2, 0.8, 0.2, 1)
     backwards;
 }
 
-.tile .lift {
-  animation: none;
+.wires {
+  animation: appear 0.8s 0.9s ease-out backwards;
 }
 
-.layer .top {
-  animation: flash var(--beat) var(--at) infinite;
-}
-
-.leader {
-  animation: wire var(--beat) var(--at) infinite;
-}
-
-.detail {
-  animation: ink var(--beat) var(--at) infinite;
-}
-
-.tile .glow {
-  animation: pulse var(--beat) var(--at) infinite;
-}
-
-@keyframes halo {
-  50% {
-    opacity: 0.6;
-  }
-}
-
-@keyframes twinkle {
-  50% {
-    opacity: 0.14;
+@keyframes appear {
+  from {
+    opacity: 0;
   }
 }
 
@@ -459,94 +637,11 @@ polygon {
   }
 }
 
-@keyframes breathe {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-
-  50% {
-    transform: translateY(calc((var(--n) - var(--i)) * 3px));
-  }
-}
-
-@keyframes ripple {
-  0%,
-  30%,
-  100% {
-    transform: translateY(0);
-  }
-
-  9% {
-    transform: translateY(-7px);
-  }
-}
-
-@keyframes flash {
-  0%,
-  30%,
-  100% {
-    fill: var(--face-top);
-    stroke: var(--face-edge);
-  }
-
-  9% {
-    fill: color-mix(in srgb, var(--face-lit) 9%, var(--face-top));
-    stroke: color-mix(in srgb, var(--face-lit) 70%, var(--face-edge));
-  }
-}
-
-@keyframes wire {
-  0%,
-  30%,
-  100% {
-    stroke: var(--face-edge);
-  }
-
-  9% {
-    stroke: var(--face-lit);
-  }
-}
-
-@keyframes ink {
-  0%,
-  30%,
-  100% {
-    fill: var(--face-ink);
-  }
-
-  9% {
-    fill: var(--face-lit);
-  }
-}
-
-@keyframes pulse {
-  0%,
-  40%,
-  100% {
-    opacity: 0.15;
-  }
-
-  10% {
-    opacity: 0.55;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .layer,
   .tile,
-  .lift,
-  .layer .top,
-  .leader,
-  .detail,
-  .tile .glow,
-  .key .halo,
-  .dot {
+  .wires {
     animation: none;
-  }
-
-  .read {
-    display: none;
   }
 }
 </style>

@@ -1,12 +1,13 @@
 <script lang="ts" setup>
 import { ArrowRight, Check, Copy, Github } from 'lucide-vue-next'
 import { withBase } from 'vitepress'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
+import Backdrop from '#theme/components/backdrop/index.vue'
+import Marker from '#theme/components/marker/index.vue'
+import Runtimes from '#theme/components/runtimes/index.vue'
 import Stack from '#theme/components/stack/index.vue'
-import { data as results } from '#theme/results/index.data'
-import type { HeadlineStat } from '#theme/types/headline/index'
-import { Headline } from '#theme/utils/headline/index'
+import { Spot } from '#theme/utils/spot/index'
 
 /**
  * A runtime the install box can show
@@ -54,6 +55,35 @@ const RUNTIMES: readonly Runtime[] = [
 const runtime = ref<Runtime['name']>('bun')
 
 /**
+ * The drawing beside the text
+ */
+const art = ref<InstanceType<typeof Stack> | null>(null)
+
+/**
+ * Writes that have left the drawing
+ */
+const writes = ref<number>(0)
+
+/**
+ * The runtime tabs
+ */
+const tabs = ref<HTMLElement | null>(null)
+
+/**
+ * Where the picked tab sits
+ */
+const spot = Spot.follow((): HTMLElement | null => tabs.value, '.active')
+
+/**
+ * The picked tab's box, or null
+ */
+const box = spot.box
+
+watch(runtime, (): void => {
+  void spot.refresh()
+})
+
+/**
  * Install command for the picked runtime
  */
 const command = computed<string>(
@@ -61,11 +91,6 @@ const command = computed<string>(
     RUNTIMES.find((option: Runtime): boolean => option.name === runtime.value)
       ?.command ?? 'bun add @netifyjs/netify',
 )
-
-/**
- * Figures in the strip at the bottom
- */
-const STATS: readonly HeadlineStat[] = Headline.of(results)
 
 /**
  * Whether the command was just copied
@@ -87,10 +112,8 @@ const copy = async (): Promise<void> => {
 
 <template>
   <header class="hero">
-    <div class="frame">
-      <span class="tick tl" aria-hidden="true" />
-      <span class="tick tr" aria-hidden="true" />
-
+    <Backdrop :above="art?.root ?? null" :writes="writes" />
+    <div class="inner">
       <div class="split">
         <div class="intro">
           <h1 class="title">Raw sockets, zero&nbsp;boilerplate</h1>
@@ -108,7 +131,13 @@ const copy = async (): Promise<void> => {
             </a>
           </div>
           <div class="install">
-            <div class="runtimes" role="group" aria-label="Package manager">
+            <div
+              ref="tabs"
+              class="runtimes"
+              role="group"
+              aria-label="Package manager"
+            >
+              <Marker class="tab" :box="box" />
               <button
                 v-for="option in RUNTIMES"
                 :key="option.name"
@@ -131,37 +160,16 @@ const copy = async (): Promise<void> => {
               aria-label="Copy install command"
               @click="copy"
             >
-              <Check v-if="copied" :size="15" />
-              <Copy v-else :size="15" />
+              <Transition name="swap" mode="out-in">
+                <Check v-if="copied" :size="15" />
+                <Copy v-else :size="15" />
+              </Transition>
             </button>
           </div>
-          <ul class="meta">
-            <li>TypeScript</li>
-            <li>No runtime dependencies</li>
-            <li>Bun 1.4 or Node.js 22.15</li>
-          </ul>
         </div>
-
-        <div class="art">
-          <Stack />
-        </div>
+        <Stack ref="art" class="art" @leave="writes += 1" />
       </div>
-
-      <div v-if="STATS.length > 0" class="strip">
-        <span class="tick ml" aria-hidden="true" />
-        <span class="tick mr" aria-hidden="true" />
-        <dl class="stats">
-          <div v-for="stat in STATS" :key="stat.text" class="stat">
-            <dt class="text">{{ stat.text }}</dt>
-            <dd class="value">
-              {{ stat.value
-              }}<span v-if="stat.unit !== ''" class="unit">
-                {{ stat.unit }}</span
-              >
-            </dd>
-          </div>
-        </dl>
-      </div>
+      <Runtimes class="runs" />
     </div>
   </header>
 </template>
@@ -169,120 +177,69 @@ const copy = async (): Promise<void> => {
 <style scoped>
 .hero {
   position: relative;
-  border-bottom: 1px solid var(--nf-line);
+  overflow-x: clip;
 }
 
-.frame {
+.inner {
   position: relative;
   max-width: 1200px;
   box-sizing: border-box;
   margin: 0 auto;
-  border-right: 1px solid var(--nf-line);
-  border-left: 1px solid var(--nf-line);
-}
-
-.tick {
-  position: absolute;
-  z-index: 1;
-  top: -5px;
-  width: 9px;
-  height: 9px;
-  pointer-events: none;
-}
-
-.tick::before,
-.tick::after {
-  position: absolute;
-  background: var(--nf-faint);
-  content: '';
-}
-
-.tick::before {
-  top: 4px;
-  left: 0;
-  width: 9px;
-  height: 1px;
-}
-
-.tick::after {
-  top: 0;
-  left: 4px;
-  width: 1px;
-  height: 9px;
-}
-
-.tl,
-.ml {
-  left: -5px;
-}
-
-.tr,
-.mr {
-  right: -5px;
+  padding: 0 32px 40px;
 }
 
 .split {
   display: grid;
+  min-height: 740px;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(40px, 6vw, 88px);
 }
 
 .intro {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 88px 32px 80px;
-}
-
-.art {
   position: relative;
-  display: flex;
-  overflow: hidden;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 32px;
-  border-left: 1px solid var(--nf-line);
+  z-index: 1;
 }
 
-.art::before {
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(
-    circle at 1px 1px,
-    var(--nf-edge) 1px,
-    transparent 0
-  );
-  background-size: 18px 18px;
-  mask-image: radial-gradient(
-    ellipse 70% 70% at 50% 50%,
-    #000 40%,
-    transparent
-  );
-  content: '';
-  pointer-events: none;
+.intro > * {
+  animation: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--wait, 0s) backwards;
 }
 
-.art > * {
-  position: relative;
+.intro > .lead {
+  --wait: 0.07s;
+}
+
+.intro > .actions {
+  --wait: 0.14s;
+}
+
+.intro > .install {
+  --wait: 0.21s;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
 }
 
 .title {
-  max-width: 520px;
   margin: 0;
   color: var(--nf-fg);
-  font-size: clamp(40px, 5vw, 64px);
+  font-size: clamp(42px, 4.8vw, 70px);
   font-weight: 500;
-  line-height: 1.02;
+  line-height: 1.04;
   letter-spacing: -0.045em;
   text-wrap: balance;
 }
 
 .lead {
   max-width: 440px;
-  margin: 20px 0 0;
+  margin: 32px 0 0;
   color: var(--nf-muted);
   font-size: 17px;
-  line-height: 1.6;
+  line-height: 1.65;
   text-wrap: pretty;
 }
 
@@ -290,7 +247,11 @@ const copy = async (): Promise<void> => {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 36px;
+  margin-top: 44px;
+}
+
+.art {
+  justify-self: end;
 }
 
 .button {
@@ -319,7 +280,6 @@ const copy = async (): Promise<void> => {
   border-color: var(--nf-fg);
   background: var(--nf-fg);
   color: var(--nf-surface);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--nf-fg) 10%, transparent);
 }
 
 .primary:hover {
@@ -329,17 +289,37 @@ const copy = async (): Promise<void> => {
 
 .install {
   display: flex;
+  width: fit-content;
+  margin-top: 20px;
   height: 40px;
   box-sizing: border-box;
   align-items: center;
-  margin-top: 16px;
-  border: 1px dashed var(--nf-edge);
+  border: 1px solid var(--nf-edge);
 }
 
 .runtimes {
+  position: relative;
   display: flex;
   height: 100%;
-  border-right: 1px dashed var(--nf-edge);
+  border-right: 1px solid var(--nf-edge);
+  isolation: isolate;
+}
+
+.tab {
+  background: var(--nf-chip);
+}
+
+.swap-enter-active,
+.swap-leave-active {
+  transition:
+    opacity 0.12s,
+    transform 0.12s;
+}
+
+.swap-enter-from,
+.swap-leave-to {
+  opacity: 0;
+  transform: scale(0.6);
 }
 
 .runtime {
@@ -385,105 +365,30 @@ const copy = async (): Promise<void> => {
   color: var(--nf-fg);
 }
 
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 0;
-  margin: 24px 0 0;
-  padding: 0;
-  color: var(--nf-faint);
-  font-family: var(--vp-font-family-mono);
-  font-size: 11px;
-  list-style: none;
+.button :deep(.lucide-arrow-right) {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.meta li + li::before {
-  margin: 0 10px;
-  color: var(--nf-slash);
-  content: '/';
-}
-
-.strip {
-  position: relative;
-  border-top: 1px solid var(--nf-line);
-}
-
-.stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0;
-}
-
-.stat {
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  padding: 28px 32px 32px;
-  border-left: 1px solid var(--nf-line);
-}
-
-.stat:first-child {
-  border-left: 0;
-}
-
-.value {
-  margin: 0;
-  color: var(--nf-fg);
-  font-size: 30px;
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-}
-
-.unit {
-  margin-left: 2px;
-  color: var(--nf-faint);
-  font-size: 14px;
-  letter-spacing: 0;
-}
-
-.text {
-  margin-top: 8px;
-  color: var(--nf-faint);
-  font-family: var(--vp-font-family-mono);
-  font-size: 11px;
+.button:hover :deep(.lucide-arrow-right) {
+  transform: translateX(3px);
 }
 
 @media (max-width: 960px) {
   .split {
+    min-height: 0;
     grid-template-columns: minmax(0, 1fr);
+    gap: 72px;
+    padding: 72px 0 48px;
   }
 
   .art {
-    padding: 24px 20px 32px;
-    border-top: 1px solid var(--nf-line);
-    border-left: 0;
-  }
-
-  .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .stat:nth-child(2n + 1) {
-    border-left: 0;
-  }
-
-  .stat:nth-child(n + 3) {
-    border-top: 1px solid var(--nf-line);
+    justify-self: center;
   }
 }
 
 @media (max-width: 640px) {
-  .frame {
-    border: 0;
-  }
-
-  .tick {
-    display: none;
-  }
-
-  .intro {
-    padding: 56px 20px 48px;
+  .inner {
+    padding: 0 20px 32px;
   }
 
   .lead {
@@ -505,21 +410,11 @@ const copy = async (): Promise<void> => {
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
 
-  .stat {
-    padding: 24px 20px 28px;
-  }
-
-  .value {
-    font-size: 26px;
-  }
-
-  .meta {
-    gap: 6px 16px;
-  }
-
-  .meta li + li::before {
-    content: none;
+@media (prefers-reduced-motion: reduce) {
+  .intro > * {
+    animation: none;
   }
 }
 </style>

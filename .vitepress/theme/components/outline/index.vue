@@ -2,6 +2,9 @@
 import { type DefaultTheme, useData, useRoute } from 'vitepress'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import Marker from '#theme/components/marker/index.vue'
+import { Spot } from '#theme/utils/spot/index'
+
 /**
  * A heading in the page
  */
@@ -51,6 +54,21 @@ const headings = ref<Heading[]>([])
  * The heading being read
  */
 const active = ref<number>(0)
+
+/**
+ * The list of headings
+ */
+const list = ref<HTMLElement | null>(null)
+
+/**
+ * Where the heading being read sits in the list
+ */
+const spot = Spot.follow((): HTMLElement | null => list.value, '.active')
+
+/**
+ * That heading's box, or null
+ */
+const box = spot.box
 
 /**
  * The heading elements in the page
@@ -135,6 +153,7 @@ const setup = async (): Promise<void> => {
   await nextTick()
   collect()
   update()
+  await spot.refresh()
 }
 
 /**
@@ -154,6 +173,10 @@ onBeforeUnmount((): void => {
   if (frame !== 0) cancelAnimationFrame(frame)
 })
 
+watch(active, (): void => {
+  void spot.refresh()
+})
+
 watch(
   () => route.path,
   (): void => {
@@ -166,7 +189,8 @@ watch(
   <nav class="outline" aria-label="On this page">
     <template v-if="headings.length > 0">
       <p class="label">On this page</p>
-      <ol class="items">
+      <ol ref="list" class="items">
+        <Marker class="reading" :box="box" />
         <li
           v-for="(heading, index) in headings"
           :key="heading.id"
@@ -190,15 +214,14 @@ watch(
 <style scoped>
 .label {
   margin: 0 0 14px;
-  color: var(--nf-dim);
-  font-family: var(--vp-font-family-mono);
-  font-size: 11px;
+  color: var(--nf-fg);
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
+  letter-spacing: -0.01em;
 }
 
 .items {
+  position: relative;
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -208,10 +231,10 @@ watch(
   font-size: 13px;
 }
 
-.items li {
+.reading {
+  z-index: 0;
   margin-left: -1px;
-  border-left: 1px solid transparent;
-  transition: border-color 0.15s;
+  border-left: 1px solid var(--nf-fg);
 }
 
 .items a {
@@ -229,10 +252,6 @@ watch(
 
 .items a:hover {
   color: var(--nf-fg);
-}
-
-.items li.active {
-  border-left-color: var(--nf-fg);
 }
 
 .items li.active a {

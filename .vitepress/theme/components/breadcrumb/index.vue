@@ -37,7 +37,28 @@ const groupOf = (
 }
 
 /**
- * Section, group and page title, in order
+ * A page's name in the sidebar, or null
+ * @param items sidebar entries to search
+ * @param path the page's path
+ */
+const labelOf = (
+  items: readonly DefaultTheme.SidebarItem[],
+  path: string,
+): string | null => {
+  for (const item of items) {
+    if (item.link !== undefined && normalise(item.link) === path) {
+      return item.text?.replace(/<span.*?<\/span>/, '') ?? null
+    }
+
+    const found = labelOf(item.items ?? [], path)
+    if (found !== null) return found
+  }
+
+  return null
+}
+
+/**
+ * Section, group and page name, in order
  */
 const trail = computed<string[]>(() => {
   const path = normalise(
@@ -52,7 +73,11 @@ const trail = computed<string[]>(() => {
       new RegExp(entry.activeMatch).test(path),
   )?.text
 
-  const steps = [section, groupOf(items, path, null), data.page.value.title]
+  const steps = [
+    section,
+    groupOf(items, path, null),
+    labelOf(items, path) ?? data.page.value.title,
+  ]
   return steps.filter(
     (step: string | null | undefined, index: number): step is string =>
       typeof step === 'string' &&
