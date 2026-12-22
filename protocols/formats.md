@@ -165,7 +165,7 @@ const protocol = XmlProtocol.of().add<Chat>('chat', Chat)
 
 Each field is an element. A list or tuple holds one `<item>` per value. A map holds one `<item>` per entry, with the key and value as two `<item>`s inside. A union wraps its value in `<_0>`, `<_1>` and so on, naming the member. An optional field that's `null` is left out. A null inside a list, tuple, map or default is written as `<item nil="true"></item>`, so it isn't lost. Clients on 1.4.1 or older refuse that marker, so upgrade them first if you send such nulls. Documents end with a null byte on streams, or a newline with `delimiter: 'line'`.
 
-On Bun, documents go through Bun's built-in XML 1.0 parser (Bun 1.4 or later). On Node.js, install `@eksml/xml` and Netify loads it automatically with the same checks. A declaration, comments, CDATA, whitespace between elements and numeric references like `&#233;` are fine. A `DOCTYPE`, any attribute besides `nil`, a second root or anything malformed closes the connection. Text XML 1.0 can't carry throws on the way out.
+On Bun, documents go through Bun's built-in XML 1.0 parser (Bun 1.4 or later). On Node.js, install `saxes` and Netify loads it automatically with the same checks. A declaration, comments, CDATA, whitespace between elements and numeric references like `&#233;` are fine. A `DOCTYPE`, any attribute besides `nil`, a second root or anything malformed closes the connection. Text XML 1.0 can't carry throws on the way out.
 
 ## MessagePack
 
