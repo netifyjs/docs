@@ -1,6 +1,6 @@
 ---
 title: Worker threads
-description: 'Move CPU heavy work off the event loop with WorkerPool and OffloadHandler, or run one server on several threads with WorkerGroup.'
+description: 'Move CPU heavy work off the event loop with WorkerPool and OffloadHandler, or run one server on several threads with WorkerGroup and the threads option.'
 ---
 
 # Worker threads
@@ -11,8 +11,63 @@ Every handler on a server runs on one thread. Heavy CPU work there holds up sock
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `WorkerPool` with `OffloadHandler` | Keeps one server and sends the heavy jobs to other threads                                                 | A few message types that do expensive work, like pathfinding or image processing |
 | `WorkerGroup`                      | Runs a whole copy of the server on each thread, like [Clustering](/scaling/clustering) does with processes | Lots of connections, when the copies need to share memory                        |
+| [`threads`](#connection-threads)   | Keeps one server and holds its connections on other threads                                                | Thousands of players on one server, where sending takes most of the time         |
 
 If the copies don't need to share memory, `Cluster` is usually better. See [Threads or processes](#threads-or-processes).
+
+## Connection threads
+
+Sending to thousands of players can fill a core before your game logic does. Set `threads` to hold the connections on other threads. Your handlers stay on the thread that called `bind`, so your code doesn't change.
+
+::: code-group
+
+```ts twoslash [WebSocket]
+import { WebSocketBootstrap, type WebSocketChannel } from '@netifyjs/netify'
+declare const setup: (channel: WebSocketChannel) => void
+// ---cut---
+await new WebSocketBootstrap()
+  .options({ threads: 4 })
+  .childHandler(setup)
+  .bind({ port: 7000 })
+```
+
+```ts twoslash [TCP]
+import { ServerBootstrap, type Channel } from '@netifyjs/netify'
+declare const setup: (channel: Channel) => void
+// ---cut---
+await new ServerBootstrap()
+  .options({ threads: 4 })
+  .childHandler(setup)
+  .bind({ port: 7000 })
+```
+
+```ts twoslash [UDP]
+import { DatagramBootstrap, type DatagramChannel } from '@netifyjs/netify'
+declare const setup: (channel: DatagramChannel) => void
+// ---cut---
+await new DatagramBootstrap().handler(setup).bind({ port: 7000, threads: 4 })
+```
+
+```ts twoslash [Reliable UDP]
+import { ReliableBootstrap, type DatagramChannel } from '@netifyjs/netify'
+declare const setup: (channel: DatagramChannel) => void
+// ---cut---
+await new ReliableBootstrap().handler(setup).bind({ port: 7000, threads: 4 })
+```
+
+:::
+
+The threads do the socket work, TLS and WebSocket framing. Limits, topics, broadcasts and certificate reloads work the same as without them, and so do servers bundled into one file.
+
+| Threads | Good for                                                  |
+| ------- | --------------------------------------------------------- |
+| None    | A few hundred players, or a machine with one or two cores |
+| 2       | Four cores                                                |
+| 4       | Eight cores or more                                       |
+
+An error on a thread is logged and its connections stay open. If a thread dies, Netify starts another. UDP players carry on with the threads that are left, but TCP and WebSocket players have to reconnect because their sockets died with it.
+
+The [inspector](/production/inspector) shows how busy each thread is.
 
 ## WorkerPool
 

@@ -105,7 +105,7 @@ Netify runs as 4 processes sharing one port through [`Cluster`](/scaling/cluster
 | HTTP plaintext | 1.28M req/s | 4.13M req/s | 746k req/s  | 2.68M req/s  |
 | WebSocket echo | 3.21M msg/s | 11.4M msg/s | 2.19M msg/s | 7.76M msg/s  |
 
-With the load on the same machine, 4 cores give a little over three times one core across TCP, UDP, HTTP and WebSocket. UDP runs one port per worker, since Bun's UDP sockets can't share a port between processes.
+With the load on the same machine, 4 cores give a little over three times one core across TCP, UDP, HTTP and WebSocket. UDP runs one port per worker.
 
 ## Between shards
 
@@ -129,6 +129,29 @@ Messages sent in the same tick go out as one frame per shard.
 | Same, on 8 workers                  | 39.0k/s                |
 
 Both setups are on the [Worker threads](/scaling/workers) page.
+
+### Connection threads
+
+Echo on Bun 1.5.0 with 128 clients and no framing, with and without [`threads: 4`](/scaling/workers#connection-threads):
+
+| Test                              | One thread  | `threads: 4` |
+| --------------------------------- | ----------- | ------------ |
+| TCP, 16 messages in flight        | 2.87M msg/s | 9.09M msg/s  |
+| WebSocket, 16 messages in flight  | 2.11M msg/s | 4.78M msg/s  |
+| UDP, 16 messages in flight        | 257k msg/s  | 897k msg/s   |
+| TCP, one client, round trip       | 14 µs       | 14 µs        |
+| WebSocket, one client, round trip | 14 µs       | 14 µs        |
+| UDP, one client, round trip       | 16 µs       | 18 µs        |
+
+A WebSocket game with 6,000 players, 20 ticks a second and 3 messages of 200 bytes to each player per tick:
+
+| Test                                  | One thread | `threads: 4` |
+| ------------------------------------- | ---------- | ------------ |
+| Rooms of 50, median delivery          | 14.3 ms    | 4.4 ms       |
+| Rooms of 50, 99th percentile          | 28 ms      | 9 ms         |
+| Own messages, sending a tick          | 33 ms      | 4.8 ms       |
+| Rooms of 50, processor on your thread | 44%        | 23%          |
+| Rooms of 50, processor on all of them | 45%        | 94%          |
 
 ## WebSocket
 
@@ -393,7 +416,7 @@ Encode a broadcast once and send the same bytes to everyone. On TCP that's `Chan
 
 ### Shard across cores
 
-A Bun process uses one core. [Clustering](/scaling/clustering) adds processes and [Worker threads](/scaling/workers) adds threads. To split a game world across them, see [Game servers](/scaling/games#sharding-zones-across-cores).
+Your handlers use one core. If sending takes most of it, [`threads`](/scaling/workers#connection-threads) moves the connections to other cores with no other changes. [Clustering](/scaling/clustering) adds processes and [Worker threads](/scaling/workers) covers running your own code on more threads. To split a game world across them, see [Game servers](/scaling/games#sharding-zones-across-cores).
 
 ## Next
 

@@ -44,17 +44,18 @@ The Packets and World pages narrow down to it too.
 
 ## Problems
 
-| Problem               | Shows up when                                                    |
-| --------------------- | ---------------------------------------------------------------- |
-| Slow connections      | Over 64 KB or 64 reliable UDP messages are waiting for them      |
-| Far connections       | Their ping is over 200 ms                                        |
-| Failing handlers      | A packet handler throws, with the message                        |
-| Blocking handlers     | A packet handler runs for over 10 ms without a break             |
-| Slow ticks            | They take over half the time between ticks                       |
-| Heavy fields          | A field takes a quarter of a world's bytes and 3 bytes an update |
-| Workers that are down | A cluster is about to start one again                            |
-| Broken links          | A shard can't be reached, drops messages or fails requests       |
-| Full pools            | A worker pool turns jobs away                                    |
+| Problem               | Shows up when                                                                             |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| Slow connections      | Over 64 KB or 64 reliable UDP messages are waiting for them                               |
+| Far connections       | Their ping is over 200 ms                                                                 |
+| Failing handlers      | A packet handler throws, with the message                                                 |
+| Blocking handlers     | A packet handler runs for over 10 ms without a break                                      |
+| Slow ticks            | They take over half the time between ticks                                                |
+| Heavy fields          | A field takes a quarter of a world's bytes and 3 bytes an update                          |
+| Workers that are down | A cluster is about to start one again                                                     |
+| Broken links          | A shard can't be reached, drops messages or fails requests                                |
+| Threads out of room   | A [connection thread](/scaling/workers#connection-threads) is down or uses its whole core |
+| Full pools            | A worker pool turns jobs away                                                             |
 
 ## Name your connections
 
@@ -198,6 +199,8 @@ setInterval(() => {
   }
 }, 1000)
 ```
+
+`probe.threads()` gives the connections, load and restarts of each [connection thread](/scaling/workers#connection-threads).
 
 `tap()` on a connection starts keeping its bytes, `bytes` has the latest and `handlers()` lists its pipeline.
 

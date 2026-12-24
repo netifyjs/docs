@@ -221,6 +221,10 @@ Publishes to a slow client join the same queue. Its topics come off Bun's fan-ou
 
 `maxPendingBytes` goes in `childOptions`. A single message bigger than that is refused too, so raise it if you send large ones. A channel that fails this way closes with code 1011.
 
+### More than one core
+
+Pass `threads: 4` to `options` to hold the connections on four other threads. Your handlers stay on the thread that called `bind`. See [Connection threads](/scaling/workers#connection-threads).
+
 ### Closing
 
 `channel.close()` stops reading, sends what's queued and closes with code 1000. After `closeTimeout` (5 seconds, in `childOptions`) the socket is cut. `server.close()` closes every channel this way.

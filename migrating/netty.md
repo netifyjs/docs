@@ -124,9 +124,11 @@ What's different:
 
 ## Threads
 
-Bun runs your code on one thread, so there are no event loop groups. Handlers run one event at a time, and nothing in one process needs to be thread safe.
+Your handlers all run on one thread, one event at a time, and nothing in one process needs to be thread safe.
 
-To use more cores, run several processes with [`Cluster`](/scaling/clustering) or several threads with [`WorkerGroup`](/scaling/workers).
+There are no event loop groups to create. The closest thing is [`threads: 4`](/scaling/workers#connection-threads), which reads and writes the sockets on four other threads. Unlike a Netty worker group, it leaves the handlers on yours.
+
+To run the handlers on more cores too, use several processes with [`Cluster`](/scaling/clustering) or several threads with [`WorkerGroup`](/scaling/workers).
 
 ## Async work
 

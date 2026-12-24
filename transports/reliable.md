@@ -255,6 +255,10 @@ Keep `simulate` out of production. It hits handshake packets too and can make co
 
 Most games set `lanes` and leave everything else at its default.
 
+### More than one core
+
+Pass `threads: 4` to `bind` to move the sockets onto four other threads. Acks and resends stay on yours. See [Connection threads](/scaling/workers#connection-threads).
+
 ### Slow connections
 
 With `congestion` on, each peer starts with 64 messages in flight instead of the full `window` of 1024. The window grows on every ack and halves on each loss. `maxSendRate` caps the bytes per second sent to each peer.

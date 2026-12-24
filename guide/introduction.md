@@ -72,7 +72,7 @@ Start with [Your first server](/guide/first-server), which ends with a small cha
 | WebSocket    | A native `Bun.serve` server with rooms, or codecs on TCP   |
 | HTTP/1.1     | Codecs only, with no router                                |
 
-There are [codecs](/guide/codecs) for splitting a stream into messages, and handlers for idle connections, timeouts, metrics and logging. `Cluster` and `WorkerGroup` spread a server over several cores. Each transport has its own page, starting with [TCP](/transports/tcp).
+There are [codecs](/guide/codecs) for splitting a stream into messages, and handlers for idle connections, timeouts, metrics and logging. [`threads`](/scaling/workers#connection-threads), `Cluster` and `WorkerGroup` spread a server over several cores. Each transport has its own page, starting with [TCP](/transports/tcp).
 
 ## Coming from Netty
 

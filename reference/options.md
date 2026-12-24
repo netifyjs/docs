@@ -42,15 +42,16 @@ TCP settings on top of `ChannelOptions`, passed to `ServerBootstrap.childOptions
 
 The listening socket, passed to `ServerBootstrap.options`. See [TCP](/transports/tcp) and [Safety limits](/scaling/safety).
 
-| Option                     | Type                                   | Default     | What it does                                                   |
-| -------------------------- | -------------------------------------- | ----------- | -------------------------------------------------------------- |
-| `tls`                      | `TLSOptions`                           | None        | Certificates for TLS                                           |
-| `reusePort`                | `boolean`                              | `false`     | Lets several processes share the port                          |
-| `maxConnections`           | `number`                               | No limit    | Open connections at once                                       |
-| `maxConnectionsPerAddress` | `number`                               | No limit    | Open connections from one IP                                   |
-| `handshakeTimeout`         | `number`                               | `10000`     | Milliseconds a TLS handshake gets, `0` for no limit            |
-| `admit`                    | `(address: string) => boolean`         | None        | Checks an IP before a channel is allocated                     |
-| `nameOf`                   | `(channel: Channel) => string \| null` | The address | What the [inspector](/production/inspector) calls a connection |
+| Option                     | Type                                   | Default     | What it does                                                             |
+| -------------------------- | -------------------------------------- | ----------- | ------------------------------------------------------------------------ |
+| `tls`                      | `TLSOptions`                           | None        | Certificates for TLS                                                     |
+| `reusePort`                | `boolean`                              | `false`     | Lets several processes share the port                                    |
+| `threads`                  | `number`                               | None        | [Threads](/scaling/workers#connection-threads) that hold the connections |
+| `maxConnections`           | `number`                               | No limit    | Open connections at once                                                 |
+| `maxConnectionsPerAddress` | `number`                               | No limit    | Open connections from one IP                                             |
+| `handshakeTimeout`         | `number`                               | `10000`     | Milliseconds a TLS handshake gets, `0` for no limit                      |
+| `admit`                    | `(address: string) => boolean`         | None        | Checks an IP before a channel is allocated                               |
+| `nameOf`                   | `(channel: Channel) => string \| null` | The address | What the [inspector](/production/inspector) calls a connection           |
 
 ### `DrainOptions`
 
@@ -130,12 +131,13 @@ See [UDP](/transports/udp).
 
 Passed to `DatagramBootstrap.bind` and `ReliableBootstrap.bind`.
 
-| Option              | Type     | Default      | What it does                                       |
-| ------------------- | -------- | ------------ | -------------------------------------------------- |
-| `hostname`          | `string` | `'0.0.0.0'`  | Interface to bind                                  |
-| `port`              | `number` | `0`          | Port, `0` for any free port                        |
-| `receiveBufferSize` | `number` | The system's | Bytes of datagrams the kernel holds for the socket |
-| `sendBufferSize`    | `number` | The system's | Bytes the kernel holds on the way out              |
+| Option              | Type     | Default      | What it does                                                         |
+| ------------------- | -------- | ------------ | -------------------------------------------------------------------- |
+| `hostname`          | `string` | `'0.0.0.0'`  | Interface to bind                                                    |
+| `port`              | `number` | `0`          | Port, `0` for any free port                                          |
+| `receiveBufferSize` | `number` | The system's | Bytes of datagrams the kernel holds for the socket                   |
+| `sendBufferSize`    | `number` | The system's | Bytes the kernel holds on the way out                                |
+| `threads`           | `number` | None         | [Threads](/scaling/workers#connection-threads) that hold the sockets |
 
 Linux caps them at `net.core.rmem_max` and `net.core.wmem_max`. Getting less logs `Socket buffer is smaller than asked` with both sizes.
 
@@ -592,6 +594,7 @@ Passed to `WebSocketBootstrap.options`.
 | `path`                     | `string`                                        | Any path            | Only upgrades requests for this path                                        |
 | `tls`                      | `TLSOptions`                                    | None                | Certificates for `wss`                                                      |
 | `reusePort`                | `boolean`                                       | `false`             | Lets several processes share the port                                       |
+| `threads`                  | `number`                                        | None                | [Threads](/scaling/workers#connection-threads) that hold the connections    |
 | `maxConnections`           | `number`                                        | No limit            | Open connections, extras get a `503`                                        |
 | `maxConnectionsPerAddress` | `number`                                        | No limit            | Open connections from one IP, extras get a `429`                            |
 | `maxPayloadLength`         | `number`                                        | `1048576` (1 MiB)   | Largest message a client can send                                           |

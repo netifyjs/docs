@@ -80,6 +80,10 @@ await server.drain({ timeout: 5000, signal: controller.signal })
 
 `childOptions` also takes channel settings like the water marks and `maxPendingBytes`. A second call to `options` or `childOptions` replaces the first object. Every setting is in [`ServerOptions`](/reference/options#serveroptions) and [`SocketOptions`](/reference/options#socketoptions).
 
+### More than one core
+
+Pass `threads: 4` to `options` to hold the connections on four other threads. See [Connection threads](/scaling/workers#connection-threads).
+
 ## A client
 
 ```ts twoslash

@@ -182,6 +182,10 @@ await new DatagramBootstrap()
 
 Linux caps it at `net.core.rmem_max`, so raise that too. If you get less, the logger gets `Socket buffer is smaller than asked`. Kernel drops show as `RcvbufErrors` in `grep Udp: /proc/net/snmp`.
 
+### More than one core
+
+Pass `threads: 4` to `bind` to read and send on four other threads. Each player's packets stay in order. See [Connection threads](/scaling/workers#connection-threads).
+
 ## Next
 
 - [Reliable UDP](/transports/reliable) when packets have to arrive

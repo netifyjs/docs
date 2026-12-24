@@ -392,6 +392,7 @@ See [Inspector](/production/inspector#build-your-own).
 | `ConnectionProbe`  | Class | One connection up close                                     |
 | `ProbedConnection` | Type  | Name, address, traffic, backlog and ping of one             |
 | `ProbedHandler`    | Type  | Name and class of a handler, and whether it reads or writes |
+| `ProbedThread`     | Type  | Connections, load and restarts of a connection thread       |
 | `ProbedBytes`      | Type  | Start and size of one read or write                         |
 
 ### Health and probes
@@ -764,6 +765,7 @@ Extends `Channel`. Writes take a `DatagramPacket`, or bytes on a connected chann
 | `isConnected`    | `get boolean`                                                                    | Tied to one peer                                     |
 | `droppedPackets` | `get number`                                                                     | Packets thrown away on a full queue or a failed send |
 | `probe`          | `(): ListenerProbe`                                                              | Looks at every peer up close, or at the socket       |
+| `threads`        | `(): readonly ProbedThread[]`                                                    | How each of its connection threads is doing          |
 | `sendMany`       | `(content: ByteBuf \| Uint8Array, recipients: readonly PacketAddress[]): number` | One payload to many peers in one syscall             |
 | `setBroadcast`   | `(enabled: boolean): this`                                                       | Allows broadcast addresses                           |
 | `setTtl`         | `(ttl: number): this`                                                            | Sets the hop limit                                   |
@@ -1031,6 +1033,7 @@ Comes from `probe()` on a `ServerChannel`, `WebSocketServer` or `DatagramChannel
 | `transport`   | `ConnectionTransport`            | `tcp`, `unix`, `websocket` or `udp`            |
 | `address`     | `string`                         | Where it listens                               |
 | `connections` | `(): readonly ConnectionProbe[]` | Every open connection                          |
+| `threads`     | `(): readonly ProbedThread[]`    | How each of its connection threads is doing    |
 | `end`         | `(): void`                       | Lets go of every connection and stops its taps |
 
 ### ConnectionProbe

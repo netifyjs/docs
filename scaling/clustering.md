@@ -202,7 +202,7 @@ To keep players who play together on one worker, give each worker its own port a
 
 ## UDP on several cores
 
-Bun's UDP sockets can't share a port between processes, so each worker binds its own. Clients pick one from a list or the lobby tells them.
+To keep one UDP port, run one process and set [`threads`](/scaling/workers#connection-threads). In a cluster each worker binds its own port. Clients pick one from a list or the lobby tells them.
 
 ```ts twoslash
 import {
