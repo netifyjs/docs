@@ -1,7 +1,7 @@
 ---
 title: NetifyJS
-titleTemplate: Raw sockets, zero boilerplate, for Bun and Node.js
-description: 'Netty-style networking for Bun and Node.js. Build TCP, UDP, WebSocket and HTTP servers with one pipeline, frame your own wire protocol and run it across every core.'
+titleTemplate: Real-time servers for Bun and Node.js
+description: 'A TypeScript framework for game servers, chat and your own protocols on Bun and Node.js, over TCP, UDP, WebSocket and HTTP.'
 layout: page
 pageClass: landing
 sidebar: false
@@ -14,6 +14,191 @@ import Landing from './.vitepress/theme/components/landing/index.vue'
 </script>
 
 <Landing>
+<template #packets>
+
+```ts twoslash
+import { BinaryProtocol, Entity, Field, Packet } from '@netifyjs/protocol'
+// ---cut---
+export class Chat extends Packet.of({
+  text: Field.string({ min: 1, max: 200 }),
+}) {}
+
+export class Walk extends Packet.of({
+  x: Field.int8({ min: -1, max: 1 }),
+  y: Field.int8({ min: -1, max: 1 }),
+}) {}
+
+export class Player extends Entity.of({
+  name: Field.string({ max: 16 }),
+  x: Field.float32(),
+  y: Field.float32(),
+}) {}
+
+export const protocol = BinaryProtocol.of({ length: 2, opcode: 1 })
+  .add<Chat>(1, Chat)
+  .add<Walk>(2, Walk, 'client')
+  .entity<Player>(1, Player)
+```
+
+</template>
+<template #server>
+
+```ts twoslash
+import { Entity, Field, Packet, type Protocol } from '@netifyjs/protocol'
+class Player extends Entity.of({
+  name: Field.string({ max: 16 }),
+  x: Field.float32(),
+  y: Field.float32(),
+}) {}
+class Walk extends Packet.of({ x: Field.int8(), y: Field.int8() }) {}
+class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
+declare const protocol: Protocol
+import {
+  Opened,
+  PacketDispatcher,
+  ProtocolServer,
+  on,
+  when,
+  type Session,
+} from '@netifyjs/protocol'
+// ---cut---
+const room = protocol.group()
+
+class Lobby {
+  @when<Opened>(Opened)
+  public opened(session: Session): void {
+    room.add(session)
+  }
+
+  @on<Chat>(Chat)
+  public chat(session: Session, packet: Chat): void {
+    room.send(packet)
+  }
+}
+
+await ProtocolServer.listen({
+  protocol,
+  dispatcher: PacketDispatcher.of().add<Lobby>(new Lobby()),
+  tcp: { port: 7000 },
+  udp: { port: 7000 },
+  websocket: { port: 7001 },
+})
+```
+
+</template>
+<template #world>
+
+```ts twoslash
+import { Entity, Field, Packet, type Protocol } from '@netifyjs/protocol'
+class Player extends Entity.of({
+  name: Field.string({ max: 16 }),
+  x: Field.float32(),
+  y: Field.float32(),
+}) {}
+class Walk extends Packet.of({ x: Field.int8(), y: Field.int8() }) {}
+class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
+declare const protocol: Protocol
+import {
+  Opened,
+  SyncWorld,
+  on,
+  when,
+  type AnyEntity,
+  type Session,
+} from '@netifyjs/protocol'
+// ---cut---
+const place = (entity: AnyEntity): Player | null =>
+  entity instanceof Player ? entity : null
+
+const world = SyncWorld.of(protocol, { at: place })
+
+class Game {
+  @when<Opened>(Opened)
+  public opened(session: Session<Player>): void {
+    const player = world.add<Player>(new Player({ name: 'ada', x: 0, y: 0 }))
+    session.user = player
+    world.watch(session, { near: player, range: 200 })
+  }
+
+  @on<Walk>(Walk)
+  public walk(session: Session<Player>, packet: Walk): void {
+    if (session.user === null) return
+
+    session.user.x += packet.x * 5
+    session.user.y += packet.y * 5
+  }
+}
+
+world.start(50)
+```
+
+</template>
+<template #client>
+
+```ts twoslash
+import { Entity, Field, Packet, type Protocol } from '@netifyjs/protocol'
+class Player extends Entity.of({
+  name: Field.string({ max: 16 }),
+  x: Field.float32(),
+  y: Field.float32(),
+}) {}
+class Walk extends Packet.of({ x: Field.int8(), y: Field.int8() }) {}
+class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
+declare const protocol: Protocol
+import { ProtocolClient } from '@netifyjs/protocol'
+declare const draw: (player: Player) => void
+// ---cut---
+const client = ProtocolClient.connect('wss://game.example.com', { protocol })
+
+client.on<Chat>(Chat, (packet: Chat): void => {
+  console.log(packet.text)
+})
+
+client.entities.onEnter<Player>(Player, (player: Player): void => {
+  draw(player)
+})
+
+await client.ready
+client.send(Chat.of({ text: 'hello everyone' }))
+```
+
+</template>
+<template #resume>
+
+```ts twoslash
+import { Entity, Field, Packet, type Protocol } from '@netifyjs/protocol'
+class Player extends Entity.of({
+  name: Field.string({ max: 16 }),
+  x: Field.float32(),
+  y: Field.float32(),
+}) {}
+class Walk extends Packet.of({ x: Field.int8(), y: Field.int8() }) {}
+class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
+declare const protocol: Protocol
+import {
+  FileSessionStore,
+  PacketDispatcher,
+  ProtocolServer,
+} from '@netifyjs/protocol'
+declare const dispatcher: PacketDispatcher
+// ---cut---
+import { Cluster } from '@netifyjs/netify'
+
+protocol.resumable({ timeout: 30_000 })
+
+const server = await ProtocolServer.listen({
+  protocol,
+  dispatcher,
+  sessions: FileSessionStore.of('./sessions'),
+  websocket: { port: 7001 },
+})
+
+Cluster.onStop(async (): Promise<void> => {
+  await server.suspend()
+})
+```
+
+</template>
 <template #tcp>
 
 ```ts twoslash

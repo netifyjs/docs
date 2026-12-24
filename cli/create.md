@@ -44,15 +44,16 @@ Without strict TypeScript you get a plain config with `strict` on. The strict ch
 
 ## Scripts
 
-| Script              | What it does                          | Comes with |
-| ------------------- | ------------------------------------- | ---------- |
-| `bun run dev`       | Runs the program and restarts on save | Always     |
-| `bun run start`     | Runs the program                      | Always     |
-| `bun run typecheck` | Checks types with `tsc`               | Always     |
-| `bun run lint`      | Runs ESLint                           | ESLint     |
-| `bun run format`    | Formats with Prettier                 | Prettier   |
-| `bun test`          | Runs the tests                        | Tests      |
-| `bun run check`     | Runs every check you picked           | Always     |
+| Script              | What it does                                      | Comes with |
+| ------------------- | ------------------------------------------------- | ---------- |
+| `bun run dev`       | Runs the program and restarts on save             | Always     |
+| `bun run start`     | Runs the program                                  | Always     |
+| `bun run inspect`   | Runs it in the [inspector](/production/inspector) | Servers    |
+| `bun run typecheck` | Checks types with `tsc`                           | Always     |
+| `bun run lint`      | Runs ESLint                                       | ESLint     |
+| `bun run format`    | Formats with Prettier                             | Prettier   |
+| `bun test`          | Runs the tests                                    | Tests      |
+| `bun run check`     | Runs every check you picked                       | Always     |
 
 You get the newest Netify on npm.
 

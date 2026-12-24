@@ -34,7 +34,7 @@ const TOPICS: readonly Topic[] = [
 <template>
   <section class="netty">
     <Intro>
-      <template #title>The model you know, on Bun and Node.js</template>
+      <template #title>Netty’s model on Bun and Node.js</template>
       Channels, pipelines, handlers and codecs work the way they do in Netty,
       and most class names carry over.
       <a class="more" :href="withBase('/migrating/netty')">

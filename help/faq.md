@@ -11,7 +11,7 @@ You don't need it. Every idea is explained where it comes up, starting with [How
 
 ## Running on Node
 
-Yes. Netify supports Node.js 22.15 and newer alongside Bun 1.4 and newer. It picks the runtime automatically and uses Node's built-in sockets and Netify's own WebSocket server. See [Installation](/guide/installation).
+Yes. Netify supports Node.js 22.15 and newer alongside Bun 1.4.4 and newer. It picks the runtime automatically and uses Node's built-in sockets and Netify's own WebSocket server. See [Installation](/guide/installation).
 
 ## Connecting from a browser
 

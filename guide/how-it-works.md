@@ -136,7 +136,7 @@ The setup function you pass to the bootstrap is synchronous too. The pipeline is
 | The channel's own read      | After `channelReadComplete`       |
 | Anywhere else, like a timer | At the end of the event loop turn |
 
-Fifty replies to one socket chunk leave in one write. Set `flushDelay` to hold flushes for that many milliseconds.
+Fifty replies to one socket chunk leave in one write. Set `flushDelay` to hold flushes for that many milliseconds. `flushed()` waits as long, so write everything first and await it once.
 
 Big writes are queued by reference, so don't change a `Uint8Array` after writing it. A `ByteBuf` is copied if it's still waiting when the read ends. A write that reaches the head as anything but bytes throws `Message type is not supported`.
 

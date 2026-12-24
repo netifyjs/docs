@@ -20,14 +20,13 @@ Use the [TypeScript settings](/guide/installation#typescript-settings) from the 
 One JSON object per line, with a `type` that names the packet.
 
 ```ts twoslash
-import { ServerBootstrap, type Channel } from '@netifyjs/netify'
 import {
   Field,
   JsonProtocol,
   Packet,
   PacketDispatcher,
+  ProtocolServer,
   type Session,
-  type TextCodec,
   on,
 } from '@netifyjs/protocol'
 
@@ -65,13 +64,7 @@ const protocol = JsonProtocol.of()
 
 const dispatcher = PacketDispatcher.of().add<Greeter>(new Greeter())
 
-await new ServerBootstrap()
-  .childHandler((channel: Channel): void => {
-    channel.pipeline
-      .addLast<TextCodec>('lines', protocol.codec())
-      .addLast<PacketDispatcher>('game', dispatcher)
-  })
-  .bind({ port: 7000 })
+await ProtocolServer.listen({ protocol, dispatcher, tcp: { port: 7000 } })
 ```
 
 The third argument to `add` says which end sends the packet. `@on` calls `hello` for every `Hello` that arrives.
@@ -89,5 +82,7 @@ The server answers with `{"type":"welcome","text":"Hello, Ada"}`. A name over 32
 
 - [Packets](/protocols/packets): fields, limits and checks
 - [Formats](/protocols/formats): the same server on binary, XML, MessagePack or WebSocket
-- [Clients](/protocols/clients): Netify clients and load-test bots
+- [Servers](/protocols/servers): WebSocket and UDP players on the same server
+- [Clients](/protocols/clients): clients on Bun, Node.js and in the browser
+- [Entities](/protocols/entities): a world every player sees
 - [Across cores](/protocols/scaling): the server on every core

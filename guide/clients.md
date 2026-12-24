@@ -200,7 +200,7 @@ Every reconnect makes a new channel. Read `client.channel` or await `waitForChan
 | `attributes`                     | State that outlives each connection                |
 | `ReconnectingClient.of(channel)` | The client that opened a channel, or null          |
 
-Protocol clients use these to [follow a player between shards](/protocols/scaling#the-client).
+For your own packets, [`ProtocolClient`](/protocols/clients) reconnects by itself.
 
 ## Connection pools
 

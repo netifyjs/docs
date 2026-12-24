@@ -60,10 +60,10 @@ class Join extends Packet.of({ room: Field.string({ min: 1, max: 32 }) }) {}
 class Joined extends Packet.of({ players: Field.uint16() }) {}
 class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
 // ---cut---
-import { WebSocketBootstrap, type WebSocketChannel } from '@netifyjs/netify'
 import {
   BinaryProtocol,
   PacketDispatcher,
+  ProtocolServer,
   on,
   type Session,
 } from '@netifyjs/protocol'
@@ -104,14 +104,11 @@ class RoomHandler {
 
 const dispatcher = PacketDispatcher.of().add<RoomHandler>(new RoomHandler())
 
-await new WebSocketBootstrap()
-  .options({ path: '/ws' })
-  .childHandler((channel: WebSocketChannel): void => {
-    channel.pipeline
-      .addLast('protocol', protocol.websocket())
-      .addLast('dispatch', dispatcher)
-  })
-  .bind({ port: 8080 })
+await ProtocolServer.listen({
+  protocol,
+  dispatcher,
+  websocket: { port: 8080, path: '/ws' },
+})
 ```
 
 ```ts twoslash [client.ts]
@@ -151,10 +148,12 @@ Importing `BrowserBinaryProtocol`, `BrowserJsonProtocol` or `BrowserMessagePackP
 
 | Protocol class               | Server match                      | Gzipped size |
 | ---------------------------- | --------------------------------- | ------------ |
-| `BrowserBinaryProtocol`      | `BinaryProtocol.websocket()`      | ~20 KB       |
-| `BrowserJsonProtocol`        | `JsonProtocol.websocket()`        | ~21 KB       |
-| `BrowserMessagePackProtocol` | `MessagePackProtocol.websocket()` | ~23 KB       |
-| `BrowserProtocol` (all 3)    | Any of the three                  | ~29 KB       |
+| `BrowserBinaryProtocol`      | `BinaryProtocol.websocket()`      | ~28 KB       |
+| `BrowserJsonProtocol`        | `JsonProtocol.websocket()`        | ~28 KB       |
+| `BrowserMessagePackProtocol` | `MessagePackProtocol.websocket()` | ~30 KB       |
+| `BrowserProtocol` (all 3)    | Any of the three                  | ~38 KB       |
+
+With [entities](/protocols/entities) on it, `BrowserBinaryProtocol` comes to about 32 KB and `BrowserJsonProtocol` to 37 KB.
 
 If your bundler doesn't follow the `"browser"` export condition or doesn't tree-shake, explicit subpaths are also available: `@netifyjs/protocol/browser`, `@netifyjs/protocol/browser/binary`, `@netifyjs/protocol/browser/json` and `@netifyjs/protocol/browser/msgpack`.
 
@@ -315,6 +314,20 @@ const manual = ProtocolClient.connect('wss://game.example.com/ws', {
 
 Calling `client.close()` cancels any scheduled reconnect timer and stays closed.
 
+## Resume and entities
+
+Browser protocols take `.resumable()` and `.entity()` like the ones on the server. [Resume](/protocols/resume) keeps a player's session through a dropped connection, and [entities](/protocols/entities) show them the world.
+
+```ts twoslash
+import { BrowserBinaryProtocol, Entity, Field } from '@netifyjs/protocol'
+
+class Player extends Entity.of({ name: Field.string({ max: 16 }) }) {}
+// ---cut---
+const protocol = BrowserBinaryProtocol.of({ length: 2, opcode: 1 })
+  .entity<Player>(1, Player)
+  .resumable()
+```
+
 ## Shard handoff
 
 When a sharded server calls `session.move()`, a browser protocol with `.sharded()` follows `Move`, opens a WebSocket to the target shard, completes any configured handshake and sends `Arrive` with the handoff token automatically.
@@ -395,7 +408,7 @@ const client = ProtocolClient.connect('ws://127.0.0.1:8080/ws', {
 
 ## Next
 
-- [Clients](/protocols/clients) for Bun-to-Bun protocol clients and load bots
+- [Clients](/protocols/clients) for the same client on Bun and Node.js
 - [Formats](/protocols/formats) for choosing between Binary, MessagePack, JSON and XML
 - [Versions](/protocols/versions) for rolling out protocol changes safely
 - [Across cores](/protocols/scaling) for shard handoff, rooms and `SessionRegistry`

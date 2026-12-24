@@ -39,6 +39,9 @@ Everything comes from `@netifyjs/protocol`.
 | `Session`                 | One per connection, with the logged-in user, `send` and `move`   |
 | `Opened`, `Closed`        | Events for a connection opening and closing                      |
 | `Moved`, `Blocked`        | Events for a player changing shard and a packet turned away      |
+| `ProtocolServer`          | One protocol on TCP, WebSocket and UDP at once                   |
+| `ProtocolClient`          | A client for Bun, Node.js and the browser                        |
+| `Entity`, `SyncWorld`     | A world where each player gets what changed near them            |
 | `Protocol`, `PacketCodec` | Bases for a wire format of your own                              |
 
 ## How the parts fit
@@ -122,4 +125,7 @@ A protocol runs under Netify's [clustering](/scaling/clustering), [sharding](/sc
 - [Guards](/protocols/guards): rate limits and checks in front of a handler
 - [Formats](/protocols/formats): binary, JSON, XML, MessagePack and WebSocket
 - [Your own protocol](/protocols/custom): a wire format of your own
-- [Clients](/protocols/clients): connecting from Bun, waiting for replies and load testing
+- [Servers](/protocols/servers) and [clients](/protocols/clients): one call each, on every transport
+- [Entities](/protocols/entities): share a world with your players
+- [Movement](/protocols/movement): smooth it out and hide the delay
+- [Resume](/protocols/resume): carry on after a dropped connection

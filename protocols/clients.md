@@ -1,216 +1,131 @@
 ---
 title: Protocol clients
-description: 'Connect to your own protocol from Bun or Node.js with a Netify client, wait for replies in tests and run bots for load testing.'
+description: 'Connect to your own protocol from Bun, Node.js or the browser with ProtocolClient. Listeners, requests, reconnects, waiting for replies in tests and load-test bots.'
 ---
 
 # Clients
 
-Your game client, tests and load-test bots all talk to the same server. From Bun, a client runs your protocol in the client role on a Netify [`Bootstrap`](/guide/clients).
-
-## A Netify client
-
-A `PacketDispatcher` after the codec routes replies to decorated methods.
-
-This one logs into the chat server from [Your own protocol](/protocols/custom) and prints every line it gets.
+`ProtocolClient` connects to a [server](/protocols/servers) from Bun, Node.js or a [browser](/protocols/browser). The URL picks the transport.
 
 ```ts twoslash
-import { Field, Packet, PacketCodec, Protocol } from '@netifyjs/protocol'
+import { Field, Packet } from '@netifyjs/protocol'
 
 class Login extends Packet.of({ name: Field.string({ min: 1, max: 16 }) }) {}
 class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
-declare class ChatCodec extends PacketCodec<object> {
-  public constructor(protocol: ChatProtocol)
-  protected decode(): void
-}
-declare class ChatProtocol extends Protocol {
-  public constructor(role: 'server' | 'client')
-  public codec(): ChatCodec
-  public encode(packet: unknown): Uint8Array | null
-}
 // ---cut---
-import { Bootstrap, type Channel } from '@netifyjs/netify'
-import {
-  Opened,
-  PacketDispatcher,
-  type Session,
-  on,
-  when,
-} from '@netifyjs/protocol'
+import { BinaryProtocol, ProtocolClient } from '@netifyjs/protocol'
 
-/**
- * Logs in and prints the room
- * @class
- */
-class Chatter {
-  /**
-   * Gives a name once connected
-   * @param session the connection
-   */
-  @when<Opened>(Opened)
-  public opened(session: Session): void {
-    session.send(Login.of({ name: 'ada' }))
-  }
+const protocol = BinaryProtocol.of({ role: 'client', length: 2, opcode: 1 })
+  .add<Login>(1, Login)
+  .add<Chat>(2, Chat)
 
-  /**
-   * Prints each line
-   * @param session the connection
-   * @param packet a line from the room
-   */
-  @on<Chat>(Chat)
-  public chat(session: Session, packet: Chat): void {
-    console.log(packet.text)
-  }
-}
+const client = ProtocolClient.connect('tcp://127.0.0.1:7000', { protocol })
 
-const protocol = new ChatProtocol('client')
-const dispatcher = PacketDispatcher.of().add<Chatter>(new Chatter())
+client.onOpen((): void => {
+  client.send(Login.of({ name: 'ada' }))
+})
 
-const channel = await new Bootstrap()
-  .handler((channel: Channel): void => {
-    channel.pipeline
-      .addLast<ChatCodec>('chat', protocol.codec())
-      .addLast<PacketDispatcher>('chatter', dispatcher)
-  })
-  .connect({ hostname: '127.0.0.1', port: 7000 })
+client.on<Chat>(Chat, (packet: Chat): void => {
+  console.log(packet.text)
+})
 
-channel.writeAndFlush(Chat.of({ text: 'hello everyone' }))
+await client.ready
+client.send(Chat.of({ text: 'hello everyone' }))
 ```
 
-`Opened` fires before `connect` resolves. You can send from there or from the channel `connect` returns.
+| URL            | Transport                                                     |
+| -------------- | ------------------------------------------------------------- |
+| `tcp:`, `tls:` | A TCP or TLS stream                                           |
+| `ws:`, `wss:`  | WebSocket                                                     |
+| `udp:`         | [Reliable UDP](/transports/reliable), with the server's lanes |
+
+`onOpen` runs on every fresh connection, reconnects included, so it's the place to log in. Every listener returns a function that removes it.
+
+## Options
+
+| Option           | Default       | What it sets                                                      |
+| ---------------- | ------------- | ----------------------------------------------------------------- |
+| `protocol`       | Required      | Your protocol, with `role: 'client'`                              |
+| `reconnect`      | `true`        | Whether to reconnect, or the delays and attempts                  |
+| `connectTimeout` | `10000`       | Milliseconds a connection may take to open                        |
+| `rpcTimeout`     | `5000`        | Milliseconds to wait for each reply                               |
+| `maxPendingRpc`  | `1024`        | Most requests in flight at once                                   |
+| `tls`            | none          | Certificates and checks for `tls:` and `wss:`                     |
+| `headers`        | none          | Extra headers on the WebSocket upgrade                            |
+| `protocols`      | none          | WebSocket subprotocols to offer                                   |
+| `maxMessageSize` | Largest frame | Largest WebSocket message, 64 KiB unless you raise the frame size |
+| `reliable`       | none          | Lanes, limits and encryption for `udp:`                           |
+| `lanes`          | none          | A `Map` from packet class to lane for `udp:`                      |
+
+Moves between shards have [their own options](/protocols/browser#shard-handoff).
+
+## Requests
+
+With `.rpc()` on both ends, `ask` sends a packet and waits for the answer.
+
+```ts twoslash
+import { Field, Packet, type ProtocolClient } from '@netifyjs/protocol'
+
+class Buy extends Packet.of({ item: Field.uint16() }) {}
+class Bought extends Packet.of({ gold: Field.uint32() }) {}
+declare const client: ProtocolClient
+// ---cut---
+const bought = await client.ask<Bought>(Buy.of({ item: 7 }), { timeout: 2000 })
+
+console.log(bought.gold)
+```
+
+It rejects on a timeout, an error from the server, an aborted `signal` or a lost connection.
+
+## Reconnecting
+
+The client reconnects on its own, waiting longer after each failure. A dropped player gets a new session on the server, unless both ends are [resumable](/protocols/resume).
+
+| Listener      | When it runs                                    |
+| ------------- | ----------------------------------------------- |
+| `onOpen`      | A new session is ready                          |
+| `onDrop`      | The connection went, and the session is waiting |
+| `onReturn`    | The same session carries on                     |
+| `onClose`     | The session ended, with a code and reason       |
+| `onHandshake` | A [version](/protocols/versions) was agreed     |
+| `onError`     | Something went wrong                            |
+
+`client.close()` hangs up and stays closed, without calling `onClose`.
 
 ## Waiting for a reply
 
-This handler keeps incoming packets and hands out the first one of a given class.
+An inbox keeps packets for whoever asks. That's handy in tests.
 
 ```ts twoslash
-import { Field, Packet, PacketCodec, Protocol } from '@netifyjs/protocol'
+import { Field, Packet, type ProtocolClient } from '@netifyjs/protocol'
 
-class Login extends Packet.of({ name: Field.string({ min: 1, max: 16 }) }) {}
 class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
-declare class ChatCodec extends PacketCodec<object> {
-  public constructor(protocol: ChatProtocol)
-  protected decode(): void
-}
-declare class ChatProtocol extends Protocol {
-  public constructor(role: 'server' | 'client')
-  public codec(): ChatCodec
-  public encode(packet: unknown): Uint8Array | null
-}
+declare const client: ProtocolClient
 // ---cut---
-import {
-  Bootstrap,
-  InboundHandlerAdapter,
-  type Channel,
-  type HandlerContext,
-} from '@netifyjs/netify'
-import { type PacketType } from '@netifyjs/protocol'
+const inbox = client.inbox()
 
-/**
- * Keeps packets until someone asks for them
- * @class
- */
-class Inbox extends InboundHandlerAdapter {
-  /**
-   * What arrived and wasn't asked for yet
-   */
-  private readonly packets: object[]
+client.send(Chat.of({ text: 'ping' }))
 
-  /**
-   * Wakes whoever is waiting
-   */
-  private wake: () => void
-
-  /**
-   * Starts empty
-   */
-  public constructor() {
-    super()
-
-    this.packets = []
-    this.wake = (): void => undefined
-  }
-
-  /**
-   * Keeps one packet
-   * @param context the connection
-   * @param message what arrived
-   */
-  public override channelRead(context: HandlerContext, message: unknown): void {
-    if (typeof message !== 'object' || message === null) return
-
-    this.packets.push(message)
-    this.wake()
-  }
-
-  /**
-   * The oldest packet of a class, waiting for one if needed
-   * @param type packet class to wait for
-   */
-  public async next<P>(type: PacketType<P>): Promise<P> {
-    for (;;) {
-      const index = this.packets.findIndex(
-        (packet: object): boolean => packet.constructor === type,
-      )
-      if (index !== -1) return this.packets.splice(index, 1)[0] as P
-
-      const arrived = Promise.withResolvers<void>()
-      this.wake = arrived.resolve
-      await arrived.promise
-    }
-  }
-}
-
-const protocol = new ChatProtocol('client')
-const inbox = new Inbox()
-
-const channel = await new Bootstrap()
-  .handler((channel: Channel): void => {
-    channel.pipeline
-      .addLast<ChatCodec>('chat', protocol.codec())
-      .addLast<Inbox>('inbox', inbox)
-  })
-  .connect({ hostname: '127.0.0.1', port: 7000 })
-
-channel.writeAndFlush(Login.of({ name: 'ada' }))
-channel.writeAndFlush(Chat.of({ text: 'ping' }))
-
-const echo = await inbox.next<Chat>(Chat)
+const echo = await inbox.next<Chat>(Chat, {
+  timeout: 1000,
+  where: (packet: Chat): boolean => packet.text === 'ping',
+})
 ```
 
-The [version in the main guide](/guide/clients#waiting-for-a-reply) adds a timeout and fails waiters when the connection closes.
+It keeps 1024 packets unless you pass a `limit`. Waits fail after 5 seconds, or as soon as the client closes.
 
 ## Load testing
 
-One Bun process can run hundreds of clients. These bots use the `Inbox` from above.
+One process can run hundreds of clients.
 
 ```ts twoslash
-import { InboundHandlerAdapter, type HandlerContext } from '@netifyjs/netify'
-import {
-  Field,
-  Packet,
-  PacketCodec,
-  Protocol,
-  type PacketType,
-} from '@netifyjs/protocol'
+import { Field, Packet, type Protocol } from '@netifyjs/protocol'
 
 class Login extends Packet.of({ name: Field.string({ min: 1, max: 16 }) }) {}
 class Chat extends Packet.of({ text: Field.string({ max: 200 }) }) {}
-declare class ChatCodec extends PacketCodec<object> {
-  public constructor(protocol: ChatProtocol)
-  protected decode(): void
-}
-declare class ChatProtocol extends Protocol {
-  public constructor(role: 'server' | 'client')
-  public codec(): ChatCodec
-  public encode(packet: unknown): Uint8Array | null
-}
-declare class Inbox extends InboundHandlerAdapter {
-  public constructor()
-  public override channelRead(context: HandlerContext, message: unknown): void
-  public next<P>(type: PacketType<P>): Promise<P>
-}
+declare const protocol: Protocol
 // ---cut---
-import { Bootstrap, type Channel } from '@netifyjs/netify'
+import { ProtocolClient, type ClientInbox } from '@netifyjs/protocol'
 
 /**
  * One connected bot
@@ -219,34 +134,26 @@ type Bot = {
   /**
    * Its connection
    */
-  readonly channel: Channel
+  readonly client: ProtocolClient
   /**
    * What it has heard
    */
-  readonly inbox: Inbox
+  readonly inbox: ClientInbox
 }
 
-const protocol = new ChatProtocol('client')
 const bots: Bot[] = []
 
 for (let index = 0; index < 200; index++) {
-  const inbox = new Inbox()
-  const channel = await new Bootstrap()
-    .handler((channel: Channel): void => {
-      channel.pipeline
-        .addLast<ChatCodec>('chat', protocol.codec())
-        .addLast<Inbox>('inbox', inbox)
-    })
-    .connect({ hostname: '127.0.0.1', port: 7000 })
+  const client = ProtocolClient.connect('tcp://127.0.0.1:7000', { protocol })
+  const inbox = client.inbox()
+  await client.ready
 
-  channel.writeAndFlush(Login.of({ name: `bot-${String(index)}` }))
-  bots.push({ channel, inbox })
+  client.send(Login.of({ name: `bot-${String(index)}` }))
+  bots.push({ client, inbox })
 }
 
 const started = performance.now()
-for (const bot of bots) {
-  bot.channel.writeAndFlush(Chat.of({ text: 'ping' }))
-}
+for (const bot of bots) bot.client.send(Chat.of({ text: 'ping' }))
 
 for (const bot of bots) {
   for (let heard = 0; heard < bots.length; heard++) {
@@ -256,9 +163,7 @@ for (const bot of bots) {
 
 console.log(`${(performance.now() - started).toFixed(1)} ms for every line`)
 
-for (const bot of bots) {
-  await bot.channel.close()
-}
+for (const bot of bots) bot.client.close()
 ```
 
 The chat room sends every line to everyone. Each bot sends one and waits to hear all 200.
@@ -269,12 +174,12 @@ Run the bots on a different machine. On the same one they compete with the serve
 
 Start bots gradually, or you only measure logins. Check `ulimit -n` on both machines. For UDP, raise the server's receive buffer or drops show up as latency.
 
-## Browser client
+## Your own pipeline
 
-For browser apps, importing from `@netifyjs/protocol` resolves automatically to the zero-dependency browser build with `ProtocolClient` for WebSocket framing, RPC, handshakes, reconnect and shard handoff. See [Browser client](/protocols/browser) for the full guide.
+Every format also works on a plain [`Bootstrap`](/guide/clients). Add `protocol.codec()` and a `PacketDispatcher`, like on a server.
 
 ## Next
 
-- [Browser client](/protocols/browser): share your packet classes with the browser over WebSocket
-- [Your own protocol](/protocols/custom): the server these clients talk to
-- [Across cores](/protocols/scaling), once one core isn't enough
+- [Browser](/protocols/browser): bundle sizes and what differs there
+- [Entities](/protocols/entities): the world on the client's side
+- [Resume](/protocols/resume): keep the session through a drop

@@ -501,4 +501,6 @@ Type `/move 1 0` and `x` goes up by 5 a tick until it reaches 640. `/move 0 0` s
 ## Next
 
 - [A browser client](/tutorial/browser) draws the room in a web page.
+- [Entities](/protocols/entities) sends each player only what changed near them.
+- [Movement](/protocols/movement) makes it smooth.
 - [Game servers](/scaling/games) goes further with zones, packed state and picking a transport.

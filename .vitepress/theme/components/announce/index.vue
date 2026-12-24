@@ -1,14 +1,27 @@
 <script lang="ts" setup>
 import { ArrowRight, X } from 'lucide-vue-next'
-import { onMounted, ref } from 'vue'
+import { withBase } from 'vitepress'
+import { computed, onMounted, ref } from 'vue'
 
 import { data as release } from '#theme/release/index.data'
 import { LatestRelease } from '#theme/utils/release/index'
 
 /**
+ * Major version the news is about
+ */
+const MAJOR = 2
+
+/**
  * Latest version on npm, or null
  */
 const version = LatestRelease.use(release.version)
+
+/**
+ * Whether the news is on npm yet
+ */
+const isOut = computed<boolean>(
+  (): boolean => Number.parseInt(version.value ?? '0', 10) >= MAJOR,
+)
 
 /**
  * Whether the strip is showing
@@ -34,11 +47,11 @@ onMounted((): void => {
 </script>
 
 <template>
-  <div v-if="shown" class="announce">
-    <a class="link" href="https://github.com/netifyjs/netify/releases">
-      <span v-if="version !== null" class="chip">v{{ version }}</span>
-      <span class="text">Netify runs on Node.js as well as Bun</span>
-      <span class="more">Release notes <ArrowRight :size="12" /></span>
+  <div v-if="shown && isOut" class="announce">
+    <a class="link" :href="withBase('/migrating/v2')">
+      <span class="chip">v{{ version }}</span>
+      <span class="text">State sync, resume and an inspector</span>
+      <span class="more">What changed <ArrowRight :size="12" /></span>
     </a>
     <button
       type="button"

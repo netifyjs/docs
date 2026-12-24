@@ -6,7 +6,9 @@ import Benchmarks from '#theme/components/benchmarks/index.vue'
 import Build from '#theme/components/build/index.vue'
 import Closing from '#theme/components/closing/index.vue'
 import Colophon from '#theme/components/colophon/index.vue'
+import Game from '#theme/components/game/index.vue'
 import Hero from '#theme/components/hero/index.vue'
+import Inspector from '#theme/components/inspector/index.vue'
 import Navbar from '#theme/components/navbar/index.vue'
 import Netty from '#theme/components/netty/index.vue'
 import Protocols from '#theme/components/protocols/index.vue'
@@ -69,6 +71,17 @@ onBeforeUnmount((): void => {
     <Hero />
 
     <main class="main">
+      <div class="section"><Build /></div>
+      <div class="section">
+        <Game>
+          <template #packets><slot name="packets" /></template>
+          <template #server><slot name="server" /></template>
+          <template #world><slot name="world" /></template>
+          <template #client><slot name="client" /></template>
+          <template #resume><slot name="resume" /></template>
+        </Game>
+      </div>
+      <div class="section"><Inspector /></div>
       <div class="section">
         <Protocols>
           <template #tcp><slot name="tcp" /></template>
@@ -78,7 +91,6 @@ onBeforeUnmount((): void => {
           <template #http><slot name="http" /></template>
         </Protocols>
       </div>
-      <div class="section"><Build /></div>
       <div class="section">
         <Netty>
           <template #java><slot name="java" /></template>

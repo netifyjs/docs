@@ -21,16 +21,16 @@ const link = await ShardLink.open({
   secret: Bun.env.SHARD_SECRET ?? '',
 })
 
-link.onJoin((shard: number): void => {
+link.events.on('join', (shard: number): void => {
   console.log(`shard ${String(shard)} joined`)
 })
 
-link.onLeave((shard: number): void => {
+link.events.on('leave', (shard: number): void => {
   console.log(`shard ${String(shard)} left`)
 })
 ```
 
-If the shard listens somewhere else from where others dial, like `0.0.0.0` behind a load balancer, set `bind` too. `link.members` holds the id of every shard right now, this one included, and `link.count` is how many there are.
+If the shard listens somewhere else from where others dial, like `0.0.0.0` behind a load balancer, set `bind` too. `link.members.ids` holds the id of every shard right now, this one included, and `link.members.count` is how many there are.
 
 | Discovery        | Where the list lives                                                      | Where ids come from                                          |
 | ---------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -70,14 +70,14 @@ Ids go from 0 to 1023. With Redis, a shard that stops on purpose gives its id ba
 
 ## Losing its place
 
-Each discovery has a `lease` (10 seconds by default). If a shard goes that long without confirming its place in the list, or another process takes its id, the link fences it. It stops talking to the other shards, `link.isFenced` turns true and your `onFence` listeners run once.
+Each discovery has a `lease` (10 seconds by default). If a shard goes that long without confirming its place in the list, or another process takes its id, the link fences it. It stops talking to the other shards, `link.members.isFenced` turns true and your `fence` listeners run once.
 
 ```ts twoslash
 import { ShardLink } from '@netifyjs/netify'
 
 declare const link: ShardLink
 // ---cut---
-link.onFence((): void => {
+link.events.on('fence', (): void => {
   console.error('This shard lost its place in the cluster')
   process.exit(1)
 })
@@ -188,7 +188,7 @@ Cluster.onStop(async (): Promise<void> => {
 
 ## Rolling upgrades
 
-Connecting shards agree on the newest link protocol version they both speak, so you can upgrade shards one at a time while the cluster runs. Only versions with nothing in common fail, with `Link version does not match`. `link.versionOf(shard)` gives the version a connection agreed on.
+Connecting shards agree on the newest link protocol version they both speak, so you can upgrade shards one at a time while the cluster runs. Only versions with nothing in common fail, with `Link version does not match`. `link.members.versionOf(shard)` gives the version a connection agreed on.
 
 The handshake signs the version, so nobody in between can force an older one.
 
@@ -196,4 +196,5 @@ Run every shard on the same runtime. Bun and Node.js pack messages differently, 
 
 ## Next
 
+- [Inspector](/production/inspector) to watch slots and players move
 - [Deploying](/production/deploying)

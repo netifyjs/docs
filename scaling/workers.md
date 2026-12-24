@@ -331,3 +331,4 @@ On the framed TCP benchmark, 4 threads did about the same as 4 processes. A cras
 
 - [Clustering](/scaling/clustering)
 - [Metrics](/scaling/metrics) to find out where the time goes
+- [Inspector](/production/inspector) to see what each pool is busy with

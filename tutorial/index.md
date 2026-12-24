@@ -9,7 +9,7 @@ You'll build a shared world where players log in, pick a room, chat and move a d
 
 ## What you need
 
-- Bun 1.4 or newer, or Node.js 22.15 or newer.
+- Bun 1.4.4 or newer, or Node.js 22.15 or newer.
 - A project with Netify installed, as in [Installation](/guide/installation).
 - `nc` (netcat) for the first part, and a browser for the last.
 

@@ -324,6 +324,7 @@ test('answers a join packet', async (): Promise<void> => {
 | Member            | What it does                                                          |
 | ----------------- | --------------------------------------------------------------------- |
 | `channel`         | Underlying `EmbeddedChannel`                                          |
+| `entities`        | What the player sees of a world                                       |
 | `session`         | `Session<U>` attached to the channel                                  |
 | `send(packet)`    | Encodes a packet and feeds it into the inbound pipeline               |
 | `sendRaw(bytes)`  | Feeds raw wire bytes or a WebSocket frame straight in                 |
@@ -332,6 +333,34 @@ test('answers a join packet', async (): Promise<void> => {
 | `expect<T>(Type)` | Reads the next outbound packet and throws if missing or a wrong class |
 | `settle()`        | Lets pending async work finish and rethrows uncaught pipeline errors  |
 | `close()`         | Closes the embedded channel                                           |
+
+With [resume](/protocols/resume) or [entities](/protocols/entities) on the protocol, pass the client's side as `client`.
+
+```ts twoslash
+import { Entity, Field, type PacketDispatcher } from '@netifyjs/protocol'
+import { expect, test } from 'bun:test'
+class Player extends Entity.of({ name: Field.string({ max: 16 }) }) {}
+declare const dispatcher: PacketDispatcher
+// ---cut---
+import { JsonProtocol, ProtocolTest, SyncWorld } from '@netifyjs/protocol'
+
+test('shows who is around', async (): Promise<void> => {
+  const protocol = JsonProtocol.of().entity<Player>(1, Player)
+  const client = JsonProtocol.of({ role: 'client' }).entity<Player>(1, Player)
+  const world = SyncWorld.of(protocol)
+  const harness = ProtocolTest.open({ protocol, client, dispatcher })
+  await harness.settle()
+
+  world.add<Player>(new Player({ name: 'ada' }))
+  world.watch(harness.session)
+  world.tick()
+  await harness.settle()
+
+  const [player] = harness.entities.all<Player>(Player)
+  expect<string | undefined>(player?.name).toBe('ada')
+  await harness.close()
+})
+```
 
 ## Against a real server
 

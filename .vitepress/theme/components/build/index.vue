@@ -28,7 +28,7 @@ type Part = {
   /**
    * The drawing above it
    */
-  readonly art: Component
+  readonly art?: Component
 }
 
 /**
@@ -46,26 +46,41 @@ type Tag = {
 }
 
 /**
- * The three big cells
+ * What comes in the box
  */
 const PARTS: readonly Part[] = [
   {
     title: 'Packets',
-    text: 'Schemas, formats, custom formats and direct writes.',
+    text: 'Describe a packet once. It gets checked, encoded and sent to the right handler on both ends.',
     link: '/protocols/packets',
     art: Signal,
   },
   {
-    title: 'Routing',
-    text: 'Route by class or by field, with sessions and events.',
+    title: 'Handlers',
+    text: 'Plain classes with one method per packet, plus sessions, rooms and middleware.',
     link: '/protocols/custom#handling-packets',
     art: Routes,
   },
   {
     title: 'Scaling',
-    text: 'Every core, shards, gateways and slow work, with the same handlers.',
+    text: 'Run on every core, or split a world over shards on several machines.',
     link: '/scaling/games',
     art: Cores,
+  },
+  {
+    title: 'State sync',
+    text: 'Change an entity on the server and each player gets only what changed near them.',
+    link: '/protocols/entities',
+  },
+  {
+    title: 'Resume',
+    text: 'Players who drop come back to the same session and get the packets they missed.',
+    link: '/protocols/resume',
+  },
+  {
+    title: 'Movement',
+    text: 'Smooth other players, predict your own and rewind the world for hit checks.',
+    link: '/protocols/movement',
   },
 ]
 
@@ -96,15 +111,15 @@ const TAGS: readonly Tag[] = [
 <template>
   <section class="build">
     <Intro>
-      <template #title>Your own protocol, in TypeScript</template>
-      Describe each packet once with <code>@netifyjs/protocol</code>. It reads,
-      checks and routes them, and the same schemas work in the browser.
+      <template #title>What you get</template>
+      Everything between the socket and your game or app. Use the parts you
+      need.
     </Intro>
 
     <ul class="parts">
       <li v-for="part in PARTS" :key="part.title" class="part">
         <a class="about" :href="withBase(part.link)">
-          <component :is="part.art" class="art" />
+          <component :is="part.art" v-if="part.art" class="art" />
           <h3 class="title">
             {{ part.title }} <ArrowRight class="arrow" :size="16" />
           </h3>

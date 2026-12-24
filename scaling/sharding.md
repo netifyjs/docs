@@ -91,21 +91,21 @@ A message for a shard that's down, or one with more than `maxBacklog` bytes wait
 
 ## Raw bytes
 
-`sendBytes` sends an already encoded payload without the structured clone step.
+`link.bytes.send` sends an already encoded payload without the structured clone step.
 
 ```ts twoslash
 import { ShardLink } from '@netifyjs/netify'
 
 const link = await ShardLink.open()
 
-link.onBytes('frames', (bytes: Uint8Array, from: number): void => {
+link.bytes.on('frames', (bytes: Uint8Array, from: number): void => {
   console.log(`shard ${String(from)} sent ${String(bytes.length)} bytes`)
 })
 
-const queued = link.sendBytes(2, 'frames', Uint8Array.of(1, 2, 3))
+const queued = link.bytes.send(2, 'frames', Uint8Array.of(1, 2, 3))
 ```
 
-Bytes keep their order, including against anything you `send` to the same shard. `sendBytes` returns false when the shard is down or backed up. Each topic has one listener, which `offBytes` removes.
+Bytes keep their order, including against anything you `send` to the same shard. `link.bytes.send` returns false when the shard is down or backed up. Each topic has one listener, which `link.bytes.off` removes.
 
 ## Requests
 
@@ -193,14 +193,14 @@ router.close()
 
 - `handle` and `ask`: if this shard owns `key`, `ask` invokes the local handler directly without touching the link. For a remote key, it sends the request to the owning shard. With `ShardSlots`, if the slot moved while the call was in flight, the contacted shard returns a redirect and `ask` retries automatically up to `retries` times. An `ask` for a slot that's moving waits up to a second for the move to finish.
 - `on` and `send`: fire-and-forget delivery to the shard owning `key`, invoking locally when owned here. A message for a slot that's moving waits up to a second, then goes to whichever shard has it.
-- `handleScatter` and `scatter`: fans out a request in parallel across every shard in `link.members` (`includeSelf: true` by default). Each item in the returned array is `{ shard, ok: true, value }` or `{ shard, ok: false, error }`, so one failed shard never rejects the rest.
+- `handleScatter` and `scatter`: fans out a request in parallel across every shard in `link.members.ids` (`includeSelf: true` by default). Each item in the returned array is `{ shard, ok: true, value }` or `{ shard, ok: false, error }`, so one failed shard never rejects the rest.
 - `close()`: detaches every handler and listener from `link`.
 
 ## Moving a player
 
 A player walking into another shard's zone moves in four steps:
 
-1. The old shard calls `handoff`, which keeps a copy of the player's state and returns a token.
+1. The old shard calls `link.handoffs.start`, which keeps a copy of the player's state and returns a token.
 2. The old shard sends the client that token and the new shard's port.
 3. The client connects to the new shard and sends the token.
 4. The new shard calls `claim`, which fetches the state from the old shard.
@@ -215,14 +215,14 @@ type Player = { name: string; x: number; y: number }
 
 const player: Player = { name: 'ana', x: 10, y: 4 }
 const target = shards.shardOf('desert')
-const token = link.handoff(target, player)
+const token = link.handoffs.start(target, player)
 
-const arrived = await link.claim<Player>(token)
+const arrived = await link.handoffs.claim<Player>(token)
 ```
 
 `claim` works once per token, and only on the shard the player was sent to. After that, or after 30 seconds, it returns null. `handoffTimeout` on the link changes the limit.
 
-`handoff` copies the state when you call it. Later changes to the object don't travel.
+`start` copies the state when you call it. Later changes to the object don't travel.
 
 The old shard owns the player and keeps their state until the new shard confirms the arrival. If `claim` returns null or rejects, send the player back to the old shard with the same token and call `recall` there.
 
@@ -235,7 +235,7 @@ type Player = { name: string; x: number; y: number }
 
 declare const token: string
 // ---cut---
-const player = await link.recall<Player>(token)
+const player = await link.handoffs.recall<Player>(token)
 ```
 
 Whichever of `claim` and `recall` reaches the old shard first gets the player, and the other gets null. A player can't end up on two shards, even if the network drops.
@@ -254,7 +254,7 @@ const link = await ShardLink.open()
 import { Cluster } from '@netifyjs/netify'
 
 Cluster.onStop(async (): Promise<void> => {
-  await link.drain()
+  await link.handoffs.drain()
   await link.close()
 })
 ```
@@ -267,22 +267,22 @@ Cluster.onStop(async (): Promise<void> => {
 
 Once the connection to a dead shard drops, requests to it fail with `Shard is down` and anything queued for it is thrown away.
 
-`watch` calls you with a shard's id each time its connection is lost. Clear out what you were holding for it there, like players waiting on a reply. `unwatch` removes the callback.
+The `lost` event gives you a shard's id each time its connection drops. Clear out what you were holding for it there, like players waiting on a reply. `link.events.off` removes the callback.
 
 ```ts
-link.watch((shard: number): void => {
+link.events.on('lost', (shard: number): void => {
   console.log(`lost shard ${String(shard)}`)
 })
 ```
 
 A player in the middle of a move when a shard crashes:
 
-| What crashed                                  | What happens to the player                                                                            |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| The new shard, before it was reached          | `handoff` still works. The player can't connect or `claim` returns null, and `recall` puts them back. |
-| The old shard, before the claim               | The player goes down with it, and `claim` rejects with `Shard is down`.                               |
-| The new shard, partway through a claim        | `recall` brings the player back to the old shard.                                                     |
-| The new shard, after the player fully arrived | The player lives there now and goes down with it.                                                     |
+| What crashed                                  | What happens to the player                                                                          |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| The new shard, before it was reached          | `start` still works. The player can't connect or `claim` returns null, and `recall` puts them back. |
+| The old shard, before the claim               | The player goes down with it, and `claim` rejects with `Shard is down`.                             |
+| The new shard, partway through a claim        | `recall` brings the player back to the old shard.                                                   |
+| The new shard, after the player fully arrived | The player lives there now and goes down with it.                                                   |
 
 `Cluster` only restarts a shard once the old process has gone. If you run shards yourself, don't start a replacement on an address while the old one might still be running.
 
@@ -319,7 +319,7 @@ const link = await ShardLink.open({
 })
 ```
 
-`send`, `request` and `handoff` work as on one machine. Requests to a shard that can't be reached fail with `Shard is down`, and the next message tries to connect again. If nothing listens at its address, the error is a `ShardStoppedError`.
+`send`, `request` and `handoffs` work as on one machine. Requests to a shard that can't be reached fail with `Shard is down`, and the next message tries to connect again. If nothing listens at its address, the error is a `ShardStoppedError`.
 
 ### Securing the links
 
@@ -348,7 +348,31 @@ A fixed `peers` list suits a cluster you size once. To add and remove shards whi
 - `departing`, the handed-off players still waiting to arrive
 - `shed`, messages dropped for a shard that was down or over its `maxBacklog`
 
-To export them, see [Metrics](/scaling/metrics).
+`link.members.connections` tells you how this shard is doing with each of the others:
+
+```ts twoslash
+import { ShardLink } from '@netifyjs/netify'
+
+const link = await ShardLink.open()
+// ---cut---
+for (const other of link.members.connections) {
+  if (other.isConnected) continue
+  console.warn(`shard ${String(other.shard)} at ${other.address} is down`)
+}
+```
+
+| Field         | What it is                            |
+| ------------- | ------------------------------------- |
+| `shard`       | The other shard's id                  |
+| `address`     | Where it listens                      |
+| `isConnected` | Whether messages can go out right now |
+| `failures`    | Dials that failed in a row            |
+| `bytes`       | Bytes sent since it connected         |
+| `pending`     | Bytes still waiting to go out         |
+
+`router.stats` counts requests asked and answered, retries, failures, scattered calls, and messages sent, received, dropped and held for a moving slot.
+
+To export them, see [Metrics](/scaling/metrics). To see every shard, link and slot on one page, run the [inspector](/production/inspector).
 
 ## Cost
 

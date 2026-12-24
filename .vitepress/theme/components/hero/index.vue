@@ -116,11 +116,10 @@ const copy = async (): Promise<void> => {
     <div class="inner">
       <div class="split">
         <div class="intro">
-          <h1 class="title">Raw sockets, zero&nbsp;boilerplate</h1>
+          <h1 class="title">Real-time servers for Bun and&nbsp;Node.js</h1>
           <p class="lead">
-            Build TCP, UDP, WebSocket and HTTP servers on Bun and Node.js with
-            one pipeline. Frame your own wire protocol and run it across every
-            core.
+            Netify is a TypeScript framework for game servers, chat and your own
+            protocols, over TCP, UDP, WebSocket and HTTP.
           </p>
           <div class="actions">
             <a class="button primary" :href="withBase('/guide/introduction')">
@@ -190,7 +189,7 @@ const copy = async (): Promise<void> => {
 
 .split {
   display: grid;
-  min-height: 740px;
+  min-height: 690px;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: clamp(40px, 6vw, 88px);

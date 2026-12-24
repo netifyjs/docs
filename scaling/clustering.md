@@ -151,7 +151,48 @@ If a new worker crashes or doesn't call `ready` within `readyTimeout` (10 second
 
 `reload` during another reload rejects with `Cluster is reloading`. `stop` during a reload makes it reject with `Cluster is not running`.
 
-`cluster.whenReady()` waits until every worker has called `ready`. `cluster.stats` gives live workers and restarts. To run this on a real host, see [Deploying](/production/deploying).
+`cluster.whenReady()` waits until every worker has called `ready`. To run this on a real host, see [Deploying](/production/deploying).
+
+## Checking on workers
+
+`cluster.stats` counts live workers and restarts. `cluster.workers` has a line for each one:
+
+```ts twoslash
+import { Cluster } from '@netifyjs/netify'
+
+const cluster = new Cluster({ script: './server.ts', workers: 4 }).start()
+// ---cut---
+for (const { index, pid, isReady, age } of cluster.workers) {
+  console.log(index, pid ?? 'down', isReady, `${(age / 1000).toFixed(0)}s`)
+}
+```
+
+| Field     | What it is                                      |
+| --------- | ----------------------------------------------- |
+| `index`   | The worker's `Cluster.workerId`                 |
+| `pid`     | Its process id, or null while it's down         |
+| `isReady` | Whether it has called `Cluster.ready()`         |
+| `age`     | Milliseconds since it started, 0 when it's down |
+
+The [inspector](/production/inspector) shows the same on a page, with every connection in every worker.
+
+## Load a module into every worker
+
+Tracing and error reporting usually have to load before your code. Set `NETIFY_PRELOAD` to the module's path and every worker loads it before its script. Give the main process the same module with its own flag:
+
+::: code-group
+
+```sh [Bun]
+NETIFY_PRELOAD=./tracing.ts bun --preload ./tracing.ts cluster.ts
+```
+
+```sh [Node.js]
+NETIFY_PRELOAD=./tracing.js node --import ./tracing.js cluster.js
+```
+
+:::
+
+Threads from [`WorkerPool` and `WorkerGroup`](/scaling/workers) load it too.
 
 ## Workers share nothing
 
@@ -186,4 +227,5 @@ Use `Cluster` once one core can't keep up and workers don't need shared memory. 
 ## Next
 
 - [Sharding](/scaling/sharding) to send messages between workers
+- [Inspector](/production/inspector) to watch the workers and their connections
 - [Deploying](/production/deploying)

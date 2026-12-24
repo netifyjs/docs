@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: 'Install Netify on Bun 1.4+ or Node.js 22.15+ and set up TypeScript, with no runtime dependencies.'
+description: 'Install Netify on Bun 1.4.4+ or Node.js 22.15+ and set up TypeScript, with no runtime dependencies.'
 ---
 
 # Installation
@@ -19,7 +19,7 @@ npm install -D @types/node typescript
 
 :::
 
-Netify needs Bun 1.4.0 or newer, or Node.js 22.15.0 or newer, and has no runtime dependencies. Optional codecs need their parser package installed separately: `msgpackr` for MessagePack, `protobufjs` for Protobuf, and `saxes` for XML on Node.js.
+Netify needs Bun 1.4.4 or newer, or Node.js 22.15.0 or newer, and has no runtime dependencies. Optional codecs need their parser package installed separately: `msgpackr` for MessagePack, `protobufjs` for Protobuf, and `saxes` for XML on Node.js.
 
 For a new project, `bun create @netifyjs` sets this up from a [starter](/cli/create).
 

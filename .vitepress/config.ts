@@ -111,7 +111,7 @@ const headOf = (page: PageData): HeadConfig[] => {
   const url = urlOf(page)
   const title =
     page.relativePath === 'index.md'
-      ? 'NetifyJS | Raw sockets, zero boilerplate, for Bun and Node.js'
+      ? 'NetifyJS | Real-time servers for Bun and Node.js'
       : `${page.title} | NetifyJS`
   const description = page.description
 
@@ -162,7 +162,7 @@ export default defineConfig({
       'meta',
       {
         property: 'og:image:alt',
-        content: 'Netify. Raw sockets, zero boilerplate.',
+        content: 'Netify. Real-time servers for Bun and Node.js.',
       },
     ],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],

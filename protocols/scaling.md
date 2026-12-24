@@ -100,7 +100,7 @@ await new ServerBootstrap()
   .bind({ port: shards.portOf(link.id) })
 
 Cluster.onStop(async (): Promise<void> => {
-  await link.drain()
+  await link.handoffs.drain()
   await link.close()
 })
 
@@ -115,18 +115,18 @@ Start it with a `Cluster` of four workers, as in [Starting the shards](/scaling/
 
 `session.moving` tells a `Closed` listener the player is moving, not logging off.
 
-| Option   | Default            | What it is                                                           |
-| -------- | ------------------ | -------------------------------------------------------------------- |
-| `link`   | Required           | This shard's `ShardLink`, on servers                                 |
-| `shards` | Required           | The `ShardMap` with every shard's port, on servers                   |
-| `host`   | `''`               | Host clients reach the other shards on, empty for the same one       |
-| `store`  | `MemoryLimitStore` | Rate limit store for arrival claims, pass `RedisLimitStore` to share |
+| Option   | Default            | What it is                                                     |
+| -------- | ------------------ | -------------------------------------------------------------- |
+| `link`   | Required           | This shard's `ShardLink`, on servers                           |
+| `shards` | Required           | The `ShardMap` with every shard's port, on servers             |
+| `host`   | `''`               | Host clients reach the other shards on, empty for the same one |
+| `store`  | `MemoryLimitStore` | Where failed arrivals are counted                              |
 
-Pass a [`RedisLimitStore`](/protocols/guards#stores) as `store` so unauthenticated arrival claim attempts are rate limited across the whole cluster.
+An address that fails to arrive more than 20 times in 10 seconds is turned away for the next 10. Players with a good token don't count, so a school or an office can share one address. Pass a [`RedisLimitStore`](/protocols/guards#stores) as `store` to count failures across every shard.
 
 ## The client
 
-The client's protocol calls `sharded()` too, and connects through a [`ReconnectingClient`](/guide/clients#reconnecting).
+The client's protocol calls `sharded()` too, and [`ProtocolClient`](/protocols/clients) follows every move.
 
 ```ts twoslash
 import { Field, Packet } from '@netifyjs/protocol'
@@ -134,62 +134,23 @@ import { Field, Packet } from '@netifyjs/protocol'
 class Login extends Packet.of({ name: Field.string({ max: 16 }) }) {}
 class Travel extends Packet.of({ room: Field.string({ max: 32 }) }) {}
 // ---cut---
-import { Bootstrap, ReconnectingClient, type Channel } from '@netifyjs/netify'
-import {
-  JsonProtocol,
-  Moved,
-  Opened,
-  PacketDispatcher,
-  when,
-  type TextCodec,
-  type Session,
-} from '@netifyjs/protocol'
+import { JsonProtocol, ProtocolClient } from '@netifyjs/protocol'
 
-const protocol = JsonProtocol.of({ role: 'client' })
-  .add<Login>('login', Login)
-  .add<Travel>('travel', Travel)
-  .sharded()
+const client = ProtocolClient.connect('tcp://127.0.0.1:7000', {
+  protocol: JsonProtocol.of({ role: 'client' })
+    .add<Login>('login', Login)
+    .add<Travel>('travel', Travel)
+    .sharded(),
+})
 
-/**
- * The player's side
- * @class
- */
-class Player {
-  /**
-   * Logs in on the first shard
-   * @param session the connection
-   */
-  @when<Opened>(Opened)
-  public opened(session: Session): void {
-    session.send(Login.of({ name: 'ada' }))
-    session.send(Travel.of({ room: 'desert' }))
-  }
-
-  /**
-   * Carries on after a move
-   */
-  @when<Moved>(Moved)
-  public moved(): void {
-    console.log('in the desert')
-  }
-}
-
-const dispatcher = PacketDispatcher.of().add<Player>(new Player())
-const client = new ReconnectingClient(
-  new Bootstrap().handler((channel: Channel): void => {
-    channel.pipeline
-      .addLast<TextCodec>('game', protocol.codec())
-      .addLast<PacketDispatcher>('player', dispatcher)
-  }),
-  { hostname: '127.0.0.1', port: 7000 },
-)
-
-await client.start()
+await client.ready
+client.send(Login.of({ name: 'ada' }))
+client.send(Travel.of({ room: 'desert' }))
 ```
 
-A connection made for a move fires `Moved` instead of `Opened`, so the login doesn't run twice.
+With your own pipeline, connect through a [`ReconnectingClient`](/guide/clients#reconnecting). A `PacketDispatcher` on it fires `Moved` instead of `Opened` after a move, so a login in `Opened` doesn't run twice.
 
-Without a `ReconnectingClient`, listen for `Move` with `@when`. It has the `host`, `port` and `token`. Connect there yourself and send `Arrive.of({ token })` first.
+Without either, listen for `Move` with `@when`. It has the `host`, `port` and `token`. Connect there yourself and send `Arrive.of({ token })` first.
 
 ## When a move fails
 

@@ -150,5 +150,6 @@ Every worker keeps its own counters. Send each worker's snapshot somewhere on a 
 
 ## Next
 
+- [Inspector](/production/inspector) to look at one connection or packet
 - [Tuning](/scaling/tuning) once you know where the time goes
 - [Troubleshooting](/help/troubleshooting)

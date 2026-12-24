@@ -41,6 +41,7 @@ const COLUMNS: readonly Column[] = [
       { text: 'Introduction', link: '/guide/introduction' },
       { text: 'Your first server', link: '/guide/first-server' },
       { text: 'Tutorial', link: '/tutorial/' },
+      { text: 'Inspector', link: '/production/inspector' },
       { text: 'Reference', link: '/reference/api' },
     ],
   },

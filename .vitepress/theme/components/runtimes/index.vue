@@ -32,7 +32,7 @@ type Runtime = {
 const RUNTIMES: readonly Runtime[] = [
   {
     name: 'Bun',
-    detail: '1.4 or later',
+    detail: '1.4.4 or later',
     link: '/guide/installation',
     mark: 'bun',
   },

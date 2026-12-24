@@ -9,6 +9,44 @@ Player input is applied to the world as it arrives. A timer fires 20 or 30 times
 
 The examples follow the `mmo` server in [netifyjs/benchmarks](https://github.com/netifyjs/benchmarks), which runs 5000 players in zones of 50 at 20 ticks a second.
 
+## The short way
+
+[Entities](/protocols/entities) in `@netifyjs/protocol` do the ticking for you. You set properties on the server, and each player gets what changed near them, on WebSocket and UDP.
+
+```ts twoslash
+import {
+  BinaryProtocol,
+  Entity,
+  Field,
+  SyncWorld,
+  type AnyEntity,
+} from '@netifyjs/protocol'
+
+/**
+ * Someone on the map
+ * @class
+ */
+class Player extends Entity.of({
+  x: Field.quantized({ min: -2048, max: 2048, bits: 16 }),
+  y: Field.quantized({ min: -2048, max: 2048, bits: 16 }),
+}) {}
+
+const protocol = BinaryProtocol.of({ length: 2, opcode: 1 }).entity<Player>(
+  1,
+  Player,
+)
+
+const world = SyncWorld.of(protocol, {
+  at: (entity: AnyEntity): Player | null =>
+    entity instanceof Player ? entity : null,
+}).start(50)
+
+const player = world.add<Player>(new Player({ x: 0, y: 0 }))
+player.x += 5
+```
+
+The rest of this page builds the same thing by hand, for full control of the bytes.
+
 ## The tick
 
 ```ts twoslash
@@ -485,4 +523,5 @@ One process kept up with its ticks at both sizes. With gateways the world proces
 
 - [Sharding](/scaling/sharding) to move players between shards
 - [Clustering](/scaling/clustering) for running several processes on one port
+- [Inspector](/production/inspector) to see your world and what each player is sent
 - [A game loop](/tutorial/game) to build a small one step by step
