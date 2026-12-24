@@ -137,7 +137,7 @@ Echo on Bun 1.5.0 with 128 clients and no framing, with and without [`threads: 4
 | Test                              | One thread  | `threads: 4` |
 | --------------------------------- | ----------- | ------------ |
 | TCP, 16 messages in flight        | 2.87M msg/s | 9.09M msg/s  |
-| WebSocket, 16 messages in flight  | 2.11M msg/s | 4.78M msg/s  |
+| WebSocket, 16 messages in flight  | 2.11M msg/s | 5.48M msg/s  |
 | UDP, 16 messages in flight        | 257k msg/s  | 897k msg/s   |
 | TCP, one client, round trip       | 14 µs       | 14 µs        |
 | WebSocket, one client, round trip | 14 µs       | 14 µs        |
@@ -149,7 +149,7 @@ A WebSocket game with 6,000 players, 20 ticks a second and 3 messages of 200 byt
 | ------------------------------------- | ---------- | ------------ |
 | Rooms of 50, median delivery          | 14.3 ms    | 4.4 ms       |
 | Rooms of 50, 99th percentile          | 28 ms      | 9 ms         |
-| Own messages, sending a tick          | 33 ms      | 4.8 ms       |
+| Own messages, sending a tick          | 33 ms      | 3.1 ms       |
 | Rooms of 50, processor on your thread | 44%        | 23%          |
 | Rooms of 50, processor on all of them | 45%        | 94%          |
 
