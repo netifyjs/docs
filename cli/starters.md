@@ -1,11 +1,11 @@
 ---
 title: Starters
-description: 'The servers and clients bun create @netifyjs can write, with their ports and settings.'
+description: 'The servers and clients you can start a project from, with their ports and settings.'
 ---
 
 # Starters
 
-Pick one when `bun create @netifyjs` asks, or pass `--kind` and `--template`.
+Pick one when you [create a project](/cli/create), or pass `--kind` and `--template`. They all run on Bun and Node.js.
 
 ## Servers
 

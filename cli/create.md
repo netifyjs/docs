@@ -1,31 +1,51 @@
 ---
 title: Create a project
-description: 'Start a new Netify server or client with bun create @netifyjs, a starter and the extras you want.'
+description: 'Start a new Netify server or client on Bun or Node.js, with a starter and the extras you want.'
 ---
 
 # Create a project
 
-`bun create @netifyjs` writes a new server or client from one of the [starters](/cli/starters), installs it and makes the first git commit.
+This writes a new server or client from one of the [starters](/cli/starters), installs it and makes the first git commit.
 
-```sh
+::: code-group
+
+```sh [Bun]
 bun create @netifyjs
 ```
+
+```sh [Node.js]
+npm create @netifyjs
+```
+
+:::
+
+On Node.js you need 22.18 or newer, which runs TypeScript files directly.
 
 It asks:
 
 1. Where the project goes, `netify-app` by default
 2. Server or client
 3. Which starter
-4. Which extras, all ticked to begin with
-5. Whether to install packages now
-6. Whether to start a git repository
+4. Bun or Node.js, starting on the one you ran it with
+5. Which extras, all ticked to begin with
+6. Whether to install packages now
+7. Whether to start a git repository
 
 Once it's done:
 
-```sh
+::: code-group
+
+```sh [Bun]
 cd netify-app
 bun run dev
 ```
+
+```sh [Node.js]
+cd netify-app
+npm run dev
+```
+
+:::
 
 `dev` restarts on every save. Servers print their port and how to connect. Clients connect to the matching server on its default port.
 
@@ -38,7 +58,7 @@ The folder has to be empty or new. Its name becomes the package name and must be
 | Strict TypeScript | A tsconfig with extra checks, like `noUncheckedIndexedAccess` |
 | ESLint            | The strict type-checked rules from `typescript-eslint`        |
 | Prettier          | Formatting with no semicolons and single quotes               |
-| Tests             | The starter's test, run with `bun test`                       |
+| Tests             | The starter's test, run with `bun test` or Vitest             |
 
 Without strict TypeScript you get a plain config with `strict` on. The strict checks match [Installation](/guide/installation#typescript-settings), plus a few more.
 
@@ -55,6 +75,8 @@ Without strict TypeScript you get a plain config with `strict` on. The strict ch
 | `bun test`          | Runs the tests                                    | Tests      |
 | `bun run check`     | Runs every check you picked                       | Always     |
 
+A Node.js project has the same scripts. Run them with `npm run`.
+
 You get the newest Netify on npm.
 
 ## Without the questions
@@ -65,15 +87,22 @@ Each flag answers its question. With no terminal, nothing is asked, and the defa
 bun create @netifyjs my-bot --kind client --template websocket --no-prettier --no-git
 ```
 
+npm needs `--` before the flags:
+
+```sh
+npm create @netifyjs my-bot -- --kind client --template websocket
+```
+
 | Option                  | What it does                          |
 | ----------------------- | ------------------------------------- |
 | `-k`, `--kind kind`     | `server` or `client`                  |
 | `-t`, `--template name` | Picks the starter                     |
+| `-r`, `--runtime name`  | `bun` or `node`                       |
 | `--no-strict`           | Uses the plain tsconfig               |
 | `--no-eslint`           | Leaves ESLint out                     |
 | `--no-prettier`         | Leaves Prettier out                   |
 | `--no-tests`            | Leaves the tests out                  |
-| `--no-install`          | Skips `bun install`                   |
+| `--no-install`          | Skips installing packages             |
 | `--no-git`              | Skips `git init` and the first commit |
 | `-h`, `--help`          | Lists the options and starters        |
 | `-v`, `--version`       | Prints the version                    |
