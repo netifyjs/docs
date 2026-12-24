@@ -87,7 +87,7 @@ Each flag answers its question. With no terminal, nothing is asked, and the defa
 bun create @netifyjs my-bot --kind client --template websocket --no-prettier --no-git
 ```
 
-npm needs `--` before the flags:
+npm needs `--` before the flags, and so do short ones like `-k` with Bun:
 
 ```sh
 npm create @netifyjs my-bot -- --kind client --template websocket
