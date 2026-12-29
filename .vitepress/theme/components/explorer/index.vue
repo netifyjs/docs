@@ -1,17 +1,16 @@
 <script lang="ts" setup>
-import { ArrowRight } from 'lucide-vue-next'
-import { withBase } from 'vitepress'
 import { computed, ref } from 'vue'
 
 import Listing from '#theme/components/listing/index.vue'
+import Panel from '#theme/components/panel/index.vue'
 import { type Sample } from '#theme/types/sample/index'
 
 /**
- * What the explorer shows
+ * What there is to pick from
  */
 type ExplorerProps = {
   /**
-   * Examples, top to bottom
+   * Every example, in order
    */
   readonly samples: readonly Sample[]
 }
@@ -22,12 +21,12 @@ type ExplorerProps = {
 const props = defineProps<ExplorerProps>()
 
 /**
- * The example on show
+ * Which example is open
  */
 const active = ref<string>(props.samples[0]?.key ?? '')
 
 /**
- * The example on show, with its details
+ * The open example
  */
 const current = computed<Sample | undefined>((): Sample | undefined =>
   props.samples.find((sample: Sample): boolean => sample.key === active.value),
@@ -35,14 +34,9 @@ const current = computed<Sample | undefined>((): Sample | undefined =>
 </script>
 
 <template>
-  <div class="box">
+  <div class="explorer">
     <ul class="list" role="tablist">
-      <li
-        v-for="sample in props.samples"
-        :key="sample.key"
-        class="row"
-        :class="{ active: sample.key === active }"
-      >
+      <li v-for="sample in props.samples" :key="sample.key" role="presentation">
         <button
           type="button"
           role="tab"
@@ -50,22 +44,17 @@ const current = computed<Sample | undefined>((): Sample | undefined =>
           :aria-selected="sample.key === active"
           @click="active = sample.key"
         >
-          <span class="head">
-            <span class="name">{{ sample.title }}</span>
-            <code class="meta">{{ sample.entry }}</code>
-          </span>
+          <span class="name">{{ sample.title }}</span>
           <span class="text">{{ sample.text }}</span>
         </button>
       </li>
     </ul>
 
-    <div class="code">
-      <div class="bar">
-        <span>{{ current?.file }}</span>
-        <a v-if="current" class="guide" :href="withBase(current.link)">
-          {{ current.guide }} <ArrowRight class="arrow" :size="14" />
-        </a>
-      </div>
+    <Panel
+      :title="current?.file ?? ''"
+      :link="current?.link ?? ''"
+      :guide="current?.guide ?? ''"
+    >
       <div class="samples">
         <div
           v-for="sample in props.samples"
@@ -77,150 +66,62 @@ const current = computed<Sample | undefined>((): Sample | undefined =>
           <Listing><slot :name="sample.key" /></Listing>
         </div>
       </div>
-    </div>
+    </Panel>
   </div>
 </template>
 
 <style scoped>
-.box {
-  display: flex;
-  flex-wrap: wrap;
-  margin-top: 56px;
-  border: 1px solid var(--nf-line-strong);
+.explorer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 32px 72px;
+  margin-top: 40px;
 }
 
 .list {
-  display: flex;
-  min-width: 0;
-  flex: 1 1 340px;
-  flex-direction: column;
   margin: 0;
   padding: 0;
-  border-right: 1px solid var(--nf-line-strong);
+  border-left: 1px solid var(--nf-line-strong);
   list-style: none;
 }
 
-.row {
-  position: relative;
-  display: flex;
-  flex: 1 1 auto;
-  transition: background-color 0.25s;
-}
-
-.row + .row {
-  border-top: 1px solid var(--nf-line-strong);
-}
-
-.row::before {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 2px;
-  background: var(--nf-fg);
-  content: '';
-  transform: scaleY(0);
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.row:hover,
-.row.active {
-  background: var(--nf-raised);
-}
-
-.row.active::before {
-  transform: none;
-}
-
 .pick {
-  display: flex;
-  width: 100%;
-  flex-direction: column;
-  justify-content: center;
-  gap: 8px;
-  padding: 20px 24px;
+  display: block;
+  width: calc(100% + 1px);
+  margin-left: -1px;
+  padding: 12px 0 12px 20px;
+  border-left: 1px solid transparent;
   text-align: left;
 }
 
-.head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
+.pick[aria-selected='true'] {
+  border-left-color: var(--nf-fg);
 }
 
 .name {
-  color: var(--nf-lead);
-  font-size: 18px;
+  display: block;
+  color: var(--nf-muted);
+  font-size: 16px;
   font-weight: 500;
-  letter-spacing: -0.02em;
-  transition: color 0.15s;
+  line-height: 1.5;
 }
 
 .pick:hover .name,
-.active .name {
-  color: var(--nf-fg);
-}
-
-.meta {
-  padding: 0;
-  background: none;
-  color: var(--nf-dim);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-  transition: color 0.15s;
-}
-
-.active .meta {
+.pick[aria-selected='true'] .name {
   color: var(--nf-fg);
 }
 
 .text {
+  display: block;
+  margin-top: 2px;
   color: var(--nf-faint);
   font-size: 14px;
-  line-height: 1.5;
-  transition: color 0.15s;
+  line-height: 1.55;
 }
 
-.active .text {
+.pick[aria-selected='true'] .text {
   color: var(--nf-muted);
-}
-
-.guide {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  color: var(--nf-fg);
-  font-family: var(--vp-font-family-base);
-  font-size: 13px;
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.arrow {
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.guide:hover .arrow {
-  transform: translateX(3px);
-}
-
-.code {
-  display: flex;
-  min-width: 0;
-  flex: 1.6 1 480px;
-  flex-direction: column;
-}
-
-.bar {
-  display: flex;
-  height: 44px;
-  align-items: center;
-  gap: 10px;
-  padding: 0 24px;
-  border-bottom: 1px solid var(--nf-line-strong);
-  color: var(--nf-faint);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
 }
 
 .samples {
@@ -230,51 +131,54 @@ const current = computed<Sample | undefined>((): Sample | undefined =>
 .sample {
   min-width: 0;
   grid-area: 1 / 1;
-  opacity: 0;
-  transform: translateY(6px);
   visibility: hidden;
 }
 
 .sample.shown {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 0.3s,
-    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   visibility: visible;
 }
 
-.pick:focus-visible {
-  outline: none;
-}
-
-.pick:focus-visible .name {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
 @media (max-width: 860px) {
-  .pick,
-  .bar {
-    padding-right: 20px;
-    padding-left: 20px;
+  .explorer {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
   }
 
   .list {
-    border-right: 0;
+    display: flex;
+    overflow-x: auto;
     border-bottom: 1px solid var(--nf-line-strong);
+    border-left: 0;
+    scrollbar-width: none;
+  }
+
+  .pick {
+    width: auto;
+    margin-left: 0;
+    padding: 0 0 10px;
+    border-bottom: 1px solid transparent;
+    border-left: 0;
+  }
+
+  .list li + li {
+    margin-left: 24px;
+  }
+
+  .pick[aria-selected='true'] {
+    border-bottom-color: var(--nf-fg);
+  }
+
+  .name {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
+  .text {
+    display: none;
   }
 
   .sample:not(.shown) {
     display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .row,
-  .row::before,
-  .sample.shown {
-    transition: none;
   }
 }
 </style>

@@ -103,9 +103,8 @@ const trail = computed<string[]>(() => {
   align-items: center;
   gap: 8px;
   color: var(--nf-dim);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .current {

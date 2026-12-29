@@ -18,11 +18,6 @@ export type Sample = {
   readonly guide: string
 
   /**
-   * Class or method it's about
-   */
-  readonly entry: string
-
-  /**
    * File name over the code
    */
   readonly file: string

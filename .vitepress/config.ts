@@ -13,7 +13,6 @@ import {
 import llmstxt from 'vitepress-plugin-llms'
 
 import { FenceLabel } from './markdown/fence/index.ts'
-import { ReadingMeta } from './markdown/meta/index.ts'
 import { NAV, SIDEBAR } from './navigation/index.ts'
 import { HiddenSetup } from './scripts/llms/index.ts'
 import { THEME_DARK, THEME_LIGHT } from './shiki/index.ts'
@@ -193,15 +192,6 @@ export default defineConfig({
    */
   vite: {
     /**
-     * Packages bundled before the dev server starts
-     */
-    optimizeDeps: {
-      /**
-       * Only imported once the landing page is up
-       */
-      include: ['gsap'],
-    },
-    /**
      * Build plugins
      */
     plugins: [
@@ -291,7 +281,7 @@ export default defineConfig({
      */
     theme: { light: THEME_LIGHT, dark: THEME_DARK },
     /**
-     * Boxes tables, labels code blocks and adds the reading time
+     * Boxes tables and labels code blocks
      * @param markdown the Markdown renderer
      */
     config: (markdown: MarkdownRenderer): void => {
@@ -300,7 +290,6 @@ export default defineConfig({
       markdown.renderer.rules['table_close'] = (): string =>
         '</table>\n</div>\n'
       FenceLabel.install(markdown)
-      ReadingMeta.install(markdown)
     },
     /**
      * Type checks code blocks against the real source
@@ -436,11 +425,11 @@ export default defineConfig({
       /**
        * Back a page
        */
-      prev: '← Previous',
+      prev: 'Previous',
       /**
        * Forward a page
        */
-      next: 'Next →',
+      next: 'Next',
     },
     /**
      * The search box

@@ -119,8 +119,7 @@ onBeforeUnmount((): void => {
   padding: 0 10px;
   border: 1px solid var(--nf-edge);
   color: var(--nf-muted);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
+  font-size: 13px;
   transition:
     border-color 0.15s,
     color 0.15s;

@@ -4,7 +4,6 @@ import DefaultTheme from 'vitepress/theme'
 
 import Chart from '#theme/components/chart/index.vue'
 import Layout from '#theme/components/layout/index.vue'
-import Meta from '#theme/components/meta/index.vue'
 
 import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
@@ -18,13 +17,12 @@ const theme: Theme = {
   extends: DefaultTheme,
   Layout,
   /**
-   * Adds the type popups, the benchmark chart and the reading time row
-   * @param context The app context
+   * Adds the type popups and the benchmark chart
+   * @param context the app being set up
    */
   enhanceApp(context): void {
     context.app.use(TwoslashFloatingVue)
     context.app.component('BenchChart', Chart)
-    context.app.component('DocMeta', Meta)
   },
 }
 

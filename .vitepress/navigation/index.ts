@@ -40,19 +40,19 @@ export const SIDEBAR: DefaultTheme.Sidebar = [
     items: [
       { text: 'Overview', link: '/tutorial/' },
       {
-        text: '<span class="step">01</span>A chat server',
+        text: '<span class="step">1</span>A chat server',
         link: '/tutorial/chat',
       },
       {
-        text: '<span class="step">02</span>Logins and rooms',
+        text: '<span class="step">2</span>Logins and rooms',
         link: '/tutorial/rooms',
       },
       {
-        text: '<span class="step">03</span>A game loop',
+        text: '<span class="step">3</span>A game loop',
         link: '/tutorial/game',
       },
       {
-        text: '<span class="step">04</span>A browser client',
+        text: '<span class="step">4</span>A browser client',
         link: '/tutorial/browser',
       },
     ],

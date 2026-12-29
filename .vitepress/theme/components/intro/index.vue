@@ -6,36 +6,36 @@
 </template>
 
 <style scoped>
-.intro {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  align-items: end;
-  gap: 20px 64px;
-}
-
 .title {
+  max-width: 720px;
   margin: 0;
   padding: 0;
   border: 0;
   color: var(--nf-fg);
-  font-size: clamp(34px, 4.4vw, 60px);
+  font-size: clamp(30px, 3.4vw, 46px);
   font-weight: 500;
-  line-height: 1.02;
-  letter-spacing: -0.045em;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 
 .text {
-  max-width: 480px;
+  max-width: 560px;
+  margin-top: 18px;
   color: var(--nf-muted);
   font-size: 17px;
-  line-height: 1.6;
+  line-height: 1.65;
   text-wrap: pretty;
 }
 
-@media (max-width: 860px) {
-  .intro {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.text :deep(a) {
+  color: var(--nf-fg);
+  text-decoration: underline;
+  text-decoration-color: var(--nf-rule);
+  text-underline-offset: 4px;
+}
+
+.text :deep(a:hover) {
+  text-decoration-color: var(--nf-fg);
 }
 </style>

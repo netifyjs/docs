@@ -1,9 +1,4 @@
 <script lang="ts" setup>
-import { ref, watch } from 'vue'
-
-import Marker from '#theme/components/marker/index.vue'
-import { Spot } from '#theme/utils/spot/index'
-
 /**
  * A row of options with one picked
  */
@@ -33,39 +28,10 @@ const emit = defineEmits<{
    */
   (event: 'pick', index: number): void
 }>()
-
-/**
- * The row of options
- */
-const root = ref<HTMLElement | null>(null)
-
-/**
- * Where the picked option sits
- */
-const spot = Spot.follow((): HTMLElement | null => root.value, '.on')
-
-/**
- * The picked option's box, or null
- */
-const box = spot.box
-
-watch(
-  (): number => props.picked,
-  (): void => {
-    void spot.refresh()
-  },
-)
 </script>
 
 <template>
-  <div
-    ref="root"
-    class="segments"
-    :class="{ tracked: box !== null }"
-    role="group"
-    :aria-label="props.label"
-  >
-    <Marker class="pill" :box="box" />
+  <div class="segments" role="group" :aria-label="props.label">
     <button
       v-for="(option, index) in props.options"
       :key="option"
@@ -82,28 +48,19 @@ watch(
 
 <style scoped>
 .segments {
-  position: relative;
   display: flex;
-  border: 1px solid var(--nf-edge);
-  isolation: isolate;
-}
-
-.pill {
-  background: var(--nf-chip);
-  box-shadow: inset 0 0 0 1px var(--nf-faint);
+  border: 1px solid var(--nf-line-strong);
 }
 
 .option {
   height: 34px;
   padding: 0 14px;
   color: var(--nf-muted);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-  transition: color 0.2s;
+  font-size: 13px;
 }
 
 .option + .option {
-  border-left: 1px solid var(--nf-edge);
+  border-left: 1px solid var(--nf-line-strong);
 }
 
 .option:hover {
@@ -113,10 +70,6 @@ watch(
 .option.on {
   background: var(--nf-chip);
   color: var(--nf-fg);
-}
-
-.tracked .option.on {
-  background: none;
 }
 
 .option:focus-visible {

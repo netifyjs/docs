@@ -1,91 +1,71 @@
 <script lang="ts" setup>
-import { ArrowRight } from 'lucide-vue-next'
-import { withBase } from 'vitepress'
+import Action from '#theme/components/action/index.vue'
+import Intro from '#theme/components/intro/index.vue'
+import Ring from '#theme/components/ring/index.vue'
+import { type Circle } from '#theme/types/circle/index'
+
+/**
+ * Puts the ring in the bottom right corner
+ * @param width page width
+ * @param height height of the section
+ */
+const place = (width: number, height: number): Circle => {
+  const radius =
+    width < 640 ? width * 0.4 : Math.min(width * 0.38, height * 0.84)
+  return {
+    x: width * 1.02,
+    y: height * 1.04,
+    radius,
+    spread: radius * 0.2,
+  }
+}
 </script>
 
 <template>
   <section class="closing">
-    <h2 class="title">Write your first server</h2>
-    <p class="text">
-      The guide starts with an echo server and ends with a small chat room.
-    </p>
-    <div class="actions">
-      <a class="button primary" :href="withBase('/guide/first-server')">
-        Start the guide <ArrowRight class="arrow" :size="15" />
-      </a>
-      <a class="button" :href="withBase('/tutorial/')">Build a game server</a>
+    <Ring :place="place" />
+    <div class="inner">
+      <Intro>
+        <template #title>Write your first server</template>
+        The guide starts with an echo server and ends with a small chat room.
+      </Intro>
+      <div class="actions">
+        <Action link="/guide/first-server" primary>Start the guide</Action>
+        <Action link="/tutorial/">Build a game server</Action>
+      </div>
     </div>
   </section>
 </template>
 
 <style scoped>
 .closing {
-  text-align: center;
+  position: relative;
+  overflow: hidden;
+  margin-top: 96px;
+  isolation: isolate;
 }
 
-.title {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  color: var(--nf-fg);
-  font-size: clamp(38px, 6vw, 80px);
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.05em;
-}
-
-.text {
-  margin: 24px 0 0;
-  color: var(--nf-muted);
-  font-size: 17px;
-  line-height: 1.6;
-  text-wrap: balance;
+.inner {
+  max-width: 1200px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 160px 32px;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 12px;
   margin-top: 32px;
 }
 
-.button {
-  display: flex;
-  height: 42px;
-  box-sizing: border-box;
-  align-items: center;
-  gap: 8px;
-  padding: 0 18px;
-  border: 1px solid var(--nf-edge);
-  color: var(--nf-fg);
-  font-size: 14px;
-  font-weight: 500;
-  text-decoration: none;
-  transition:
-    border-color 0.15s,
-    opacity 0.15s;
-}
+@media (max-width: 640px) {
+  .closing {
+    margin-top: 56px;
+  }
 
-.button:hover {
-  border-color: var(--nf-faint);
-}
-
-.button.primary {
-  border-color: var(--nf-fg);
-  background: var(--nf-fg);
-  color: var(--nf-surface);
-}
-
-.button.primary:hover {
-  opacity: 0.88;
-}
-
-.arrow {
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.button:hover .arrow {
-  transform: translateX(3px);
+  .inner {
+    padding: 72px 20px 220px;
+  }
 }
 </style>

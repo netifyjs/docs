@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed } from 'vue'
 
 import { data, type Measurement, type Results } from '#theme/results/index.data'
 import { RuntimeLabel } from '#theme/utils/runtime/index'
@@ -83,52 +83,6 @@ const hasBaselines = computed<boolean>(() =>
 )
 
 /**
- * The figure, watched so the bars grow once it's on screen
- */
-const figure = ref<HTMLElement | null>(null)
-
-/**
- * Set once the chart has scrolled into view
- */
-const shown = ref<boolean>(false)
-
-/**
- * Watches for the chart coming into view
- */
-const observer = ref<IntersectionObserver | null>(null)
-
-onMounted((): void => {
-  if (figure.value === null || !('IntersectionObserver' in window)) {
-    shown.value = true
-    return
-  }
-
-  observer.value = new IntersectionObserver(
-    (entries: IntersectionObserverEntry[]): void => {
-      if (
-        !entries.some(
-          (entry: IntersectionObserverEntry): boolean => entry.isIntersecting,
-        )
-      )
-        return
-      shown.value = true
-      observer.value?.disconnect()
-    },
-    {
-      /**
-       * Starts a little before it's fully in
-       */
-      threshold: 0.2,
-    },
-  )
-  observer.value.observe(figure.value)
-})
-
-onBeforeUnmount((): void => {
-  observer.value?.disconnect()
-})
-
-/**
  * A value with thousands separators
  * @param value the measurement
  */
@@ -144,7 +98,7 @@ const width = (value: number): string =>
 </script>
 
 <template>
-  <figure ref="figure" class="chart" :class="{ shown }">
+  <figure class="chart">
     <header class="head">
       <div>
         <p class="title">{{ props.title }}</p>
@@ -155,14 +109,13 @@ const width = (value: number): string =>
 
     <ol class="rows">
       <li
-        v-for="(row, index) in rows"
+        v-for="row in rows"
         :key="`${row.name}:${row.runtime}`"
         class="row"
         :class="{
           ours: row.name === 'netify',
           baseline: RAW.has(row.name),
         }"
-        :style="{ '--delay': `${String(index * 60)}ms` }"
       >
         <span class="name">
           {{ row.name === 'netify' ? 'Netify' : row.name }}
@@ -190,7 +143,6 @@ const width = (value: number): string =>
   margin: 24px 0 32px;
   overflow: hidden;
   border: 1px solid var(--nf-line-strong);
-  border-radius: 0;
   background: var(--nf-surface);
 }
 
@@ -220,12 +172,8 @@ const width = (value: number): string =>
 
 .unit {
   flex: none;
-  padding: 2px 8px;
-  border: 1px solid var(--nf-line-strong);
-  border-radius: 0;
-  color: var(--nf-muted);
-  font-family: var(--vp-font-family-mono);
-  font-size: 11.5px;
+  color: var(--nf-faint);
+  font-size: 13px;
 }
 
 .rows {
@@ -242,11 +190,6 @@ const width = (value: number): string =>
   height: 42px;
   margin: 0;
   padding: 0 12px;
-  border-radius: 0;
-}
-
-.row.ours {
-  background: var(--nf-sunken);
 }
 
 .name {
@@ -255,8 +198,7 @@ const width = (value: number): string =>
   align-items: baseline;
   gap: 7px;
   color: var(--nf-muted);
-  font-family: var(--vp-font-family-mono);
-  font-size: 13.5px;
+  font-size: 14px;
   white-space: nowrap;
 }
 
@@ -268,26 +210,17 @@ const width = (value: number): string =>
 .track {
   position: relative;
   height: 10px;
-  border-radius: 0;
-  background: var(--nf-line);
 }
 
 .bar {
   position: absolute;
   inset: 0 auto 0 0;
-  width: 0;
-  border-radius: inherit;
-  background: var(--nf-faint);
-  transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--delay);
-}
-
-.shown .bar {
   width: var(--width);
+  background: var(--nf-bar);
 }
 
 .value {
   color: var(--nf-muted);
-  font-family: var(--vp-font-family-mono);
   font-size: 13px;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -304,20 +237,15 @@ const width = (value: number): string =>
   font-weight: 500;
 }
 
-.ours .track {
-  height: 12px;
-}
-
 .ours .bar {
   background: var(--nf-fg);
-  box-shadow: 0 0 18px -2px color-mix(in srgb, var(--nf-fg) 35%, transparent);
 }
 
 .baseline .bar,
 .swatch.striped {
   background: repeating-linear-gradient(
     -45deg,
-    var(--nf-faint) 0 4px,
+    var(--nf-bar) 0 4px,
     transparent 4px 7px
   );
 }
@@ -343,18 +271,11 @@ const width = (value: number): string =>
   display: inline-block;
   width: 18px;
   height: 8px;
-  border-radius: 0;
-  background: var(--nf-faint);
+  background: var(--nf-bar);
 }
 
 .median {
   margin-left: auto;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bar {
-    transition: none;
-  }
 }
 
 @media (max-width: 640px) {

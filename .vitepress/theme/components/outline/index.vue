@@ -1,9 +1,6 @@
 <script lang="ts" setup>
-import { type DefaultTheme, useData, useRoute } from 'vitepress'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-
-import Marker from '#theme/components/marker/index.vue'
-import { Spot } from '#theme/utils/spot/index'
+import { useRoute } from 'vitepress'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 /**
  * A heading in the page
@@ -36,11 +33,6 @@ const ISSUES = 'https://github.com/netifyjs/docs/issues/new'
 const OFFSET = 120
 
 /**
- * The page and theme data
- */
-const data = useData<DefaultTheme.Config>()
-
-/**
  * The current route
  */
 const route = useRoute()
@@ -56,21 +48,6 @@ const headings = ref<Heading[]>([])
 const active = ref<number>(0)
 
 /**
- * The list of headings
- */
-const list = ref<HTMLElement | null>(null)
-
-/**
- * Where the heading being read sits in the list
- */
-const spot = Spot.follow((): HTMLElement | null => list.value, '.active')
-
-/**
- * That heading's box, or null
- */
-const box = spot.box
-
-/**
  * The heading elements in the page
  */
 let targets: HTMLElement[] = []
@@ -79,19 +56,6 @@ let targets: HTMLElement[] = []
  * The pending animation frame, or 0
  */
 let frame = 0
-
-/**
- * Where the page is edited, or null
- */
-const edit = computed<string | null>(() => {
-  const link = data.theme.value.editLink
-  if (link === undefined) return null
-
-  const pattern = link.pattern
-  return typeof pattern === 'function'
-    ? pattern(data.page.value)
-    : pattern.replace(/:path/g, data.page.value.filePath)
-})
 
 /**
  * A heading's text without its anchor link
@@ -153,7 +117,6 @@ const setup = async (): Promise<void> => {
   await nextTick()
   collect()
   update()
-  await spot.refresh()
 }
 
 /**
@@ -173,10 +136,6 @@ onBeforeUnmount((): void => {
   if (frame !== 0) cancelAnimationFrame(frame)
 })
 
-watch(active, (): void => {
-  void spot.refresh()
-})
-
 watch(
   () => route.path,
   (): void => {
@@ -189,8 +148,7 @@ watch(
   <nav class="outline" aria-label="On this page">
     <template v-if="headings.length > 0">
       <p class="label">On this page</p>
-      <ol ref="list" class="items">
-        <Marker class="reading" :box="box" />
+      <ol class="items">
         <li
           v-for="(heading, index) in headings"
           :key="heading.id"
@@ -202,11 +160,8 @@ watch(
     </template>
 
     <div class="links" :class="{ alone: headings.length === 0 }">
-      <a v-if="edit !== null" :href="edit" target="_blank" rel="noreferrer"
-        >Edit this page</a
-      >
       <a :href="ISSUES" target="_blank" rel="noreferrer">Report an issue</a>
-      <button type="button" @click="top">Back to top ↑</button>
+      <button type="button" @click="top">Back to top</button>
     </div>
   </nav>
 </template>
@@ -231,19 +186,14 @@ watch(
   font-size: 13px;
 }
 
-.reading {
-  z-index: 0;
-  margin-left: -1px;
-  border-left: 1px solid var(--nf-fg);
-}
-
 .items a {
   display: block;
+  margin-left: -1px;
   padding: 5px 0 5px 14px;
+  border-left: 1px solid transparent;
   color: var(--nf-faint);
   line-height: 1.45;
   text-decoration: none;
-  transition: color 0.15s;
 }
 
 .items li.nested a {
@@ -255,6 +205,7 @@ watch(
 }
 
 .items li.active a {
+  border-left-color: var(--nf-fg);
   color: var(--nf-fg);
 }
 
@@ -280,7 +231,6 @@ watch(
   color: var(--nf-faint);
   font-size: 13px;
   text-decoration: none;
-  transition: color 0.15s;
 }
 
 .links a:hover,

@@ -1,9 +1,7 @@
 <script lang="ts" setup>
-import { ArrowRight } from 'lucide-vue-next'
 import { withBase } from 'vitepress'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 
-import Figure from '#theme/components/figure/index.vue'
 import Intro from '#theme/components/intro/index.vue'
 import Segments from '#theme/components/segments/index.vue'
 import { data, type Measurement } from '#theme/results/index.data'
@@ -152,31 +150,6 @@ const ROWS_HEIGHT = `${String(
  * Factors a scale step can take
  */
 const STEPS: readonly number[] = [1, 2, 2.5, 5, 10]
-
-/**
- * Runs behind each figure
- */
-const RUNS = 3
-
-/**
- * A fact in the line beside the title
- */
-type Fact = {
-  /**
-   * Words before the number
-   */
-  readonly before: string
-
-  /**
-   * The number, or empty
-   */
-  readonly figure: string
-
-  /**
-   * Words after the number
-   */
-  readonly after: string
-}
 
 /**
  * The chart's axis
@@ -347,67 +320,14 @@ const claim = computed<Claim | null>(() => {
 })
 
 /**
- * The setup for the open test, then the run count
+ * How the open test was run
  */
-const facts = computed<readonly Fact[]>(() => {
-  const detail =
-    multi.value && hasCores.value ? test.value?.coreDetail : test.value?.detail
-  const parts = (detail ?? '').split(', ').map((part: string): Fact => {
-    const match = /^([\d,]+) (.*)$/.exec(part)
-    return match === null
-      ? { before: part, figure: '', after: '' }
-      : { before: '', figure: match[1] ?? '', after: match[2] ?? '' }
-  })
-  return [
-    ...parts,
-    { before: 'median of', figure: String(RUNS), after: 'runs' },
-  ]
-})
-
-/**
- * The chart, watched so the bars grow once it's on screen
- */
-const chart = ref<HTMLElement | null>(null)
-
-/**
- * Set once the chart has scrolled into view
- */
-const shown = ref<boolean>(false)
-
-/**
- * Watches for the chart coming into view
- */
-const observer = ref<IntersectionObserver | null>(null)
-
-onMounted((): void => {
-  if (chart.value === null || !('IntersectionObserver' in window)) {
-    shown.value = true
-    return
-  }
-
-  observer.value = new IntersectionObserver(
-    (entries: IntersectionObserverEntry[]): void => {
-      const visible = entries.some(
-        (entry: IntersectionObserverEntry): boolean => entry.isIntersecting,
-      )
-      if (!visible) return
-
-      shown.value = true
-      observer.value?.disconnect()
-    },
-    {
-      /**
-       * Starts a little before it's fully in
-       */
-      threshold: 0.2,
-    },
-  )
-  observer.value.observe(chart.value)
-})
-
-onBeforeUnmount((): void => {
-  observer.value?.disconnect()
-})
+const setup = computed<string>(
+  (): string =>
+    (multi.value && hasCores.value
+      ? test.value?.coreDetail
+      : test.value?.detail) ?? '',
+)
 </script>
 
 <template>
@@ -416,19 +336,17 @@ onBeforeUnmount((): void => {
       <template #title>
         <template v-if="claim !== null">
           {{ claim.lead
-          }}<span v-if="claim.tail !== ''" class="tail">{{ claim.tail }}</span>
+          }}<template v-if="claim.tail !== ''">, {{ claim.tail }}</template>
         </template>
         <template v-else>Throughput against other servers</template>
       </template>
-      <p class="facts">
-        <span v-for="fact in facts" :key="`${fact.before}${fact.figure}`">
-          {{ fact.before }} <strong>{{ fact.figure }}</strong>
-          {{ fact.after }}
-        </span>
-      </p>
+      {{ setup }}, median of three runs. You can
+      <a :href="withBase('/scaling/performance#running-it')"
+        >run it&nbsp;yourself</a
+      >.
     </Intro>
 
-    <div class="box">
+    <div class="results">
       <div class="bar">
         <Segments
           label="Test"
@@ -453,7 +371,7 @@ onBeforeUnmount((): void => {
         <span class="unit">{{ test?.unit }}, higher is better</span>
       </div>
 
-      <div ref="chart" class="table" :class="{ shown }">
+      <div class="table">
         <div class="row header" aria-hidden="true">
           <span class="name">Server</span>
           <span class="axis">
@@ -464,18 +382,12 @@ onBeforeUnmount((): void => {
           <span class="value">{{ test?.unit }}</span>
           <span class="times">Netify ×</span>
         </div>
-        <TransitionGroup
-          tag="ol"
-          name="row"
-          class="rows"
-          :style="{ minHeight: ROWS_HEIGHT }"
-        >
+        <ol class="rows" :style="{ minHeight: ROWS_HEIGHT }">
           <li
-            v-for="(row, index) in rows"
+            v-for="row in rows"
             :key="`${row.name}:${row.runtime}`"
             class="row"
             :class="{ ours: row.name === 'netify' }"
-            :style="{ '--delay': `${String(index * 60)}ms` }"
           >
             <span class="name"
               >{{ row.name === 'netify' ? 'Netify' : row.name }}
@@ -484,74 +396,45 @@ onBeforeUnmount((): void => {
             <span class="track">
               <span class="fill" :style="{ '--width': width(row.value) }" />
             </span>
-            <span class="value"><Figure :value="row.value" /></span>
+            <span class="value">{{
+              Math.round(row.value).toLocaleString('en-GB')
+            }}</span>
             <span class="times">{{
               row.name === 'netify'
                 ? '—'
                 : `${(factor(row.value) ?? 0).toFixed(1)}×`
             }}</span>
           </li>
-        </TransitionGroup>
-      </div>
-
-      <div class="foot">
-        <a class="run" :href="withBase('/scaling/performance#running-it')">
-          Run it yourself <ArrowRight :size="13" />
-        </a>
+        </ol>
       </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.tail {
-  display: block;
-  color: var(--nf-dim);
-}
-
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
-  margin: 0;
-  color: var(--nf-faint);
-  font-size: 14px;
-}
-
-.facts strong {
-  color: var(--nf-fg);
-  font-weight: 400;
-}
-
-.box {
-  margin-top: 56px;
-  border: 1px solid var(--nf-line-strong);
+.results {
+  margin-top: 40px;
 }
 
 .bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 20px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--nf-line-strong);
+  gap: 12px 16px;
 }
 
 .unit {
   margin-left: auto;
-  color: var(--nf-dim);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-}
-
-.table {
-  padding: 8px 24px 4px;
-  font-family: var(--vp-font-family-mono);
+  color: var(--nf-faint);
   font-size: 13px;
 }
 
+.table {
+  margin-top: 20px;
+  font-size: 14px;
+}
+
 .rows {
-  position: relative;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -562,7 +445,7 @@ onBeforeUnmount((): void => {
   height: 44px;
   align-items: center;
   gap: 16px;
-  border-bottom: 1px solid var(--nf-chip);
+  border-bottom: 1px solid var(--nf-line);
 }
 
 .rows .row:last-child {
@@ -570,15 +453,15 @@ onBeforeUnmount((): void => {
 }
 
 .row.header {
-  height: 32px;
+  height: 36px;
   border-bottom-color: var(--nf-line-strong);
-  color: var(--nf-dim);
-  font-size: 12px;
+  color: var(--nf-faint);
+  font-size: 13px;
 }
 
 .name {
   display: flex;
-  width: 150px;
+  width: 160px;
   flex: none;
   align-items: baseline;
   gap: 8px;
@@ -593,7 +476,7 @@ onBeforeUnmount((): void => {
 
 .name small {
   color: var(--nf-dim);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .axis {
@@ -615,40 +498,6 @@ onBeforeUnmount((): void => {
   inset: 0 auto 0 0;
   width: var(--width);
   background: var(--nf-bar);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.shown .fill {
-  transform: none;
-  animation: grow 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--delay) backwards;
-}
-
-@keyframes grow {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-.row-move {
-  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.row-enter-active {
-  transition: opacity 0.3s;
-}
-
-.row-leave-active {
-  position: absolute;
-  right: 0;
-  left: 0;
-  transition: opacity 0.12s;
-}
-
-.row-enter-from,
-.row-leave-to {
-  opacity: 0;
 }
 
 .value {
@@ -678,43 +527,11 @@ onBeforeUnmount((): void => {
   color: var(--nf-fg);
 }
 
-.ours .track {
-  height: 14px;
-}
-
 .ours .fill {
   background: var(--nf-fg);
 }
 
-.foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  padding: 16px 24px;
-  border-top: 1px solid var(--nf-line-strong);
-  color: var(--nf-dim);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-}
-
-.run {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--nf-fg);
-  text-decoration: none;
-  transition: opacity 0.15s;
-}
-
-.run:hover {
-  opacity: 0.8;
-}
-
 @media (max-width: 720px) {
-  .table {
-    padding: 8px 16px 4px;
-  }
-
   .times {
     display: none;
   }
@@ -729,19 +546,6 @@ onBeforeUnmount((): void => {
 
   .unit {
     margin-left: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fill,
-  .row-move,
-  .row-enter-active,
-  .row-leave-active {
-    transition: none;
-  }
-
-  .shown .fill {
-    animation: none;
   }
 }
 </style>

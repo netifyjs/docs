@@ -107,18 +107,17 @@ const RUNTIMES: readonly Runtime[] = [
 .row {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px 56px;
-  margin-top: 32px;
+  gap: 16px 48px;
+  margin-top: 64px;
 }
 
 .cell {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   color: var(--nf-fg-soft);
   text-decoration: none;
-  transition: color 0.15s;
 }
 
 .cell:hover {
@@ -126,8 +125,8 @@ const RUNTIMES: readonly Runtime[] = [
 }
 
 .mark {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   flex: none;
 }
 
@@ -138,7 +137,7 @@ const RUNTIMES: readonly Runtime[] = [
 }
 
 .name {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
 }
 

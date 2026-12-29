@@ -14,6 +14,41 @@ import Landing from './.vitepress/theme/components/landing/index.vue'
 </script>
 
 <Landing>
+<template #starter>
+
+```ts twoslash
+import {
+  ChannelGroup,
+  InboundHandlerAdapter,
+  TextWebSocketFrame,
+  WebSocketBootstrap,
+  type HandlerContext,
+  type WebSocketChannel,
+} from '@netifyjs/netify'
+// ---cut---
+const room = new ChannelGroup()
+
+class Chat extends InboundHandlerAdapter<TextWebSocketFrame> {
+  public override channelActive(context: HandlerContext): void {
+    room.add(context.channel)
+  }
+
+  public override channelRead(
+    _context: HandlerContext,
+    frame: TextWebSocketFrame,
+  ): void {
+    room.writeAndFlush(new TextWebSocketFrame(frame.text()))
+  }
+}
+
+await new WebSocketBootstrap()
+  .childHandler((channel: WebSocketChannel): void => {
+    channel.pipeline.addLast<Chat>('chat', new Chat())
+  })
+  .bind({ port: 8080 })
+```
+
+</template>
 <template #packets>
 
 ```ts twoslash

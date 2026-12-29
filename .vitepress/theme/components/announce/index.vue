@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ArrowRight, X } from 'lucide-vue-next'
+import { X } from 'lucide-vue-next'
 import { withBase } from 'vitepress'
 import { computed, onMounted, ref } from 'vue'
 
@@ -48,11 +48,10 @@ onMounted((): void => {
 
 <template>
   <div v-if="shown && isOut" class="announce">
-    <a class="link" :href="withBase('/migrating/v2')">
-      <span class="chip">v{{ version }}</span>
-      <span class="text">State sync, resume and an inspector</span>
-      <span class="more">What changed <ArrowRight :size="12" /></span>
-    </a>
+    <p class="text">
+      Netify 2 is out.
+      <a class="link" :href="withBase('/migrating/v2')">See what changed</a>
+    </p>
     <button
       type="button"
       class="close"
@@ -75,38 +74,26 @@ onMounted((): void => {
   border-bottom: 1px solid var(--nf-line);
 }
 
-.link {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 14px;
-  background: var(--nf-surface);
-  color: var(--nf-fg-soft);
+.text {
+  overflow: hidden;
+  margin: 0;
+  padding: 0 48px 0 20px;
+  color: var(--nf-muted);
   font-size: 13px;
-  line-height: 24px;
-  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.chip {
-  padding: 0 6px;
-  border: 1px solid var(--nf-edge);
+.link {
+  margin-left: 6px;
   color: var(--nf-fg);
-  font-family: var(--vp-font-family-mono);
-  font-size: 11px;
-  line-height: 18px;
+  text-decoration: underline;
+  text-decoration-color: var(--nf-rule);
+  text-underline-offset: 3px;
 }
 
-.more {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--nf-faint);
-  transition: color 0.15s;
-}
-
-.link:hover .more {
-  color: var(--nf-fg);
+.link:hover {
+  text-decoration-color: var(--nf-fg);
 }
 
 .close {
@@ -118,7 +105,6 @@ onMounted((): void => {
   align-items: center;
   justify-content: center;
   color: var(--nf-faint);
-  transition: color 0.15s;
 }
 
 .close:hover {
@@ -132,8 +118,8 @@ onMounted((): void => {
 }
 
 @media (max-width: 640px) {
-  .text {
-    display: none;
+  .announce {
+    justify-content: flex-start;
   }
 }
 </style>

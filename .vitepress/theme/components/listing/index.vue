@@ -22,7 +22,7 @@
 .listing :deep(div[class*='language-'] pre) {
   margin: 0;
   overflow-x: auto;
-  padding: 22px 24px;
+  padding: 20px;
   background: transparent;
 }
 
@@ -39,11 +39,5 @@
 .listing :deep(.twoslash-hover) {
   margin-bottom: -1px;
   vertical-align: top;
-}
-
-@media (max-width: 860px) {
-  .listing :deep(div[class*='language-'] pre) {
-    padding: 18px 20px;
-  }
 }
 </style>
