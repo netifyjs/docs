@@ -8,7 +8,7 @@ import Panel from '#theme/components/panel/index.vue'
  * What the picture shows
  */
 const caption =
-  'The inspector listing TCP, WebSocket and UDP connections, with the handlers and packets of one of them'
+  'The inspector listing TCP, WebSocket and UDP connections, with the handlers and bytes of one of them'
 </script>
 
 <template>
