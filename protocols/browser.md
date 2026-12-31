@@ -219,7 +219,7 @@ Every listener helper (`on`, `onOpen`, `onClose`, `onError`, `onHandshake`) retu
 
 ## RPC requests
 
-Call `.rpc()` on both the server and browser protocol to enable correlated request/reply calls with `client.ask()`.
+Call `.rpc()` on both the server and browser protocol, and `client.ask()` sends a request and waits for its reply.
 
 ```ts twoslash
 import {

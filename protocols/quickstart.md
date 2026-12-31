@@ -73,10 +73,10 @@ Type a line into `nc`:
 
 ```sh
 nc 127.0.0.1 7000
-{"type":"hello","name":"Ada"}
+{"type":"hello","name":"Ben"}
 ```
 
-The server answers with `{"type":"welcome","text":"Hello, Ada"}`. A name over 32 characters, a missing `name` or a key the schema doesn't have closes the connection.
+The server answers with `{"type":"welcome","text":"Hello, Ben"}`. A name over 32 characters, a missing `name` or a key the schema doesn't have closes the connection.
 
 ## Next
 

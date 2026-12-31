@@ -1,8 +1,9 @@
 <script lang="ts" setup>
 import { ChevronDown } from 'lucide-vue-next'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
 
 import { data as release } from '#theme/release/index.data'
+import { Dismiss } from '#theme/utils/dismiss/index'
 import { LatestRelease } from '#theme/utils/release/index'
 
 /**
@@ -49,33 +50,7 @@ const open = ref<boolean>(false)
  */
 const root = ref<HTMLElement | null>(null)
 
-/**
- * Shuts the menu on a click elsewhere
- * @param event the pointer press
- */
-const outside = (event: PointerEvent): void => {
-  if (!(event.target instanceof Node)) return
-  if (root.value?.contains(event.target) === true) return
-  open.value = false
-}
-
-/**
- * Shuts the menu on Escape
- * @param event the key press
- */
-const escape = (event: KeyboardEvent): void => {
-  if (event.key === 'Escape') open.value = false
-}
-
-onMounted((): void => {
-  document.addEventListener('pointerdown', outside)
-  document.addEventListener('keydown', escape)
-})
-
-onBeforeUnmount((): void => {
-  document.removeEventListener('pointerdown', outside)
-  document.removeEventListener('keydown', escape)
-})
+Dismiss.use(root, open)
 </script>
 
 <template>
@@ -109,32 +84,30 @@ onBeforeUnmount((): void => {
 <style scoped>
 .version {
   position: relative;
+  height: 100%;
+  border-left: 1px solid var(--nf-line-strong);
 }
 
 .button {
   display: flex;
-  height: 30px;
+  height: 100%;
   align-items: center;
   gap: 6px;
-  padding: 0 10px;
-  border: 1px solid var(--nf-edge);
+  padding: 0 16px;
   color: var(--nf-muted);
   font-size: 13px;
-  transition:
-    border-color 0.15s,
-    color 0.15s;
+  transition: color 0.15s;
 }
 
 .button:hover,
 .button[aria-expanded='true'] {
-  border-color: var(--nf-rule);
   color: var(--nf-fg);
 }
 
 .menu {
   position: absolute;
-  top: 38px;
-  right: 0;
+  top: 100%;
+  right: -1px;
   display: flex;
   min-width: 180px;
   flex-direction: column;

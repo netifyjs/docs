@@ -592,7 +592,7 @@ Arrow keys go into the `held` set and `steer` sends a `move`. The `held.has` che
 bun server.ts
 ```
 
-Open `http://localhost:3000` in two browser windows and log in with a different name in each. Move in one and the dot moves in both. The TCP client joins the same lobby with `bun client.ts ada lobby`.
+Open `http://localhost:3000` in two browser windows and log in with a different name in each. Move in one and the dot moves in both. The TCP client joins the same lobby with `bun client.ts ben lobby`.
 
 ## Next
 

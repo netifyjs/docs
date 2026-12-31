@@ -413,7 +413,7 @@ const setup = computed<string>(
 
 <style scoped>
 .results {
-  margin-top: 40px;
+  padding: 32px var(--gutter, 0) 40px;
 }
 
 .bar {

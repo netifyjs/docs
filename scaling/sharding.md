@@ -116,11 +116,11 @@ import { ShardLink } from '@netifyjs/netify'
 
 const link = await ShardLink.open()
 
-const online = new Set<string>(['ana'])
+const online = new Set<string>(['dan'])
 
 link.handle('online', (name: unknown): boolean => online.has(String(name)))
 
-const found = await link.request<boolean>(3, 'online', 'ana')
+const found = await link.request<boolean>(3, 'online', 'dan')
 ```
 
 After 5 seconds a request fails with `Request timed out`. If the target isn't running, it fails with `Shard is down` straight away. Change the wait with `timeout` on the link, or pass one in milliseconds as the last argument of `request`.
@@ -213,7 +213,7 @@ const link = await ShardLink.open()
 
 type Player = { name: string; x: number; y: number }
 
-const player: Player = { name: 'ana', x: 10, y: 4 }
+const player: Player = { name: 'dan', x: 10, y: 4 }
 const target = shards.shardOf('desert')
 const token = link.handoffs.start(target, player)
 

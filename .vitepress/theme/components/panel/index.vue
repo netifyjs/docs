@@ -59,7 +59,7 @@ const props = withDefaults(defineProps<PanelProps>(), {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 0 20px;
+  padding: 0 var(--gutter, 20px);
   border-bottom: 1px solid var(--nf-line-strong);
 }
 

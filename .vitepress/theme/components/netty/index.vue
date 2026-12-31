@@ -33,13 +33,24 @@ import Panel from '#theme/components/panel/index.vue'
 
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
-  margin-top: 40px;
+}
+
+.pair :deep(.panel) {
+  border: 0;
+}
+
+.pair :deep(.panel + .panel) {
+  border-left: 1px solid var(--nf-line-strong);
 }
 
 @media (max-width: 860px) {
   .pair {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pair :deep(.panel + .panel) {
+    border-top: 1px solid var(--nf-line-strong);
+    border-left: 0;
   }
 }
 </style>

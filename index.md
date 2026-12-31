@@ -14,39 +14,14 @@ import Landing from './.vitepress/theme/components/landing/index.vue'
 </script>
 
 <Landing>
-<template #starter>
+<template #server-file>
 
-```ts twoslash
-import {
-  ChannelGroup,
-  InboundHandlerAdapter,
-  TextWebSocketFrame,
-  WebSocketBootstrap,
-  type HandlerContext,
-  type WebSocketChannel,
-} from '@netifyjs/netify'
-// ---cut---
-const room = new ChannelGroup()
+<<< @/samples/home/server.ts{ts twoslash}
 
-class Chat extends InboundHandlerAdapter<TextWebSocketFrame> {
-  public override channelActive(context: HandlerContext): void {
-    room.add(context.channel)
-  }
+</template>
+<template #client-file>
 
-  public override channelRead(
-    _context: HandlerContext,
-    frame: TextWebSocketFrame,
-  ): void {
-    room.writeAndFlush(new TextWebSocketFrame(frame.text()))
-  }
-}
-
-await new WebSocketBootstrap()
-  .childHandler((channel: WebSocketChannel): void => {
-    channel.pipeline.addLast<Chat>('chat', new Chat())
-  })
-  .bind({ port: 8080 })
-```
+<<< @/samples/chat/client.ts{ts twoslash}
 
 </template>
 <template #packets>
@@ -150,7 +125,7 @@ const world = SyncWorld.of(protocol, { at: place })
 class Game {
   @when<Opened>(Opened)
   public opened(session: Session<Player>): void {
-    const player = world.add<Player>(new Player({ name: 'ada', x: 0, y: 0 }))
+    const player = world.add<Player>(new Player({ name: 'ben', x: 0, y: 0 }))
     session.user = player
     world.watch(session, { near: player, range: 200 })
   }

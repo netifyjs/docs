@@ -257,7 +257,7 @@ export class GameHandler extends InboundHandlerAdapter<string> {
 }
 
 const accounts = new Accounts()
-await accounts.register('alice', 'wonderland')
+await accounts.register('ellie', 'biscuits12')
 
 await new ServerBootstrap()
   .childHandler((channel: Channel): void => {
@@ -274,7 +274,7 @@ await new ServerBootstrap()
   .bind({ port: 7000 })
 ```
 
-Try it with `nc localhost 7000`. Anything before `login alice wonderland` gets `Log in first`. After the welcome, every line comes back with the name in front.
+Try it with `nc localhost 7000`. Anything before `login ellie biscuits12` gets `Log in first`. After the welcome, every line comes back with the name in front.
 
 ## How the gate works
 

@@ -102,7 +102,7 @@ const nickname = new AttributeKey<string>('nickname')
 const server = await new ServerBootstrap()
   .options({ nameOf: (channel) => channel.attributes.get(nickname) })
   .childHandler((channel) => {
-    channel.attributes.set(nickname, 'ada')
+    channel.attributes.set(nickname, 'ben')
   })
   .bind({ port: 7000 })
 ```

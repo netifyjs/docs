@@ -22,7 +22,7 @@ const protocol = BinaryProtocol.of({ role: 'client', length: 2, opcode: 1 })
 const client = ProtocolClient.connect('tcp://127.0.0.1:7000', { protocol })
 
 client.onOpen((): void => {
-  client.send(Login.of({ name: 'ada' }))
+  client.send(Login.of({ name: 'ben' }))
 })
 
 client.on<Chat>(Chat, (packet: Chat): void => {

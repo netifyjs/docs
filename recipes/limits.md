@@ -155,6 +155,6 @@ It goes first, where reads are still raw bytes. It stops one client hogging band
 
 ## Next
 
-- [Safety limits](/scaling/safety) lists every buffer limit and timeout worth setting before going live.
+- [Safety limits](/scaling/safety) lists the buffer limits and timeouts to set before going live.
 - [Spot dead connections](/recipes/heartbeats) closes the clients that send too little.
 - [Send JSON messages](/recipes/json) adds a decoder after the limit.

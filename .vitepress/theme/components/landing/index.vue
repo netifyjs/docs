@@ -23,7 +23,10 @@ const measured = Object.keys(data).length > 0
 
     <main>
       <div class="section">
-        <Starter><slot name="starter" /></Starter>
+        <Starter>
+          <template #server><slot name="server-file" /></template>
+          <template #client><slot name="client-file" /></template>
+        </Starter>
       </div>
       <div class="section"><Build /></div>
       <div class="section"><Inspector /></div>
@@ -62,16 +65,32 @@ const measured = Object.keys(data).length > 0
 </template>
 
 <style scoped>
+.landing {
+  --gutter: 32px;
+}
+
 .section {
   max-width: 1200px;
   box-sizing: border-box;
   margin: 0 auto;
-  padding: 128px 32px 0;
+  border: 1px solid var(--nf-line-strong);
+  border-top: 0;
+}
+
+.section:first-child {
+  border-top: 1px solid var(--nf-line-strong);
+}
+
+@media (max-width: 1240px) {
+  .section {
+    border-right: 0;
+    border-left: 0;
+  }
 }
 
 @media (max-width: 640px) {
-  .section {
-    padding: 80px 20px 0;
+  .landing {
+    --gutter: 20px;
   }
 }
 </style>

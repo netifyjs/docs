@@ -101,7 +101,7 @@ export class AuthHandler extends InboundHandlerAdapter<string> {
    * @param line what they typed
    */
   public override channelRead(context: HandlerContext, line: string): void {
-    if (line !== 'hunter2') {
+    if (line !== 'letmein') {
       void context.close()
       return
     }

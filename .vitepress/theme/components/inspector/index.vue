@@ -47,7 +47,7 @@ const caption =
 
 <style scoped>
 .frame {
-  margin-top: 40px;
+  border: 0;
 }
 
 .shot {

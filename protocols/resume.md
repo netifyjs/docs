@@ -204,13 +204,9 @@ new RedisSessionStore({ redis, secret })
 
 Sessions are then signed, and one that was changed is refused with `Session signature does not match`. They aren't encrypted. Sessions stored before you add or change the secret are refused too.
 
-What to know:
+`keep` takes plain JSON. Players it isn't called for get `Closed` and start over. Rooms and [entities](/protocols/entities) belong to the old server, so join rooms and call `watch` again in `Restored`. A player the old server didn't have, or one on another protocol version, gets `Opened`.
 
-- `keep` takes plain JSON. Players it isn't called for get `Closed`, and start over.
-- Rooms and [entities](/protocols/entities) belong to the old server. Join rooms and call `watch` again in `Restored`.
-- A player the old server didn't have, or one on another protocol version, gets `Opened`.
-- The client only sees `onDrop` and `onReturn`. The new server has to be up within `timeout`.
-- A crash skips `suspend()`, so those sessions are gone.
+The client only sees `onDrop` and `onReturn`, as long as the new server is up within `timeout`. A crash skips `suspend()`, and those sessions are gone.
 
 ## Limits
 
@@ -227,12 +223,17 @@ The client takes `maxPackets` and `maxBytes`. A session that goes over a limit e
 
 The limits per address are off by default because players at a school, on mobile data or behind a web proxy often share one. Past `maxDroppedPerAddress`, that address's oldest session makes room, starting with players who haven't logged in. Past `maxLookupsPerAddress`, the client is disconnected with `Too many resume attempts` and can try again. IPv6 addresses count per /64, and [PROXY protocol](/scaling/safety) addresses are used when there are any. Unix sockets have no address and aren't counted. To cap connections themselves, set `maxConnectionsPerAddress` on `tcp` or `websocket`.
 
-## Good to know
+## Older clients
 
-- With [`versioned()`](/protocols/versions) on both ends, sessions add no round trip. Without it, `client.ready` waits one for the server to open the session.
-- On [reliable UDP](/protocols/udp), only packets on ordered lanes are kept. Unreliable ones are still lost.
-- A session lives in one process. On [shards](/protocols/scaling), a player who lands on the wrong one is sent back to theirs.
-- Clients without `resumable()` can still connect if both ends use [`versioned()`](/protocols/versions), and get a new session each time. Without it, the server hangs up on them with `Resume is missing`.
+Clients without `resumable()` can still connect if both ends use [`versioned()`](/protocols/versions), and get a new session each time. Without it, the server hangs up on them with `Resume is missing`.
+
+`versioned()` also saves a round trip. Without it, `client.ready` waits for the server to open the session.
+
+## UDP and shards
+
+On [reliable UDP](/protocols/udp), only packets on ordered lanes are kept. Unreliable ones are still lost.
+
+A session lives in one process. On [shards](/protocols/scaling), a player who lands on the wrong one is sent back to theirs.
 
 ## Next
 

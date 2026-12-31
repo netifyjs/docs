@@ -159,7 +159,7 @@ import {
  * @param token what the client sent
  */
 const findUser = (token: string | null): string | null =>
-  token === 'secret' ? 'alice' : null
+  token === 'secret' ? 'ellie' : null
 
 /**
  * Greets the logged in user

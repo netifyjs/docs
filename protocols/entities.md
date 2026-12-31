@@ -82,7 +82,7 @@ class Game {
    */
   @when<Opened>(Opened)
   public opened(session: Session<Player>): void {
-    const player = world.add<Player>(new Player({ name: 'ada', x: 0, y: 0 }))
+    const player = world.add<Player>(new Player({ name: 'ben', x: 0, y: 0 }))
     session.user = player
     world.watch(session, { near: player, range: 200 })
   }

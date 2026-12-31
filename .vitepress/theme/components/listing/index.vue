@@ -22,7 +22,7 @@
 .listing :deep(div[class*='language-'] pre) {
   margin: 0;
   overflow-x: auto;
-  padding: 20px;
+  padding: 20px var(--gutter, 20px);
   background: transparent;
 }
 

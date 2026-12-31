@@ -235,7 +235,7 @@ This Bun client sends one message and prints the reply.
 
 ```ts twoslash
 const body = new TextEncoder().encode(
-  JSON.stringify({ type: 'join', name: 'alice' }),
+  JSON.stringify({ type: 'join', name: 'ellie' }),
 )
 
 const frame = new Uint8Array(4 + body.length)
@@ -257,7 +257,7 @@ await Bun.connect({
 })
 ```
 
-It prints `{"type":"welcome","name":"alice"}`. It assumes the reply arrives in one piece. A real client needs its own framer. A Netify [client](/guide/clients) can use the same pipeline as the server.
+It prints `{"type":"welcome","name":"ellie"}`. It assumes the reply arrives in one piece. A real client needs its own framer. A Netify [client](/guide/clients) can use the same pipeline as the server.
 
 ## Over WebSocket
 

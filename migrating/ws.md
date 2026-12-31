@@ -96,16 +96,17 @@ await new WebSocketBootstrap()
   .bind({ port: 8080 })
 ```
 
-Each connection subscribes to `everyone` once its handshake completes. One `publish` reaches every subscriber except the sender.
+Each connection subscribes to `everyone` once its handshake completes. One `publish` reaches every subscriber except the sender. Messages arrive as a `TextWebSocketFrame` or `BinaryWebSocketFrame`, where `ws` gives you a `Buffer`.
 
-## Things to know
+Your server can stay on Node.js 22.15 or newer, or move to Bun. The code is the same on both.
 
-- Messages arrive as `TextWebSocketFrame` or `BinaryWebSocketFrame`, never as a raw `Buffer`.
-- Bun answers pings and pings idle sockets. To send your own, write a `PingWebSocketFrame`.
-- `WebSocketBootstrap` only does servers. For a client, use Bun's built-in `WebSocket`.
-- `ws` runs on Node. Netify needs Bun.
+## Pings and slow clients
 
-Backpressure is covered under [slow clients](/transports/websocket#slow-clients).
+Pings are answered for you, and idle sockets get pinged. To send your own, write a `PingWebSocketFrame`. For clients that read too slowly, see [slow clients](/transports/websocket#slow-clients).
+
+## Clients
+
+`WebSocketBootstrap` only does servers. For a client, use the `WebSocket` that's built into Bun and Node.js.
 
 ## Next
 

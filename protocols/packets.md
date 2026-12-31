@@ -263,7 +263,7 @@ class Profile extends Packet.of({
   }),
 }) {}
 
-const profile = Profile.of({ name: 'ada', bio: null, colour: '#ff8800' })
+const profile = Profile.of({ name: 'ben', bio: null, colour: '#ff8800' })
 profile.level
 //      ^?
 ```
@@ -538,7 +538,7 @@ class Leaderboard {
 
 declare const session: Session
 const controller = new AbortController()
-const reply = await session.ask<ScoreReply>(GetScore.of({ name: 'ada' }), {
+const reply = await session.ask<ScoreReply>(GetScore.of({ name: 'ben' }), {
   timeout: 1500,
   signal: controller.signal,
 })

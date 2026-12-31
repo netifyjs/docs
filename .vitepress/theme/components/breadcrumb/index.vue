@@ -71,10 +71,10 @@ const trail = computed<string[]>(() => {
       'activeMatch' in entry &&
       entry.activeMatch !== undefined &&
       new RegExp(entry.activeMatch).test(path),
-  )?.text
+  )
 
   const steps = [
-    section,
+    section !== undefined && 'text' in section ? section.text : null,
     groupOf(items, path, null),
     labelOf(items, path) ?? data.page.value.title,
   ]

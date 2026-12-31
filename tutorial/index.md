@@ -9,15 +9,16 @@ You'll build a shared world where players log in, pick a room, chat and move a d
 
 ## What you need
 
+A browser is enough for the first three parts. To follow along on your machine:
+
 - Bun 1.4.4 or newer, or Node.js 22.15 or newer.
 - A project with Netify installed, as in [Installation](/guide/installation).
-- `nc` (netcat) for the first part, and a browser for the last.
 
-You don't need to know Netty or Netify yet.
+You don't need to know Netty or Netify.
 
 ## How the parts fit
 
-The server lives in `server.ts`. Each part shows the whole new version, so paste it over the old one.
+The server lives in `server.ts` and the client in `client.ts`. The first three parts run right on the page, and each shows the whole new version if you'd rather paste it into your project.
 
 1. [A chat server](/tutorial/chat) splits what clients type into lines and sends each line to everyone.
 2. [Logins and rooms](/tutorial/rooms) moves to JSON in length-prefixed frames and adds logins and rooms.

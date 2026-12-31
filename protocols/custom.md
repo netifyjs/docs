@@ -431,7 +431,7 @@ import {
 class Chatter {
   @when<Opened>(Opened)
   public opened(session: Session): void {
-    session.send(Login.of({ name: 'ada' }))
+    session.send(Login.of({ name: 'ben' }))
     session.send(Chat.of({ text: 'hello everyone' }))
   }
 
@@ -455,7 +455,7 @@ const channel = await new Bootstrap()
 channel.writeAndFlush(Chat.of({ text: 'and one more' }))
 ```
 
-It prints `ada: hello everyone` and then `ada: and one more`. Waiting for replies and running bots are in [Clients](/protocols/clients).
+It prints `ben: hello everyone` and then `ben: and one more`. Waiting for replies and running bots are in [Clients](/protocols/clients).
 
 ## Writing straight to the socket
 

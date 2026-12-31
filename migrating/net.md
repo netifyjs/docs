@@ -133,16 +133,19 @@ The hand-written version buffers forever if a client claims a 60 KB message and 
 
 For lines or delimiters, use `LineBasedFrameDecoder` or `DelimiterBasedFrameDecoder`. There's a line example in [Your first server](/guide/first-server#lines-of-text).
 
+Your server can stay on Node.js 22.15 or newer, or move to Bun. The code is the same on both.
+
+## Pausing reads
+
+`channel.pauseReads()` and `resumeReads()` replace `pause()` and `resume()`. Calls are counted, so reads start again once every pause has a resume. Use them to [hold reads around async work](/guide/handlers#async-work).
+
+## TLS and Unix sockets
+
+TLS goes in the bootstrap's `options`, listed under [TCP](/transports/tcp). Unix sockets use the same bootstraps with a `unix` path.
+
 ## Clients
 
 `Bootstrap` builds client connections with the same pipelines. `ReconnectingClient` keeps retrying with a growing delay. Both are on the [TCP](/transports/tcp) page.
-
-## Things to know
-
-- Netify runs on `Bun.listen` and `Bun.connect`. It doesn't run on Node.
-- TLS goes in the bootstrap's `options`, listed under [TCP](/transports/tcp).
-- Unix sockets use the same bootstraps with a `unix` path.
-- `channel.pauseReads()` and `resumeReads()` replace `pause()` and `resume()`. Calls are counted, so reads start again once every pause has a resume. Use them to [hold reads around async work](/guide/handlers#async-work).
 
 ## Next
 

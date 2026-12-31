@@ -144,7 +144,7 @@ const client = ProtocolClient.connect('tcp://127.0.0.1:7000', {
 })
 
 await client.ready
-client.send(Login.of({ name: 'ada' }))
+client.send(Login.of({ name: 'ben' }))
 client.send(Travel.of({ room: 'desert' }))
 ```
 
@@ -224,10 +224,7 @@ registry.register('player-42', session)
 if (registry.isOnline('player-42')) {
   const shard = registry.ownerOf('player-42')
   console.log(`shard ${String(shard)}, ${String(registry.totalOnline)} online`)
-  registry.sendTo(
-    'player-42',
-    Whisper.of({ from: 'ada', text: 'ready for raid?' }),
-  )
+  registry.sendTo('player-42', Whisper.of({ from: 'ben', text: 'you coming?' }))
 }
 
 registry.kick('player-42', 'Maintenance')

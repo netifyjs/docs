@@ -351,13 +351,13 @@ test('shows who is around', async (): Promise<void> => {
   const harness = ProtocolTest.open({ protocol, client, dispatcher })
   await harness.settle()
 
-  world.add<Player>(new Player({ name: 'ada' }))
+  world.add<Player>(new Player({ name: 'ben' }))
   world.watch(harness.session)
   world.tick()
   await harness.settle()
 
   const [player] = harness.entities.all<Player>(Player)
-  expect<string | undefined>(player?.name).toBe('ada')
+  expect<string | undefined>(player?.name).toBe('ben')
   await harness.close()
 })
 ```

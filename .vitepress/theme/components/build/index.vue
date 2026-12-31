@@ -92,9 +92,10 @@ const PARTS: readonly Part[] = [
 .parts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 56px 48px;
-  margin: 56px 0 0;
+  gap: 1px;
+  margin: 0;
   padding: 0;
+  background: var(--nf-line-strong);
   list-style: none;
 }
 
@@ -103,14 +104,14 @@ const PARTS: readonly Part[] = [
   height: 100%;
   box-sizing: border-box;
   flex-direction: column;
-  padding-top: 20px;
-  border-top: 1px solid var(--nf-edge);
+  padding: 32px var(--gutter, 0) 36px;
+  background: var(--nf-surface);
   color: inherit;
   text-decoration: none;
 }
 
 .part:hover {
-  border-top-color: var(--nf-fg);
+  background: var(--nf-sunken-strong);
 }
 
 .title {
@@ -118,16 +119,16 @@ const PARTS: readonly Part[] = [
   padding: 0;
   border: 0;
   color: var(--nf-fg);
-  font-size: 21px;
+  font-size: 18px;
   font-weight: 500;
   line-height: 1.4;
   letter-spacing: -0.02em;
 }
 
 .text {
-  margin: 8px 0 20px;
+  margin: 8px 0 28px;
   color: var(--nf-muted);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.6;
   text-wrap: pretty;
 }
@@ -151,8 +152,6 @@ const PARTS: readonly Part[] = [
 @media (max-width: 640px) {
   .parts {
     grid-template-columns: minmax(0, 1fr);
-    gap: 36px;
-    margin-top: 36px;
   }
 }
 </style>

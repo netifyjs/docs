@@ -119,7 +119,7 @@ class Room {
 }
 ```
 
-Keys start with the handler's class and method, like `Room.chat:ada`, so two handlers never share a count.
+Keys start with the handler's class and method, like `Room.chat:ben`, so two handlers never share a count.
 
 ## Stores
 

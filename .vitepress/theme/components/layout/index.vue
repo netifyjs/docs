@@ -51,17 +51,17 @@ const page = useData()
 </template>
 
 <style scoped>
-.version {
-  margin-right: 8px;
-}
-
 @media (max-width: 959px) {
   .version {
     display: none;
   }
 }
 
-.theme {
-  margin-left: 4px;
+@media (min-width: 768px) {
+  .theme {
+    width: 56px;
+    height: calc(var(--vp-nav-height) - 1px);
+    border-left: 1px solid var(--nf-line-strong);
+  }
 }
 </style>

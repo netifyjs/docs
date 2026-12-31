@@ -118,7 +118,7 @@ const authenticate = (request: Request): UpgradeVerdict => {
   const token = new URL(request.url).searchParams.get('token')
   if (token !== 'secret') return { accept: false, status: 401 }
 
-  return { accept: true, data: { name: 'alice' } }
+  return { accept: true, data: { name: 'ellie' } }
 }
 
 await new WebSocketBootstrap()
@@ -246,7 +246,7 @@ Differences from Netty:
 
 Prefer writing strings to `TextWebSocketFrame`s. A frame holds bytes, which Bun's `sendText` has to decode.
 
-For a client, use Bun's built-in `WebSocket` or the codec below.
+For a client, use the `WebSocket` built into Bun and Node.js, or the codec below.
 
 ## The WebSocket codec
 

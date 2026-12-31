@@ -132,11 +132,11 @@ const place = (width: number, height: number): Circle => {
 .inner {
   display: flex;
   max-width: 1200px;
-  min-height: min(780px, calc(100vh - 96px));
+  min-height: min(620px, calc(100vh - 96px));
   box-sizing: border-box;
   flex-direction: column;
   margin: 0 auto;
-  padding: 96px 32px 32px;
+  padding: 88px 32px 36px;
 }
 
 .intro {
@@ -147,7 +147,7 @@ const place = (width: number, height: number): Circle => {
 .title {
   margin: 0;
   color: var(--nf-fg);
-  font-size: clamp(42px, 5.6vw, 76px);
+  font-size: clamp(40px, 5vw, 68px);
   font-weight: 500;
   line-height: 1.04;
   letter-spacing: -0.04em;

@@ -15,9 +15,17 @@
     "format:check": "bun --bun prettier --check ."
   },
   "devDependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-javascript": "6.2.5",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.5",
+    "@lezer/highlight": "1.2.5",
     "@shikijs/vitepress-twoslash": "2.5.0",
     "@types/bun": "1.5.0",
+    "@webcontainer/api": "1.6.4",
     "prettier": "3.6.2",
+    "strip-ansi": "8.0.0",
     "typescript": "5.9.3",
     "vitepress": "1.6.4",
     "vitepress-plugin-llms": "1.15.0",

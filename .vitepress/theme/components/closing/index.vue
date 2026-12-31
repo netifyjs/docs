@@ -41,7 +41,6 @@ const place = (width: number, height: number): Circle => {
 .closing {
   position: relative;
   overflow: hidden;
-  margin-top: 96px;
   isolation: isolate;
 }
 
@@ -49,7 +48,17 @@ const place = (width: number, height: number): Circle => {
   max-width: 1200px;
   box-sizing: border-box;
   margin: 0 auto;
-  padding: 160px 32px;
+  padding: 128px 32px;
+}
+
+.inner :deep(.intro) {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+
+.inner :deep(.text) {
+  margin-top: 16px;
 }
 
 .actions {

@@ -12,6 +12,7 @@ import {
 } from 'vitepress'
 import llmstxt from 'vitepress-plugin-llms'
 
+import { Isolation } from './isolation/index.ts'
 import { FenceLabel } from './markdown/fence/index.ts'
 import { NAV, SIDEBAR } from './navigation/index.ts'
 import { HiddenSetup } from './scripts/llms/index.ts'
@@ -192,9 +193,24 @@ export default defineConfig({
    */
   vite: {
     /**
+     * Swaps the theme's dropdown for the one with columns
+     */
+    resolve: {
+      alias: [
+        {
+          find: /^.*\/VPNavBarMenuGroup\.vue$/,
+          replacement: resolve(
+            import.meta.dirname,
+            'theme/components/menu/index.vue',
+          ),
+        },
+      ],
+    },
+    /**
      * Build plugins
      */
     plugins: [
+      Isolation.plugin(),
       {
         /**
          * Plugin name
